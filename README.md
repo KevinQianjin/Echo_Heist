@@ -1,6 +1,6 @@
 # Echo Heist · 迴聲劫案：香港行動
 
-**[立即遊玩](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/)　·　[觀看 60 秒預告片](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/media/nailong-30948115.mp4)　·　[本機啟動](#本機啟動)　·　[授權與致謝](#授權與致謝)**
+**[立即遊玩](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/)　·　[下載離線版（ZIP · 2.6 MB）](https://github.com/KevinQianjin/Echo_Heist/raw/refs/heads/main/downloads/Echo-Heist-Offline.zip)　·　[觀看 60 秒預告片](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/media/nailong-30948115.mp4)　·　[本機啟動](#本機啟動)　·　[授權與致謝](#授權與致謝)**
 
 一個人要怎樣同時操作吊車、接通門鎖，還能走進金庫拿走時間核心？
 
@@ -12,6 +12,14 @@
 
 **遊戲設計與開發**　[CHEN Qianjin (@KevinQianjin)](https://github.com/KevinQianjin)<br>
 **平台**　桌面及手機瀏覽器 · 繁體中文 · JavaScript / Three.js
+
+## 離線遊玩
+
+1. [下載 Echo-Heist-Offline.zip](https://github.com/KevinQianjin/Echo_Heist/raw/refs/heads/main/downloads/Echo-Heist-Offline.zip) 並解壓縮。
+2. 用 Chrome 或 Edge 開啟 `Echo-Heist-Offline.html`。無須安裝開發工具或啟動伺服器。
+3. 在香港地圖上選擇關卡，按「開始行動」。
+
+七個關卡、角色選擇、音樂、PolyU 問答與獎章均可離線使用。建議固定檔案位置並使用同一個瀏覽器保存進度。跨裝置排行榜、機器人示範驗證和預告片請使用[網頁版](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/)。
 
 ## 第一次行動
 
