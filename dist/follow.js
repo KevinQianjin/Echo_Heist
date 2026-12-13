@@ -1,0 +1,453 @@
+/* The operative and the chase lens share one filtered heading. A held orbit offsets only the lens. */
+(() => {
+  "use strict";
+  const {clamp}=EchoSim;
+  const T=THREE;
+  const bearings=[0,-.13,.90,.89,1.02,.84,1.33,.89];
+  const portrait=[0,-.58,.46,.36,1.06,.39,.74,.46];
+  const home=.89,chaseTilt=.185;
+  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  const course=(g,first)=>g.released?1.38:g.hasOperator?1.47:first?.48:.32;
+  class FollowCamera {
+    static objective(game){
+      const {level:l,round,phase,player}=game;
+      if(game.returnStation)return game.returnStation;
+      if(l.id===1){
+        if(game.ventUsed)return "core";
+        if(game.goal()!=="crane"&&player.layer==="ground")return "lift";
+      }
+      if(l.id===4)return round===1?"c":round===2?(phase?"b":"a"):"goal";
+      if(l.id===5)return round===1?(game.flags.a?"clear":"a"):round===2?"b":phase===2?"goal":"gauge";
+      if(l.id===6)return round===1?(game.flags.a?"c":"a"):round===2?(game.flags.b?"d":"b"):"goal";
+      return game.goal();
+    }
+    static heading(id){return bearings[id]??home;}
+    constructor(){
+      this.camera=new T.PerspectiveCamera(56,1,.10,105);
+      this.anchor=new T.Vector3();
+      this.target=new T.Vector3();
+      this.probe=new T.Vector3();
+      this.sight=new T.Ray();this.hit=new T.Vector3();
+      this.bounds=[];
+      this.reduced=globalThis.matchMedia?.("(prefers-reduced-motion:reduce)").matches;
+      this.reset();
+    }
+    setWalls(fixed){
+      this.bounds=[];
+      fixed.updateMatrixWorld(true);
+      fixed.traverse(o=>{
+        if(!o.isMesh)return;
+        const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();
+        const b=g.boundingBox.clone().applyMatrix4(o.matrixWorld);
+        if(b.max.y>1.1&&b.max.y-b.min.y>.13)this.bounds.push(b.expandByScalar(.11));
+      });
+    }
+    reset(first=this.first||false,yaw=null){
+      this.nextYaw=yaw;
+      this.first=first;
+      this.run=null;
+      this.yaw=home;
+      this.tilt=first ? .22 : .31;
+      this.drag=null;
+      this.orbit=null;this.manualRoute=null;
+      this.relayTarget=null;this.frameRelay=false;
+      this.clearance=0;
+      this.route=null;this.centering=null;
+      this.shoulder=0;this.extra=0;this.rise=0;this.escort=0;
+      this.radius=Infinity;
+      this.panX=this.panY=this.pace=0;
+    }
+    resize(w,h,compact){
+      const camera=this.camera;
+      this.w=w;this.h=h;this.compact=compact;
+      this.narrow=w<=680&&!compact;
+      this.centerX=w*.5;
+      this.centerY=h*(this.first ? .5 : this.narrow ? .535 : .55);
+      camera.aspect=w/h;
+      camera.fov=this.first?(this.narrow?85:68):this.narrow?67:56;
+      camera.updateProjectionMatrix();
+      // Shift the optical centre away from the mission text, keeping rays and projections in sync.
+      camera.projectionMatrix.elements[8]=1-2*this.centerX/w;
+      camera.projectionMatrix.elements[9]=2*this.centerY/h-1;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    }
+    get travelYaw(){return this.orbit?.yaw??this.yaw;}
+    cancelLook(){
+      if(this.orbit){this.yaw=this.orbit.yaw;this.tilt=this.orbit.tilt;}
+      this.orbit=null;this.drag=null;this.panX=this.panY=0;
+    }
+    begin(e,relative=false){
+      const orbit=e.pointerType!=="touch"&&e.button===2;
+      if(this.orbit&&!orbit&&!this.orbit.held)this.cancelLook();
+      if(this.drag||e.button!==(orbit?2:0))return;
+      if(orbit){
+        this.panX=this.panY=0;this.centering=null;this.frameRelay=false;this.manualRoute=this.route;
+        // A second press during the return picks up the lens without moving home.
+        this.orbit??={yaw:this.yaw,tilt:this.tilt};
+        this.orbit.held=true;
+      }
+      this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:this.yaw,tilt:this.tilt,
+        moved:false,orbit,since:e.timeStamp??performance.now()};
+      if(!relative)e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
+    relative(dx,dy,gain){
+      if(this.orbit?.held){
+        this.drag.moved=true;
+        this.yaw+=dx*4.6/this.w;
+        this.pitchBy(dy*2.1/this.h);
+      }else if(!this.orbit)this.pan(dx,dy,gain);
+    }
+    turn(e){
+      const d=this.drag;
+      if(!d||d.id!==e.pointerId)return;
+      const dx=e.clientX-d.x,dy=e.clientY-d.y;
+      if(!d.moved&&Math.hypot(dx,dy)<6)return;
+      d.moved=true;
+      if(d.orbit){
+        this.yaw=d.yaw+dx*6.8/this.w;
+        this.tilt=clamp(d.tilt+dy*1.66/this.h,this.first?-.58:-.15,this.first?1.30:.86);
+      }else{
+        this.pan(e.clientX-(d.lastX??d.x),e.clientY-(d.lastY??d.y),1);
+        d.lastX=e.clientX;d.lastY=e.clientY;
+      }
+    }
+    // Integrate displacement once. An unmoving pointer can never spin the view.
+    pan(dx,dy,gain=1){
+      if(this.orbit||!this.w||(!dx&&!dy))return;
+      this.frameRelay=false;this.centering=null;this.manualRoute=this.route;
+      this.panX=clamp(this.panX+dx*gain*(this.narrow?3.4:4.6)/this.w,-Math.PI,Math.PI);
+      this.panY=clamp(this.panY+dy*gain*1.35/this.h,-1.4,1.4);
+    }
+    pitchBy(a){
+      this.tilt=clamp(this.tilt+a,this.centered?(this.first?-1.24:-.48):this.first?-.58:-.15,this.first?1.3:.86);
+    }
+    look(horizontal,vertical,dt){
+      if(this.drag||(!horizontal&&!vertical))return;
+      if(this.orbit)this.cancelLook();
+      this.frameRelay=false;this.centering=null;this.manualRoute=this.route;
+      this.yaw+=horizontal*dt*1.95;
+      this.pitchBy(vertical*dt*1.3);
+    }
+    end(e){
+      if(!this.drag)return false;
+      if(this.drag.id!==e.pointerId)return true;
+      const d=this.drag;
+      this.drag=null;
+      if(d.orbit){
+        const o=this.orbit,held=(e.timeStamp??performance.now())-d.since>=230;
+        const yaw=wrap(this.yaw-o.yaw),tilt=this.tilt-o.tilt;
+        if(Math.abs(yaw)+Math.abs(tilt)<.001)this.cancelLook();
+        else Object.assign(o,{held:false,elapsed:0,offset:yaw,pitch:tilt,duration:.22+.18*Math.abs(yaw)/Math.PI});
+        // A hold or drag never counts as a destination click.
+        return d.moved||held||e.type==="pointercancel";
+      }
+      return d.moved;
+    }
+    // Sample the sight line back to the camera, lifting it over the upper deck and cargo.
+    avoid(game,dx,dz){
+      const p=this.anchor,l=game.level;
+      let slope=0;
+      for(let i=1;i<=20;i++){
+        const d=i*.22,x=p.x+dx*d,z=p.z+dz*d;
+        const inRect=r=>x>=r[0]-.06&&x<=r[1]+.06&&z>=r[2]-.06&&z<=r[3]+.06;
+        let height=-2;
+        if(l.id===1){
+          height=game.height(x,z);
+          if(Math.abs(z+2.14)<.39&&Math.abs(x-7.33-game.door*2.22)<1.36)height=EchoSim.H+2.38;
+        }else{
+          if(l.platforms.some(inRect)||l.bridges.some(inRect))height=game.height(x,z);
+          if(l.blocks.some(inRect))height+=1.55;
+          for(const [i,gate] of l.gates.entries()){
+            if(Math.abs(x-gate.x)<.25&&Math.abs(z-gate.z)<gate.half+.14&&game.gateOpen[i]<.77)
+              height=game.height(x,z)+(l.expert?1.44:2.4);
+          }
+        }
+        slope=Math.max(slope,(height+.24-p.y)/d);
+      }
+      return Math.min(1.08,Math.atan(slope));
+    }
+    // Recenter toward the next objective without moving the simulation.
+    recenter(game){
+      const p=game.player;
+      const next=game.route?.path.at(-1)||game.level.points[FollowCamera.objective(game)];
+      const yaw=next&&Math.hypot(next.x-p.x,next.z-p.z)>.6?
+        Math.atan2(next.x-p.x,p.z-next.z):game.yard.running?Math.PI/2:course(game,this.first);
+      this.cancelLook();this.frameRelay=false;this.manualRoute=game.route;this.centering={yaw,tilt:this.first?.025:chaseTilt};
+    }
+    steer(g,dt){
+      const p=g.player;
+      if(g.status==="rewinding"){
+        this.cancelLook();
+        this.centering={yaw:this.depot?course(g,this.first):FollowCamera.heading(g.level.id),tilt:this.first?.025:chaseTilt};
+      }else if(this.orbit){
+        const o=this.orbit;
+        this.route=g.route;
+        if(!o.held){
+          const t=clamp((o.elapsed+=dt)/o.duration,0,1);
+          const remaining=1-t*t*(3-2*t);
+          this.yaw=o.yaw+o.offset*remaining;this.tilt=o.tilt+o.pitch*remaining;
+          if(t===1)this.cancelLook();
+        }
+        return;
+      }else if(this.route!==g.route){
+        this.route=g.route;
+        if(this.centering?.auto)this.centering=null;
+        // A newly clicked destination may be behind us. Face it once, never chase
+        // intermediate path nodes or override a chosen view during the encounter.
+        const q=g.route?.path.at(-1);
+        if(q&&!this.drag&&!g.yard.running&&(!this.first||this.depot)&&g.route!==this.manualRoute){
+          const yaw=Math.atan2(q.x-p.x,p.z-q.z);
+          if(Math.abs(wrap(yaw-this.yaw))>(this.depot?.63:.12))this.centering={yaw,tilt:chaseTilt,auto:true};
+        }
+      }
+      if(this.panX||this.panY){
+        const k=this.reduced?1:1-Math.exp(-dt*24);
+        const step=clamp(this.panX*k,-dt*10,dt*10);
+        this.yaw+=step;this.pitchBy(this.panY*k);
+        this.panX-=step;this.panY*=1-k;
+        if(Math.abs(this.panX)+Math.abs(this.panY)<.0001)this.panX=this.panY=0;
+      }
+      const goal=this.centering;
+      if(!goal||this.drag)return;
+      if(goal.auto&&g.yard.running){this.centering=null;return;}
+      const diff=wrap(goal.yaw-this.yaw),pitch=goal.tilt-this.tilt;
+      const k=1-Math.exp(-dt*(goal.auto?6:11));
+      this.yaw+=clamp(diff*k,-dt*6.8,dt*6.8);
+      this.tilt+=pitch*k;
+      if(Math.abs(diff)+Math.abs(pitch)<.001)this.centering=null;
+    }
+    warning(g){
+      // Only warn for an opponent targeting the player, or an approaching ball.
+      const p=g.player,c=Math.cos(this.yaw),s=Math.sin(this.yaw);
+      let nearest=Infinity,angle=null;
+      const check=o=>{
+        const x=o.x-p.x,z=o.z-p.z,dist=x*x+z*z;
+        const ahead=s*x-c*z;
+        if(ahead>=0||dist>=nearest)return;
+        nearest=dist;angle=Math.atan2(c*x+s*z,ahead);
+      };
+      for(const b of g.yard.enemies)if(b.tele>0&&!b.echo)check(b);
+      for(const o of g.yard.orbs){
+        if(!o.echo&&!o.reflected&&(p.x-o.x)*o.dx+(p.z-o.z)*o.dz>0)check(o);
+      }
+      return angle;
+    }
+    // Estimate a safe boom angle over the deck, pillars, shutter and cover. The
+    // widening margin eases the camera up before a turn reaches a thin post.
+    depotClearance(g,dx,dz,radius){
+      const p=this.anchor,range=radius+1,upper=g.level.upper;
+      let needed=0;
+      const consider=(l,r,n,s,top)=>{
+        const rise=top+.16-p.y;
+        if(rise<=0||l>p.x+range||r<p.x-range||n>p.z+range||s<p.z-range)return;
+        for(let d=.1;d<=radius;d+=.1){
+          const x=p.x+dx*d,z=p.z+dz*d;
+          const gap=Math.hypot(x-clamp(x,l,r),z-clamp(z,n,s));
+          const margin=Math.min(.95,.22+.29*d);
+          if(gap>=margin)continue;
+          const weight=clamp((margin-gap)/(margin-.07),0,1);
+          const angle=Math.min(1.14,Math.atan2(rise,d+.02));
+          needed=Math.max(needed,angle*weight*weight*(3-2*weight));
+          if(weight===1)break;
+        }
+      };
+      for(const {min,max} of this.bounds)consider(min.x,max.x,min.z,max.z,max.y);
+      // Foreground cargo fades out in the scene instead of pitching the lens over it.
+      const {x,z,half}=g.level.gates[0];
+      consider(x-.12,x+.12,z-half,z+half,upper+1.3-g.gateOpen[0]*1.32);
+      return needed;
+    }
+    chase(g,dt,snap){
+      const p=g.player,camera=this.camera,yard=g.yard.running;
+      const ease=snap?1:1-Math.exp(-dt*7.5);
+      const running=p.walking&&(g.sprint||g.boost&&p.x>7.7);
+      const grow=p.giant?1:0;
+      this.escort+=((yard?1:0)-this.escort)*ease;
+      this.extra+=((running?.46:0)+grow*1.17-this.extra)*ease;
+      this.shoulder+=((yard?(this.narrow?.57:.84)*(1+.32*grow):this.centered?.62:0)-this.shoulder)*ease;
+      this.rise+=(grow*.36-this.rise)*ease;
+      // Filter jumps and lift movement separately from the heading. The feet stay
+      // directly under the actor even when reversing or changing strafe direction.
+      const height=p.y+this.bob+1.18+this.rise+(p.air||0)*.52+this.escort*.26;
+      const reset=snap||Math.hypot(p.x-this.anchor.x,p.z-this.anchor.z)>3;
+      this.anchor.set(p.x,reset?height:this.anchor.y+(height-this.anchor.y)*(1-Math.exp(-dt*14)),p.z);
+      const dx=-Math.sin(this.yaw),dz=Math.cos(this.yaw);
+      const radius=(this.narrow?4.04:3.57)+this.extra+this.escort*.32;
+      const sx=dz*this.shoulder/radius,sz=-dx*this.shoulder/radius;
+      const needed=this.depotClearance(g,dx+sx,dz+sz,radius);
+      this.clearance=Math.max(needed,this.clearance-1.35*dt);
+      const boom=this.centered?clamp(.18+(this.tilt-.18)*.32,.07,.53):this.tilt+.075*this.escort;
+      const pitch=Math.max(boom,this.clearance>0?this.clearance:-.15);
+      const cos=Math.cos(pitch);
+      this.sight.origin.copy(this.anchor);
+      this.sight.direction.set(dx*cos+sx,Math.sin(pitch),dz*cos+sz);
+      let reach=this.sight.direction.length()*radius;
+      if(this.clearance>chaseTilt)reach-=Math.min(.62,(this.clearance-chaseTilt)*1.25);
+      this.sight.direction.normalize();
+      for(const box of this.bounds){
+        if(!box.containsPoint(this.anchor)&&this.sight.intersectBox(box,this.hit))
+          reach=Math.min(reach,Math.max(.46,this.hit.distanceTo(this.anchor)-.15));
+      }
+      this.radius=reset?reach:Math.min(reach,this.radius+dt*5);
+      this.sight.at(this.radius,camera.position);
+      // Keep aiming independent from the boom, even when an obstacle lifts the camera.
+      const lens=this.centered?this.tilt+(pitch-boom)*.56:pitch;
+      camera.rotation.set(-lens,-this.yaw,0,"YXZ");
+      camera.updateMatrixWorld();
+    }
+    eyeView(game,dt){
+      const {player:p,route}=game,camera=this.camera;
+      this.route=route;
+      // Only point-and-walk routes steer the view. A drag takes over until the next route.
+      if(!game.level.car&&!this.orbit&&route?.path.length&&route!==this.manualRoute&&!this.drag?.moved){
+        const target=route.path.find(q=>Math.hypot(q.x-p.x,q.z-p.z)>1.2)||route.path.at(-1);
+        const dx=target.x-p.x,dz=target.z-p.z,distance=Math.hypot(dx,dz);
+        const diff=Math.atan2(dx,-dz)-this.yaw;
+        if(distance>.28)this.yaw+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-dt*8));
+        const climb=game.height(target.x,target.z)-p.y;
+        const pitch=["car","lift","vent"].includes(route.action) ? .12 : clamp((.64-climb)/Math.max(1,distance),-.12,.48);
+        this.tilt+=(pitch-this.tilt)*(1-Math.exp(-dt*5));
+      }
+      camera.position.set(p.x,p.y+this.bob+1.62+(p.air||0)+(p.giant ? .37:0),p.z);
+      camera.rotation.set(-this.tilt,-this.yaw,0,"YXZ");
+      camera.updateMatrixWorld();
+    }
+    update(game,clock){
+      const p=game.player,camera=this.camera;
+      const snap=this.run!==game.frames||this.ventUsed!==game.ventUsed;
+      if(snap){
+        const nextYaw=this.nextYaw;
+        this.reset();this.run=game.frames;this.ventUsed=game.ventUsed;
+        if(this.depot!==!!game.level.car){
+          this.depot=!!game.level.car;
+          if(this.w)this.resize(this.w,this.h,this.compact);
+        }
+        this.yaw=FollowCamera.heading(game.level.id);
+        if(nextYaw!=null){this.yaw=nextYaw;this.manualRoute=game.route;this.route=game.route;}
+        if(this.depot){
+          this.yaw=nextYaw??course(game,this.first);
+          this.tilt=this.first ? .025 : chaseTilt;
+          if(nextYaw!=null)this.route=game.route;
+        }else if(this.first&&nextYaw==null){
+          const target=game.level.points[FollowCamera.objective(game)],start=game.frames[0];
+          if(game.round===1&&Math.hypot(p.x-start.x,p.z-start.z)<.1){
+            if(this.narrow)this.yaw=portrait[game.level.id];
+          }else if(target&&Math.hypot(target.x-p.x,target.z-p.z)>.4)this.yaw=Math.atan2(target.x-p.x,p.z-target.z);
+          else this.yaw=Math.PI-p.angle;
+        }
+        if(!this.first&&!this.depot)this.tilt=.218;
+        this.anchor.set(p.x,p.y+(this.depot?1.18:1.33),p.z);
+      }
+      const dt=snap?0:clamp(clock-this.clock,0,.15);
+      this.clock=clock;
+      {
+        const run=p.walking&&!this.reduced&&!game.yard.running&&(!this.depot||game.sprint||game.boost);
+        this.pace+=((run?1:0)-this.pace)*(1-Math.exp(-dt*8));
+        this.bob=this.pace*.019*Math.sin(12.5*clock);
+        const base=this.first?(this.narrow?85:68):(this.narrow?67:56);
+        const goal=this.narrow&&game.yard.running?(this.first?102:81):base+this.pace*3.2;
+        if(Math.abs(goal-camera.fov)>.005){
+          camera.fov+=snap?goal-camera.fov:(goal-camera.fov)*(1-Math.exp(-dt*7.5));
+          camera.updateProjectionMatrix();
+          camera.projectionMatrix.elements[8]=1-2*this.centerX/this.w;
+          camera.projectionMatrix.elements[9]=2*this.centerY/this.h-1;
+          camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+        }
+      }
+      if(this.depot){
+        this.steer(game,dt);
+        if(this.first)this.eyeView(game,dt);
+        else this.chase(game,dt,snap);
+        return;
+      }
+      this.steer(game,dt);
+      // Frame the receiver once on arrival. Any camera input returns control to the player.
+      const id=game.shotTarget;
+      if(id!==this.relayTarget){
+        this.relayTarget=id;this.frameRelay=!!id&&!this.drag&&!this.orbit&&!this.panX&&!this.panY;
+        if(id)this.centering=null;
+      }
+      if(p.walking||game.route)this.frameRelay=false;
+      if(this.frameRelay&&!this.orbit){
+        const focus=game.yard.center,dx=focus.x-p.x,dz=focus.z-p.z;
+        // The reactor gate stands immediately to the right of its firing station.
+        const offset=this.first?0:this.centered?-Math.asin(Math.min(.6,.84/Math.hypot(dx,dz))):(game.level.receiver?.yawOffset??-.28);
+        const yaw=Math.atan2(dx,-dz)+offset,diff=yaw-this.yaw;
+        const factor=snap?1:1-Math.exp(-dt*8.5);
+        this.yaw+=Math.atan2(Math.sin(diff),Math.cos(diff))*factor;
+        const pitch=this.first?Math.atan2(p.y+1.62-focus.y,Math.hypot(dx,dz)):this.centered?.06:.23;
+        this.tilt+=(pitch-this.tilt)*factor;
+      }
+      if(this.first){this.eyeView(game,dt);return;}
+      this.target.set(p.x,p.y+this.bob+1.33+(p.air||0)*.68+(p.giant ? .28 : 0),p.z);
+      if(this.anchor.distanceToSquared(this.target)<.0001)this.anchor.copy(this.target);
+      else this.anchor.lerp(this.target,1-Math.exp(-dt*15));
+      const dx=-Math.sin(this.yaw),dz=Math.cos(this.yaw);
+      const required=this.avoid(game,dx,dz);
+      this.clearance=Math.max(required,this.clearance-dt*1.24);
+      const boom=this.centered?clamp(.22+(this.tilt-.22)*.32,.08,.56):this.tilt;
+      const angle=Math.max(boom,this.clearance||-.15),radius=(this.narrow?5.1:4.46)+.16*this.pace;
+      // Move the lens over the shoulder without turning the character away from the centre ray.
+      const side=this.centered?(game.yard.running?.84:.64):0;
+      this.shoulder+=(side-this.shoulder)*(snap?1:1-Math.exp(-dt*9));
+      const shift=this.shoulder/radius;
+      this.sight.origin.copy(this.anchor);
+      this.sight.direction.set(dx*Math.cos(angle)+dz*shift,Math.sin(angle),dz*Math.cos(angle)-dx*shift);
+      let reach=radius*this.sight.direction.length();
+      this.sight.direction.normalize();
+      for(const box of this.bounds){
+        if(this.sight.intersectBox(box,this.hit)&&!box.containsPoint(this.anchor)){
+          reach=Math.min(reach,Math.max(.38,this.hit.distanceTo(this.anchor)-.15));
+        }
+      }
+      this.radius=Math.min(reach,this.radius+dt*6);
+      this.sight.at(this.radius,camera.position);
+      if(this.centered)camera.rotation.set(-this.tilt-(angle-boom)*.56,-this.yaw,0,"YXZ");
+      else camera.lookAt(this.anchor);
+      camera.updateMatrixWorld();
+    }
+    markers(game,buttons,reserve=null){
+      const compact=this.h<350&&!this.narrow;
+      const left=this.narrow?8:Math.min(this.w*.29,285);
+      const right=this.w-8,top=this.narrow?Math.min(138,this.h*.34):10;
+      const bottom=this.h-(this.narrow?Math.min(142,this.h*.31):compact?62:94);
+      const width=this.w<=680?69:84,height=this.w<=680?29:32;
+      const occupied=[];
+      const camera=this.camera,goal=FollowCamera.objective(game);
+      const markers=game.level.marks.map((mark,i)=>({mark,el:buttons[i]}));
+      markers.sort((a,b)=>Number(b.mark.id===goal)-Number(a.mark.id===goal));
+      for(const {mark,el} of markers){
+        if(mark.id==="vent"&&!(game.player.layer==="lift"&&game.liftY>=.94&&game.liftY<=2.36)){el.hidden=true;continue;}
+        const p=game.level.points[mark.id];
+        const v=this.probe.set(p.x,game.height(p.x,p.z)+(mark.id==="car" ? .57 : this.first ? .93 : 1.39),p.z);
+        v.applyMatrix4(camera.matrixWorldInverse);
+        const behind=v.z>=-.1,side=v.x<0?-1:1;
+        v.applyMatrix4(camera.projectionMatrix);
+        const desiredX=behind?(side>0?right:left):(1+v.x)*this.w/2;
+        const desiredY=behind?bottom:(1-v.y)*this.h/2-18;
+        let x=clamp(desiredX,left+width/2,right-width/2);
+        let y=clamp(desiredY,top+height/2,bottom-height/2);
+        const blocked=(x,y)=>reserve&&Math.abs(reserve.x-x)<reserve.r+width*.57&&Math.abs(reserve.y-y)<reserve.r+height*.56
+          ||occupied.some(box=>Math.abs(box.x-x)<width&&Math.abs(box.y-y)<height)
+          ||this.first&&game.cargo==="carried"&&Math.abs(x-this.centerX)<this.h*.15+width/2&&y>this.h*.60;
+        // The silhouette and other controls stay clear, even when several stations line up.
+        if(Math.abs(x-this.centerX)<width*.83&&y>this.centerY-18&&(!this.first||y<this.centerY+20))y=Math.max(top+height/2,this.centerY-height-18);
+        if(blocked(x,y)){
+          let distance=Infinity,bestX=x,bestY=y;
+          for(let cy=top+height/2;cy<=bottom-height/2;cy+=height){
+            for(let cx=left+width/2;cx<=right-width/2;cx+=width){
+              if(blocked(cx,cy))continue;
+              const delta=Math.hypot(cx-x,cy-y);
+              if(delta<distance){distance=delta;bestX=cx;bestY=cy;}
+            }
+          }
+          x=bestX;y=bestY;
+        }
+        occupied.push({x,y});el.hidden=false;
+        el.style.left=x.toFixed(1)+"px";el.style.top=y.toFixed(1)+"px";
+        el.classList.toggle("offscreen",behind||desiredX<left||desiredX>right||desiredY>bottom||desiredY<top);
+      }
+    }
+  }
+  globalThis.FollowCamera=FollowCamera;
+})();

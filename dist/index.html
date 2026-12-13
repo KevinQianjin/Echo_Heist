@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101419">
+  <meta name="description" content="在六十秒的迴圈裡與兩個過去的自己合作，挑戰七個香港地點。開啟 PolyU 模式可加入自選物理、數學問答。">
+  <title>迴聲劫案：香港行動 · Echo Heist</title>
+  <link rel="icon" href="assets/mark.png">
+  <link rel="stylesheet" href="interface.css">
+  <script defer src="vendor/three.min.js"></script>
+  <script defer src="simulation.js"></script>
+  <script defer src="operations.js"></script>
+  <script defer src="expert.js"></script>
+  <script defer src="guard-policy.js"></script>
+  <script defer src="yard.js"></script>
+  <script defer src="transfer.js"></script>
+  <script defer src="quiz.js"></script>
+  <script defer src="quiz-ui.js"></script>
+  <script defer src="expert-scenes.js"></script>
+  <script defer src="harbor.js"></script>
+  <script defer src="hong-kong.js"></script>
+  <script defer src="stations.js"></script>
+  <script defer src="depot-materials.js"></script>
+  <script defer src="operative.js"></script>
+  <script defer src="nailong-mesh.js"></script>
+  <script defer src="cast.js"></script>
+  <script defer src="yard-art.js"></script>
+  <script defer src="transfer-scene.js"></script>
+  <script defer src="facilities.js"></script>
+  <script defer src="warehouse.js"></script>
+  <script defer src="software.js"></script>
+  <script defer src="mouse.js"></script>
+  <script defer src="follow.js"></script>
+  <script defer src="view.js"></script>
+  <script defer src="audio.js"></script>
+  <script defer src="records.js"></script>
+  <script defer src="records-ui.js"></script>
+  <script defer src="demo-access.js"></script>
+  <script defer src="pilot.js"></script>
+  <script defer src="bot-show.js"></script>
+  <script defer src="replay.js"></script>
+  <script defer src="duel.js"></script>
+  <script defer src="port-match.js"></script>
+  <script defer src="port-art.js"></script>
+  <script defer src="relay-art.js"></script>
+  <script defer src="port-ui.js"></script>
+  <script defer src="city-map.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+ <div id="game-shell" class="selecting">
+  <header class="topbar">
+    <div class="brand">
+      <button id="home" class="level-picker" type="button" aria-label="返回首頁" title="返回首頁，結束本次行動" hidden><span data-icon="home"></span><span>首頁</span></button>
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="wordmark">ECHO HEIST</span><span class="brand-divider"></span><span class="brand-zh">迴聲劫案</span></div>
+    <div class="header-actions">
+      <button id="duel" class="level-picker" aria-label="光球對戰" title="光球對戰" hidden><span>光球</span>對戰</button>
+      <button id="cast" class="level-picker" aria-label="選擇角色" title="選擇角色"><span data-icon="person"></span><span>角色</span></button>
+      <button id="polyu" class="level-picker polyu-picker" aria-label="PolyU 模式與題庫" aria-pressed="false" title="PolyU 模式與題庫">PolyU</button>
+      <button id="levels" class="level-picker" aria-label="選關" title="選關"><span data-icon="layers"></span><span>選關</span></button>
+      <button id="sound" class="icon-button" title="開啟音樂與音效（M）" aria-label="開啟音樂與音效" aria-pressed="false"><span data-icon="muted"></span></button>
+      <button id="help" class="icon-button" title="操作指南（H）" aria-label="操作指南"><span data-icon="help"></span></button>
+      <button id="screen" class="icon-button" title="全螢幕" aria-label="全螢幕"><span data-icon="screen"></span></button>
+      <i class="actions-divider"></i>
+      <button id="pause" class="pause-button" disabled><span data-icon="pause"></span><span>暫停</span></button>
+    </div>
+  </header>
+  <section id="dispatch" aria-labelledby="dispatch-title">
+    <div class="dispatch-inner">
+      <div class="dispatch-heading">
+        <div><span class="dispatch-kicker">HONG KONG　 /　 22°19′ N　 114°10′ E</span><h1 id="dispatch-title">香港行動 <small>選擇關卡</small></h1></div>
+        <button id="dispatch-trailer" type="button" aria-haspopup="dialog" aria-controls="trailer-player" aria-label="觀看預告片，奶龍香港大作戰，60 秒">
+          <span class="trailer-art" aria-hidden="true"></span>
+          <span class="trailer-copy"><b><span data-icon="play" aria-hidden="true"></span>觀看預告片</b><small><span>奶龍香港大作戰 · </span>60 秒</small></span>
+        </button>
+        <div class="dispatch-progress"><span id="dispatch-mode">普通模式</span><b id="dispatch-count"></b><div id="dispatch-track" aria-hidden="true"></div></div>
+      </div>
+      <div class="map-board">
+        <div class="city-chart" role="group" aria-label="香港行動立體示意圖，選擇地點預覽關卡">
+          <canvas id="city-islands" width="1600" height="1024" aria-hidden="true"></canvas>
+          <svg class="city-routes" viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true">
+            <path id="city-line"></path><path id="city-dash"></path>
+          </svg>
+          <div id="missions"></div>
+          <span class="map-key">香港　／　行動路線圖</span>
+        </div>
+        <article class="dispatch-card" aria-labelledby="area-name">
+          <div class="mission-art" aria-hidden="true"></div>
+          <div class="district-copy" aria-live="polite">
+            <div class="dispatch-codes"><b id="area-number"></b><span id="area-status"></span></div>
+            <h2 id="area-name"></h2>
+            <div class="mission-rating" id="area-rating"></div>
+            <p id="area-task"></p>
+          </div>
+          <div class="dispatch-action">
+            <button id="launch" type="button"></button>
+          </div>
+        </article>
+      </div>
+      <nav class="dispatch-bar" aria-label="遊戲選項">
+        <button id="dispatch-cast"><span data-icon="person"></span><span></span></button>
+        <button id="dispatch-demo">機器人示範</button>
+        <button id="dispatch-medals">獎章與成就</button>
+        <button id="dispatch-ranks">排行榜</button>
+      </nav>
+    </div>
+  </section>
+  <main id="stage" tabindex="-1" aria-label="彩虹邨立體遊戲場景">
+    <div class="map-grain"></div><div class="map-grid"></div><div class="island-shadow"></div>
+    <div id="scene">
+      <canvas id="harbor" aria-hidden="true" hidden></canvas>
+      <canvas id="world" aria-label="3D 倉庫。可以使用方向鍵移動，或點選地圖標記。"></canvas>
+      <canvas id="rain" aria-hidden="true" hidden></canvas>
+    </div>
+    <canvas id="route-guide" aria-hidden="true" hidden></canvas>
+    <section id="port" aria-label="第七關雨夜光球對戰" hidden>
+      <div id="port-field" tabindex="-1" aria-label="光球場地，滑鼠瞄準，左鍵發球，右鍵環顧"></div>
+      <div id="port-shield"></div>
+      <div id="port-reticle"><i></i><b>+1</b></div>
+      <div id="port-direction" hidden><i></i></div>
+      <div class="port-title"><b>07</b><span>轉運倉<small>光球對戰</small></span></div>
+      <div class="port-board" aria-label="比分">
+        <strong id="port-name"></strong><b id="port-mine">0</b>
+        <time id="port-clock">00:30</time>
+        <b id="port-theirs">0</b><strong>奶龍氣球</strong>
+      </div>
+      <div class="port-tools">
+        <button id="port-cheer" title="奶龍扭扭舞（C）" hidden>賣萌</button>
+        <button id="port-view" title="切換視角（V）">第一人稱</button>
+        <button id="port-pause" title="暫停（Esc）">暫停</button>
+        <button id="port-leave">返回解謎</button>
+        <button id="port-home" aria-label="返回首頁" title="返回首頁，結束本次行動"><span data-icon="home"></span></button>
+      </div>
+      <div class="port-power"><span id="port-label">光球能量</span><strong id="port-percent">100%</strong><i><b id="port-fill"></b></i></div>
+      <div class="port-keys">WASD 移動　Shift 奔跑　滑鼠瞄準　左鍵發球　右鍵環顧　F 放大　V 視角　Esc 暫停</div>
+      <div id="port-touch">
+        <div id="port-walk" class="port-stick" aria-label="左搖桿移動"><i></i></div>
+        <div id="port-look" class="port-stick" aria-label="右搖桿轉向"><i></i></div>
+        <button id="port-aim" aria-pressed="false">瞄準</button>
+        <button id="port-fire">發射</button>
+      </div>
+      <div id="port-card">
+        <div class="port-info">
+          <h2 id="port-heading" role="status">奶龍氣球賽</h2>
+          <p id="port-rule">擊中奶龍氣球或攔截橙球得 1 分。被橙球碰到，對方得 1 分。</p>
+          <p id="port-instructions"></p>
+        </div>
+        <div class="port-actions">
+          <button id="port-start">開始對戰</button>
+          <div><button id="port-motion" aria-pressed="true">晃動開</button><button id="port-sound">音效開</button></div>
+        </div>
+      </div>
+    </section>
+    <div id="markers" aria-label="地圖互動點">
+      <div id="you" aria-hidden="true"><span>你</span></div>
+    </div>
+    <section class="brief" aria-labelledby="level-name">
+      <div class="mission-kicker"><i></i><span>OPERATION</span><strong>/ 01</strong></div>
+      <h1 id="level-name">彩虹邨</h1>
+      <p class="premise">與過去的自己合作，奪取時間核心。</p>
+      <ol id="objectives"></ol>
+      <button id="primary" class="primary recording"><span id="primary-icon" data-icon="rewind"></span><strong id="primary-label">記錄並倒帶</strong><kbd id="primary-key">R</kbd></button>
+    </section>
+    <aside id="machines" aria-label="關卡機關狀態" hidden>
+      <div id="pressure"><span>雙閘壓力</span><strong>0%</strong><i><b></b></i></div>
+      <div id="expert-state" hidden><div id="contacts"></div><span id="expert-cue"></span></div>
+      <div id="pulses" hidden><div class="pulse"><span>雷射 1</span><b></b></div><div class="pulse"><span>雷射 2</span><b></b></div></div>
+    </aside>
+    <div class="orientation" aria-label="北向指示"><span>N</span><i></i></div>
+    <div id="bot-caption" class="bot-caption" role="status" hidden></div>
+    <section id="bot-card" class="bot-card" aria-label="機器人示範" aria-live="polite" hidden></section>
+    <div id="message" class="message" role="status" aria-live="polite" hidden></div>
+    <div id="risk" class="risk" hidden><span data-icon="alert"></span> 巡邏機偵測中 <i></i></div>
+    <div id="context" class="context" hidden><kbd>E</kbd><span></span></div>
+    <div id="touch-move" class="touch-move" aria-label="虛擬搖桿" hidden><i></i><b></b></div>
+    <button id="touch-use" class="touch-use" hidden>互動</button>
+    <div id="mouse-hint" hidden></div>
+    <button type="button" id="station-return" hidden>返回機關 <kbd>E</kbd></button>
+    <div id="guard-labels" aria-hidden="true"></div>
+    <section id="yard-hud" aria-label="守衛戰狀態" hidden>
+      <div class="yard-meter">
+        <div class="yard-lock"><span>區域封鎖</span><button type="button" id="yard-return" hidden>返回機關</button></div>
+        <div class="yard-line"><b id="yard-phase">B ／ 護送</b><strong id="yard-clock"></strong></div>
+        <div class="yard-track"><i></i></div>
+        <div class="yard-line"><span id="yard-health"></span><span id="yard-shield"></span><span id="yard-energy"></span></div>
+      </div>
+      <div id="yard-alert" aria-live="polite"></div>
+      <div id="yard-bearing" hidden><i aria-hidden="true"></i>後方來球</div>
+      <div class="yard-actions">
+        <button data-yard="jump"><kbd>Space</kbd>跳躍</button>
+        <button data-yard="roll"><kbd>Z</kbd>翻滾</button>
+        <button data-yard="reflect"><kbd>X</kbd>反彈</button>
+        <button data-yard="roar"><kbd>Q</kbd>怒吼 <small>3</small></button>
+        <button data-yard="super"><kbd>G</kbd>變大 <small>6</small></button>
+      </div>
+    </section>
+    <div id="relay-controls" hidden>
+      <span id="flow-points" aria-hidden="true" hidden></span>
+      <div id="aim-cursor" aria-hidden="true" hidden><i></i><b></b></div>
+      <div class="relay-tools">
+        <output id="flow-chain" hidden></output>
+        <button id="relay-cheer" title="奶龍扭扭舞" hidden>賣萌 <kbd>C</kbd></button>
+        <button id="relay-fire" hidden><span>發射</span> <kbd>F</kbd></button>
+      </div>
+    </div>
+    <div class="rewind-fx"></div>
+    <div id="launch-countdown" role="status" aria-atomic="true" hidden>
+      <div class="launch-dial">
+        <span>行動倒數</span>
+        <strong id="launch-seconds"></strong>
+        <small id="launch-mouse" hidden>滑鼠轉向　按住 Alt 點選機關　Esc 暫停</small>
+      </div>
+    </div>
+  </main>
+  <section class="telemetry" aria-label="迴圈狀態">
+    <div class="clock-block"><div class="hud-label"><span class="time-icon" data-icon="timer"></span>迴圈倒數</div><div class="clock-row"><span id="clock" class="clock">01:00</span><span id="round" class="round">LOOP 01</span></div></div>
+    <div class="timeline-block"><div class="track-heading"><span class="hud-label"><i class="tiny-light"></i>時間軌跡</span><span class="track-state" id="track-state">錄製中</span></div>
+      <div class="track"><div class="track-ticks"></div><div id="recorded" class="recorded"></div><div id="progress"></div><i id="head"></i></div>
+      <div class="ticks"><span>00s</span><span>15s</span><span>30s</span><span>45s</span><span>60s</span></div>
+    </div>
+    <div class="echo-block"><div class="track-heading"><span class="hud-label"><span data-icon="layers"></span>迴聲分身</span><span class="echo-count" id="echo-count">0 / 2</span></div>
+      <div id="slots"><div class="slot" id="slot0"><span data-icon="person"></span><span>空槽 01</span></div><div class="slot" id="slot1"><span data-icon="person"></span><span>空槽 02</span></div></div>
+    </div>
+  </section>
+  <footer>
+    <div class="keys"><span><kbd>WASD</kbd><em>/</em><kbd>↑↓←→</kbd> 移動</span><span><kbd>E</kbd> 互動</span><span><kbd>R</kbd> 倒帶</span><span><kbd>ESC</kbd> 暫停</span></div>
+    <span class="click-hint"><span data-icon="pointer"></span> 點地面移動，點標記操作</span>
+    <div class="play-menus">
+      <button id="watch-bot" class="record-button" type="button" title="選擇要觀看的關卡">機器人示範</button>
+      <button id="records" class="record-button" type="button" aria-label="查看獎章、成就與排行榜">獎章與排名</button>
+    </div>
+    <div id="bot-controls" role="group" aria-label="示範播放控制" hidden>
+      <button id="bot-pause" type="button" aria-pressed="false">暫停</button>
+      <button id="bot-speed" type="button" aria-label="播放速度 1 倍">1×</button>
+      <button id="bot-exit" type="button">返回遊戲</button>
+    </div>
+    <div class="camera-controls" role="group" aria-label="遊戲視角">
+      <span aria-hidden="true">視角</span>
+      <button id="recenter" type="button" title="鏡頭回正（C）" hidden>回正</button>
+      <button type="button" data-camera-mode="follow" aria-pressed="false" title="第三人稱跟隨，拖動畫面轉向（V 切換）" hidden>跟隨</button>
+      <button type="button" data-camera-mode="first" aria-pressed="false" title="第一人稱，拖動畫面環顧四周（V 切換）" hidden>第一人稱</button>
+      <button type="button" data-camera-mode="overhead" aria-pressed="true" title="北向俯視（V 切換）">俯視</button>
+      <button type="button" data-camera-mode="isometric" aria-pressed="false" title="等角視角（V 切換）">等角</button>
+    </div>
+  </footer>
+ </div>
+ <template id="demo-gate-template">
+   <form id="demo-gate" method="post">
+     <label for="demo-level">示範關卡</label>
+     <select id="demo-level"></select>
+     <label for="demo-password">本小時的示範密碼</label>
+     <input id="demo-password" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" required aria-describedby="demo-expiry demo-error">
+     <p id="demo-expiry">密碼每小時更新。<a href="/demo/password" target="_blank" rel="noopener noreferrer" data-owner-link>站主登入查看密碼</a></p>
+     <p data-file-note hidden>觀看示範需連線驗證。<a data-online-demo target="_blank" rel="noopener noreferrer">在網站觀看</a></p>
+     <p id="demo-error" role="status" aria-live="polite"></p>
+     <div class="panel-actions"><button type="submit">開始觀看</button><button type="button" data-cancel>返回遊戲</button></div>
+   </form>
+ </template>
+ <dialog id="panel" aria-labelledby="panel-title"><div class="panel-inner"><div class="panel-top"><span class="dialog-kicker" id="panel-kicker"></span><button id="close-panel" class="icon-button" aria-label="關閉"><span data-icon="close"></span></button></div><h2 id="panel-title"></h2><div id="panel-body"></div><div class="panel-actions" id="panel-actions"></div></div></dialog>
+ <noscript>請開啟 JavaScript 以遊玩《迴聲劫案》。</noscript>
+ <dialog id="trailer-player" aria-labelledby="trailer-title">
+   <div class="trailer-top">
+     <h2 id="trailer-title">奶龍香港大作戰<span>預告片</span></h2>
+     <a id="trailer-download" href="/media/nailong-30948115.mp4" download="Nailong-1080p.mp4">下載影片</a>
+     <button class="icon-button" id="trailer-close" type="button" aria-label="關閉預告片，返回選關" title="返回選關" autofocus><span data-icon="close"></span></button>
+   </div>
+   <div class="trailer-screen">
+     <video id="trailer-video" controls playsinline preload="none" aria-label="奶龍香港大作戰，粵語配音">
+       <track kind="subtitles" label="繁體中文" srclang="zh-Hant" default>
+     </video>
+     <div id="trailer-error" role="alert" hidden>暫時無法播放，請重試或下載影片。<button type="button" id="trailer-retry">重新載入</button></div>
+   </div>
+ </dialog>
+</body>
+</html>

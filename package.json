@@ -1,0 +1,23 @@
+{
+  "name": "echo-heist",
+  "description": "A 3D time-loop heist across seven Hong Kong locations. Team up with your past selves in the browser.",
+  "author": "CHEN Qianjin",
+  "license": "MIT",
+  "homepage": "https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KevinQianjin/Echo_Heist.git"
+  },
+  "private": true,
+  "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "dev": "node tools/preview.mjs",
+    "build": "python3 tools/build_worker.py",
+    "test": "npm run build && node --test tests/*.mjs",
+    "train:bot": "node tools/train_guards.mjs && node tools/train_pilot.mjs"
+  },
+  "devDependencies": {
+    "drizzle-kit": "0.31.4",
+    "drizzle-orm": "0.44.5"
+  }
+}

@@ -1,0 +1,1117 @@
+(() => {
+  "use strict";
+  const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
+  const icons={
+    home:c=>poly(c,[[2,11],[12,3],[22,11],[20,11],[20,21],[15,21],[15,14],[9,14],[9,21],[4,21],[4,11],[2,11]],false),
+    play:c=>poly(c,[[7,4],[20,12],[7,20]],true),
+    pause:c=>{c.fillRect(6,4,4,16);c.fillRect(14,4,4,16);},
+    rewind:c=>{poly(c,[[12,5],[4,12],[12,19]],false);poly(c,[[20,5],[12,12],[20,19]],false);},
+    screen:c=>{for(const [x,y,dx,dy] of [[4,4,1,1],[20,4,-1,1],[4,20,1,-1],[20,20,-1,-1]])poly(c,[[x+dx*5,y],[x,y],[x,y+dy*5]],false);},
+    help:c=>{circle(c,12,12,9);c.beginPath();c.moveTo(9,9);c.bezierCurveTo(9,5.5,16,5.5,15.4,9.7);c.bezierCurveTo(15.3,12,11.7,12,11.7,14);c.stroke();c.fillRect(11,16.2,1.8,1.8);},
+    muted:c=>{speaker(c);poly(c,[[16,9],[21,14]],false);poly(c,[[21,9],[16,14]],false);},
+    sound:c=>{speaker(c);c.beginPath();c.arc(11,12,6,-.8,.8);c.stroke();c.beginPath();c.arc(11,12,9,-.80,.80);c.stroke();},
+    close:c=>{poly(c,[[5,5],[19,19]],false);poly(c,[[19,5],[5,19]],false);},
+    timer:c=>{circle(c,12,14,7.6);poly(c,[[12,9],[12,14],[15,15]],false);poly(c,[[9,3],[15,3]],false);},
+    layers:c=>{poly(c,[[2,8],[12,3],[22,8],[12,13],[2,8]],false);poly(c,[[3,12],[12,17],[21,12]],false);poly(c,[[3,16],[12,21],[21,16]],false);},
+    gem:c=>{poly(c,[[12,2],[20,11],[12,22],[4,11],[12,2]],false);poly(c,[[4,11],[20,11]],false);poly(c,[[12,2],[10,11],[12,22]],false);},
+    shield:c=>{poly(c,[[12,2],[20,5],[19,14],[16,18],[12,21],[8,18],[5,14],[4,5],[12,2]],false);},
+    person:c=>{circle(c,12,7,3.2);c.beginPath();c.moveTo(4.5,20);c.lineTo(5,17);c.bezierCurveTo(6,12,18,12,19,17);c.lineTo(19.5,20);c.stroke();},
+    pointer:c=>poly(c,[[4,2],[18,13],[12,14],[15,21],[12,22],[9,15],[5,19],[4,2]],false),
+    alert:c=>{poly(c,[[12,2],[22,21],[2,21],[12,2]],false);poly(c,[[12,8],[12,14]],false);c.fillRect(11,16,2,2);},
+    vent:c=>{for(let i=0;i<4;i++)poly(c,[[4,5+4*i],[20,5+4*i]],false);},
+    lift:c=>{poly(c,[[4,13],[4,20],[20,20],[20,13]],false);poly(c,[[12,3],[12,15]],false);poly(c,[[7,8],[12,3],[17,8]],false);}
+  };
+  function circle(c,x,y,r){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();}
+  function poly(c,pts,fill){c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));if(fill){c.closePath();c.fill();}else c.stroke();}
+  function speaker(c){poly(c,[[3,9],[7,9],[12,5],[12,19],[7,15],[3,15],[3,9]],false);}
+  const iconCache=new Map();
+  function setIcon(el,name){
+    if(!icons[name]||!el)return;
+    if(!iconCache.has(name)){
+      const canvas=document.createElement("canvas");canvas.width=canvas.height=72;const c=canvas.getContext("2d");
+      c.scale(3,3);c.strokeStyle=c.fillStyle="#fff";c.lineWidth=1.65;c.lineJoin="round";c.lineCap="round";icons[name](c);iconCache.set(name,"url("+canvas.toDataURL()+")");
+    }
+    el.classList.add("ico");const glyph=document.createElement("i");glyph.setAttribute("aria-hidden","true");
+    Object.assign(glyph.style,{width:"100%",height:"100%",display:"block",background:"currentColor",maskImage:iconCache.get(name),webkitMaskImage:iconCache.get(name),maskSize:"contain",webkitMaskSize:"contain"});
+    el.replaceChildren(glyph);
+  }
+  $$("[data-icon]").forEach(e=>setIcon(e,e.dataset.icon));
+  const {levels,createMission,pulse}=EchoCampaign;
+  const progressKey="echo-heist-campaign-v1";
+  const validId=EchoRecords.validLevel;
+  function readProgress(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(progressKey)||"{}");
+      const ids=arr=>Array.isArray(arr)?arr.filter(validId):[];
+      return {current:validId(saved.current)?saved.current:1,completed:ids(saved.completed),polyuCompleted:ids(saved.polyuCompleted)};
+    }catch{return {current:1,completed:[],polyuCompleted:[]};}
+  }
+  function linkedLevel(){
+    const match=/^#op-(\d+)(-polyu)?$/.exec(window.location?.hash||"");
+    if(!match||!validId(Number(match[1])))return null;
+    return {id:Number(match[1]),quiz:!!match[2]};
+  }
+  let storage;try{storage=window.localStorage;}catch{}
+  let avatar="courier";
+  try{
+    const saved=storage?.getItem("echo-heist-avatar-v1");
+    if(Object.hasOwn(EchoCast.names,saved))avatar=saved;
+  }catch{}
+  const cameraKey="echo-heist-view-v2";
+  function savedCamera(){
+    if(sim.level.car)return "follow";
+    try{
+      const saved=storage?.getItem(cameraKey)??storage?.getItem("echo-heist-camera-v1");
+      if(["overhead","isometric","follow","first"].includes(saved))return saved;
+    }catch{}
+    return "follow";
+  }
+  const library=new EchoQuiz.Library(storage),book=new EchoRecords.Book(storage);
+  function enableLinkedQuiz(){
+    if(!library.configure({...library.settings,enabled:true}))library.configure({enabled:true,subject:"mixed",source:"practice",excluded:[]});
+  }
+  const query=window.location?.search?new URLSearchParams(window.location.search):null;
+  const watchLink=query?.get("watch")==="bot";
+  const firstLink=query?.get("camera")==="first";
+  const linkedAvatar=query?.get("avatar");
+  const linkedCamera=["first","follow","overhead","isometric"].includes(query?.get("camera"))?query.get("camera"):null;
+  if(!watchLink&&Object.hasOwn(EchoCast.names,linkedAvatar))avatar=linkedAvatar;
+  const link=watchLink?null:linkedLevel()||(query?.get("arena")==="7"?{id:7,quiz:library.settings.enabled}:null),saved=readProgress(),completed=new Set(saved.completed),polyuCompleted=new Set(saved.polyuCompleted);
+  function syncClears(){
+    const latest=readProgress();
+    for(const id of latest.completed)completed.add(id);
+    for(const id of latest.polyuCompleted){polyuCompleted.add(id);completed.add(id);}
+    for(const level of levels){
+      if(book.medal(level.id,"polyu"))polyuCompleted.add(level.id);
+      if(polyuCompleted.has(level.id)||book.medal(level.id,"classic"))completed.add(level.id);
+    }
+  }
+  syncClears();
+  function applyRouteMode(route){
+    if(route?.quiz||(route==null&&library.settings.enabled&&!library.pool().length))enableLinkedQuiz();
+    else if(route&&!route.quiz&&library.settings.enabled)library.configure({...library.settings,enabled:false});
+  }
+  if(!watchLink)applyRouteMode(link);
+  const opening=link?.id||saved.current;
+  let sim=createMission(opening),receipt=null,view;
+  sim.quizEnabled=library.settings.enabled;
+  let attempt=new EchoRecords.Attempt(sim);
+  const replayHistory=new EchoReplay.History();let stopReplay=null,duel=null,port=null;
+  let watch=null,parked=null,cardRevision=-1,controlState="",demoRequest=null;
+  const pausingPanels=new Set(["guide","pause","levels","settings","awards","ranks","demo","replay","cast","duel"]);
+  let boardLevel=opening,boardMode=sim.quizEnabled?"polyu":"classic";
+  function writeHash(){
+    try{window.history.replaceState(null,"","#op-"+String(sim.level.id).padStart(2,"0")+(sim.quizEnabled?"-polyu":""));}catch{}
+  }
+  function saveProgress(current){
+    try{
+      syncClears();
+      localStorage.setItem(progressKey,JSON.stringify({current,completed:[...completed].sort(),polyuCompleted:[...polyuCompleted].sort()}));
+    }catch{}
+  }
+  const shell=$("#game-shell"),panel=$("#panel"),keys=new Set(),stick={x:0,y:0};
+  const pad=$("#touch-move"),cameraButtons=$$("[data-camera-mode]");let pid=null;
+  let last=performance.now(),accumulator=0,fxTime=0,lastDraw=-1,lastHUD="",lastSerial=0,msgUntil=0,panelMode="",resumeStatus="ready";
+  const mixer=new EchoAudio.Mixer(storage,updateSound),cues=new EchoAudio.Cues(mixer);
+  mixer.avatar=avatar;
+  const coarse=matchMedia("(pointer:coarse)"),reduced=matchMedia("(prefers-reduced-motion:reduce)");
+  function element(tag,className,text){
+    const e=document.createElement(tag);if(className)e.className=className;
+    if(text!==undefined)e.textContent=text;return e;
+  }
+  function symbol(el,value){if(icons[value])setIcon(el,value);else el.textContent=value;}
+  function modeBadge(){
+    const active=!!sim.quizEnabled;
+    $("#polyu").setAttribute("aria-pressed",String(active));
+    $("#polyu").title=active?"PolyU 模式已啟用 · "+EchoQuiz.subjects[library.settings.subject]:"PolyU 模式與題庫";
+  }
+  function loadBrief(){
+    modeBadge();
+    const l=sim.level;shell.dataset.level=String(l.id);
+    $("#duel").hidden=!!watch||l.id<5;
+    $("#duel").title=l.id===7?"30 秒奶龍氣球練習":"光球對戰";
+    $("#duel").lastChild.textContent=l.id===7?"練習":"對戰";
+    $("#duel").setAttribute("aria-label",$("#duel").title);
+    $(".mission-kicker span").textContent=watch?"機器人示範":"OPERATION";
+    $("#you span").textContent=watch?"機器人":"你";
+    $("#stage").setAttribute("aria-label",l.title+"立體遊戲場景");
+    $("#world").setAttribute("aria-label",l.title+(watch?"。正在觀看機器人闖關。":"。可以使用方向鍵移動，或點選地圖標記。"));
+    $(".mission-kicker strong").textContent="/ "+String(l.id).padStart(2,"0");
+    $("#level-name").textContent=l.title;$(".premise").textContent=l.brief;
+    const objectives=$("#objectives");objectives.replaceChildren();
+    for(const [id,icon,text] of l.tasks){
+      const li=element("li"),badge=element("span","step-icon");li.dataset.task=id;symbol(badge,icon);
+      li.append(badge,element("span",null,text));objectives.append(li);
+    }
+    const map=$("#markers"),you=$("#you");map.replaceChildren();
+    for(const mark of l.marks){
+      const button=element("button","marker is-"+mark.id),badge=element("b");button.type="button";
+      button.dataset.place=mark.id;button.disabled=!!watch;
+      button.setAttribute("aria-label",mark.label||((mark.symbol==="A"||mark.symbol==="B")?mark.symbol+" ":"")+mark.name);
+      symbol(badge,mark.symbol);button.append(badge,element("span",null,mark.name));map.append(button);
+    }
+    map.append(you);$("#machines").hidden=l.id===1;$("#pulses").hidden=l.id!==3;
+    $("#pressure span").textContent=l.id===2?"雙閘壓力":"踏板同步";
+    $("#pressure").classList.remove("target-band");
+    $("#expert-state").hidden=!l.expert;const contacts=$("#contacts");contacts.replaceChildren();
+    if(l.expert)for(const id of l.pads){
+      const badge=element("b",null,id==="goal"?"E":id.toUpperCase());badge.dataset.pad=id;badge.title=l.controls[id];contacts.append(badge);
+    }
+  }
+  function presentMission(clock=0,mode=view.mode){
+    resetInput();lastHUD="";lastSerial=0;fxTime=clock;
+    $("#message").hidden=true;loadBrief();if(view){view.setMission(sim,mode);cameraButtonsState();}
+    last=performance.now();accumulator=0;lastDraw=-1;
+  }
+  let previewId=opening;
+  function preview(id){
+    previewId=id;
+    const l=levels[id-1];
+    const mode=sim.quizEnabled?"polyu":"classic";
+    const medal=sim.quizEnabled?book.medal(id,mode):book.highest(id,completed),best=book.best(id,mode);
+    for(const pin of $$("#missions button"))pin.setAttribute("aria-current",String(+pin.dataset.level===id));
+    $(".dispatch-card").dataset.level=id;
+    $("#area-number").textContent="0"+id+"　/　"+l.english.toUpperCase();
+    $("#area-status").textContent=medal?EchoRecords.medals[medal].name:"可遊玩";
+    $("#area-name").textContent=l.title;
+    const rating=$("#area-rating"),difficulty=[1,2,3,3,4,5,5][id-1];
+    rating.replaceChildren();rating.setAttribute("aria-label","難度 "+difficulty+" / 5");
+    for(let i=1;i<=5;i++)rating.append(element("i",i<=difficulty?"lit":""));
+    rating.append(element("small",null,l.district+(best?"　"+EchoRecords.duration(best.ticks):"")));
+    $("#area-task").textContent=l.short;
+    $("#launch").textContent=(medal?"再次挑戰":"開始行動")+"　→";
+  }
+  $("#launch").onclick=()=>{if(sim.status==="ready")changeLevel(previewId);};
+  const countdown=$("#launch-countdown"),seconds=$("#launch-seconds");
+  function paintCountdown(){
+    const value=String(Math.ceil(sim.countdownMs/1000));
+    countdown.style.setProperty("--left",sim.countdownMs/EchoSim.COUNTDOWN_MS*100+"%");
+    if(seconds.textContent!==value){
+      seconds.textContent=value;
+      mixer.effect("tick");
+    }
+  }
+  function dispatch(){
+    const home=sim.status==="ready"&&!watch,counting=sim.status==="countdown";
+    $("#home").hidden=home;
+    $("#dispatch").hidden=!home;
+    shell.classList.toggle("selecting",home);
+    shell.classList.toggle("counting",counting);
+    countdown.hidden=!counting;
+    for(const el of [$("#stage"),$(".telemetry")])el.inert=home;
+    $("footer").inert=home||counting;
+    for(const el of $$("#duel,#levels,#cast,#polyu,#help"))el.disabled=counting;
+    if(!home)return;
+    syncClears();
+    const record=sim.quizEnabled?polyuCompleted:completed;
+    $("#dispatch-mode").textContent=sim.quizEnabled?"PolyU 模式":"普通模式";
+    $("#dispatch-count").textContent=record.size+" / "+levels.length+"　已完成";
+    $("#dispatch-cast").lastElementChild.textContent=EchoCast.names[avatar];
+    const list=$("#missions"),track=$("#dispatch-track");
+    list.replaceChildren();track.replaceChildren();
+    for(const l of levels){
+      const card=btn("",()=>preview(l.id)),n=String(l.id).padStart(2,"0");
+      const medal=sim.quizEnabled?book.medal(l.id,"polyu"):book.highest(l.id,completed);
+      const [x,y]=EchoCityMap.positions[l.id];
+      card.className="mission-card";card.dataset.level=String(l.id);
+      card.style.left=x/10+"%";card.style.top=y/6.4+"%";
+      if(medal)card.dataset.medal=medal;
+      const state=medal?EchoRecords.medals[medal].name:"可遊玩";
+      card.setAttribute("aria-label","預覽第 "+l.id+" 關 "+l.title+"，"+state);
+      const badge=element("i",medal?"tiny-medal":"pin-dot",medal?"★":"");
+      card.append(element("b","mission-index",n),element("span","area-label",l.title),badge);
+      list.append(card);track.append(element("i",record.has(l.id)?"cleared":""));
+    }
+    EchoCityMap.draw($("#city-islands"),$("#city-line"),$("#city-dash"));
+    preview(previewId);
+  }
+  function returnToMap(id){
+    closePanel(false);
+    // Reuse the current scene when leaving it. Rebuilding a hidden 3D level slows down Home.
+    if(id===sim.level.id){resetInput();sim.reset();fxTime=0;}
+    else{
+      sim=createMission(id);sim.quizEnabled=library.settings.enabled;
+      presentMission(0,savedCamera());
+    }
+    attempt=new EchoRecords.Attempt(sim);receipt=null;previewId=id;
+    writeHash();dispatch();hud(true);
+    $("#missions [aria-current=true]")?.focus?.({preventScroll:true});
+  }
+  function goHome(){
+    port?.leave();
+    if(watch)stopWatch();
+    if(sim.status!=="ready")returnToMap(sim.level.id);
+  }
+  $("#home").onclick=$("#port-home").onclick=goHome;
+  function changeLevel(id){
+    if(watch||!EchoRecords.canPlay(id))return;
+    const lens=sim.status==="ready"&&id===opening&&linkedCamera;
+    closePanel(false);
+    previewId=id;sim=createMission(id);sim.quizEnabled=library.settings.enabled;
+    sim.beginCountdown();attempt=new EchoRecords.Attempt(sim);receipt=null;dispatch();
+    presentMission(0,lens||(sim.level.car||view.game.level.car?savedCamera():view.mode));
+    writeHash();saveProgress(id);hud(true);
+    $("#stage").focus?.({preventScroll:true});
+    $("#launch-mouse").hidden=mouse.owner!==controls;
+    seconds.textContent="";paintCountdown();
+    last=performance.now();
+  }
+  function watchMission(){
+    sim=watch.game;attempt=watch.attempt;receipt=null;
+    cardRevision=-1;presentMission(0,parked.demoMode);
+    if(view)hud(true);
+  }
+  function startWatch(quiz,model,level){
+    if(watch||panel.open)return;
+    parked={sim,attempt,receipt,fxTime,serial:lastSerial,message:$("#message").hidden?"":$("#message").textContent,remaining:msgUntil-performance.now(),
+      mode:view.mode,yaw:view.follow.yaw,tilt:view.follow.tilt,manualRoute:view.follow.manualRoute,
+      demoMode:firstLink&&watchLink&&window.location.search?"first":view.mode};
+    watch=new EchoBotShow.BotShow({model,quiz,level,subject:library.settings.subject});
+    dispatch();shell.classList.add("watching");$("#bot-controls").hidden=false;watchMission();
+    $("#bot-pause").focus?.({preventScroll:true});
+  }
+  function clearWatchLink(){
+    if(!watchLink||new URLSearchParams(window.location.search).get("watch")!=="bot")return;
+    applyRouteMode(null);
+    const params=new URLSearchParams(window.location.search);params.delete("watch");params.delete("mode");params.delete("level");
+    if(firstLink)params.delete("camera");
+    try{window.history.replaceState(null,"",window.location.pathname+(params.size?"?"+params:"")+(window.location.hash||""));}catch{}
+  }
+  function stopWatch(){
+    if(!watch)return;
+    const original=parked;watch=null;parked=null;
+    sim=original.sim;attempt=original.attempt;receipt=original.receipt;
+    dispatch();shell.classList.remove("watching");$("#bot-controls").hidden=true;$("#bot-card").hidden=true;$("#bot-caption").hidden=true;
+    $("#bot-card").replaceChildren();
+    clearWatchLink();
+    mixer.setHidden(!!document.hidden);presentMission(original.fxTime,original.mode);lastSerial=original.serial;
+    if(view.perspective){
+      view.follow.yaw=original.yaw;view.follow.tilt=original.tilt;
+      view.follow.clock=original.fxTime;view.follow.manualRoute=original.manualRoute;
+      view.draw(original.fxTime);
+    }
+    if(original.message&&original.remaining>0){showMsg(original.message);msgUntil=performance.now()+original.remaining;}
+    hud(true);$(sim.status==="ready"?"#dispatch-demo":"#watch-bot").focus?.({preventScroll:true});
+  }
+  function pauseWatch(paused){
+    if(!watch||watch.finished)return;
+    watch.paused=paused;last=performance.now();accumulator=0;
+    mixer.setHidden(!!document.hidden||paused);paintWatch();
+  }
+  function paintWatch(){
+    const controls=[watch.paused,watch.finished,watch.speed].join("|");
+    if(controlState!==controls){
+      controlState=controls;
+      const pause=$("#bot-pause"),speed=$("#bot-speed");
+      pause.disabled=speed.disabled=watch.finished;
+      pause.textContent=watch.paused?"繼續":"暫停";pause.setAttribute("aria-pressed",String(watch.paused));
+      speed.textContent=watch.speed+"×";speed.setAttribute("aria-label","播放速度 "+watch.speed+" 倍，點選切換");
+    }
+    const caption=$("#bot-caption");
+    let note=watch.pilot.note;
+    if(watch.phase==="between")note="取得"+EchoRecords.medals[watch.results.at(-1).medal].name+"，準備進入下一關";
+    if(watch.paused)note="示範已暫停";
+    const text=(watch.singleLevel?"第 "+sim.level.id+" 關示範":"第 "+sim.level.id+" / "+watch.levelCount+" 關")+"　"+note;
+    caption.hidden=watch.phase==="question"||watch.finished;
+    if(caption.textContent!==text)caption.textContent=text;
+    if(cardRevision!==watch.revision){
+      cardRevision=watch.revision;
+      EchoBotShow.paintCard($("#bot-card"),watch,level=>{
+        const {model,quiz,library:bank}=watch;
+        watch=new EchoBotShow.BotShow({model,quiz,level,subject:bank.settings.subject});watchMission();
+        $("#bot-pause").focus?.({preventScroll:true});
+      });
+    }
+  }
+  function machineHUD(){
+    if(sim.level.id===1)return;
+    if(sim.level.expert){
+      const r=sim.readout(),pressure=$("#pressure");
+      $("#pressure span").textContent=r.label;$("#pressure strong").textContent=r.value;
+      $("#pressure i b").style.width=(r.fill*100).toFixed(1)+"%";
+      pressure.classList.toggle("target-band",!!r.band);
+      $("#expert-cue").textContent=r.detail;
+      for(const badge of $("#contacts").children)badge.classList.toggle("on",sim.active(badge.dataset.pad));
+      return;
+    }
+    const percent=Math.round(sim.charge*100);$("#pressure strong").textContent=percent+"%";
+    $("#pressure i b").style.width=percent+"%";
+    if(sim.level.id!==3)return;
+    $$("#pulses .pulse").forEach((row,i)=>{
+      const p=pulse(sim.time,sim.level.beams[i].offset);
+      row.dataset.signal=p.live?"live":p.warning?"soon":"safe";
+      row.lastElementChild.textContent=(p.live?"封鎖 ":p.warning?"即將啟動 ":"通行 ")+p.remaining.toFixed(1)+"s";
+    });
+  }
+  function updateSound(){
+    const b=$("#sound"),on=!mixer.muted&&mixer.awake;
+    const label=!mixer.Context?"此瀏覽器未支援遊戲音訊":on?"全部靜音":"開啟音樂與音效";
+    setIcon(b.firstElementChild,on?"sound":"muted");b.disabled=!mixer.Context;
+    b.setAttribute("aria-pressed",String(on));b.setAttribute("aria-label",label);
+    b.title=label+"（M）。可在暫停選單分別調整音量。";
+  }
+  function volumeControls(body){
+    const group=element("fieldset","volume-mix");group.append(element("legend",null,"音量"));
+    for(const [key,title] of [["music","背景音樂"],["effects","遊戲音效"]]){
+      const row=element("label","volume-row"),range=element("input"),out=element("output");
+      range.type="range";range.name=key+"-volume";range.min="0";range.max="100";range.step="1";
+      range.value=String(mixer.mix[key]);out.textContent=range.value+"%";
+      range.oninput=()=>{const value=Number(range.value);mixer.setVolume(key,value);out.textContent=value+"%";};
+      range.onchange=()=>{if(key==="effects")mixer.effect("switch");};
+      row.append(element("span",null,title),range,out);group.append(row);
+    }
+    body.append(group);
+  }
+  function primary(){if(!watch&&!panel.open&&sim.status==="playing"){attempt.act("rewind");hud(true);}}
+  function restart(){changeLevel(sim.level.id);}
+  function action(){
+    if(watch||sim.status!=="playing"||panel.open)return;
+    if(sim.returnStation)attempt.act("mark",sim.returnStation);
+    else attempt.act("use");
+    hud(true);
+  }
+  $("#station-return").onclick=action;
+  const scene=$("#scene"),reticle=$("#aim-cursor"),centre=Object.freeze({x:0,y:0});
+  const mouse=new EchoMouse(document,()=>{
+    const hint=$("#mouse-hint");
+    hint.hidden=!mouse.owner||!mouse.retry&&!mouse.alt;
+    if(!hint.hidden)hint.textContent=mouse.alt?"放開 Alt 返回遊戲":"點一下場景，重新鎖定滑鼠";
+    if(view)paintCursor();
+  });
+  const controls={
+    node:scene,
+    move(dx,dy){
+      if(sim.status==="playing")view.follow.relative(dx,dy,sim.shotTarget?.68:1);
+    },
+    down(e){
+      if(sim.status!=="playing")return;
+      if(e.button===2){view.follow.begin(e,true);paintCursor();return;}
+      if(e.button!==0||view.follow.orbit)return;
+      if(sim.shotTarget){fireRelay(centre);return;}
+      const r=view.stage.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+      const marker=view.markerEls.find(el=>{
+        if(el.hidden)return false;
+        const a=el.getBoundingClientRect();
+        return x>=a.left-6&&x<=a.right+6&&y>=a.top-6&&y<=a.bottom+12;
+      });
+      if(marker)attempt.act("mark",marker.dataset.place);
+      else{
+        const p=view.floorAt(x,y);
+        if(p)attempt.act("point",p.x,p.z);
+        else showMsg("按住 Alt 可點選機關或選單。");
+      }
+      hud(true);
+    },
+    up(e){if(e.button===2)view.follow.end(e);},
+    clear(){view.follow.cancelLook();forgetAim();},
+    escape(){if(sim.status==="countdown")goHome();else if(!panel.open)togglePause();}
+  };
+  function syncMouse(){
+    if(port)return;
+    view.follow.centered=!watch&&!coarse.matches&&view.perspective;
+    const play=view.follow.centered&&!panel.open&&!document.hidden&&
+      ["playing","countdown","rewinding"].includes(sim.status);
+    mouse.use(play?controls:null);
+  }
+  function forgetAim(){
+    if(view)view.mouse=view.centerAim=null;
+    reticle.hidden=true;shell.classList.remove("free-aim");
+  }
+  function cursorAt(){
+    if(mouse.owner===controls)return mouse.active?centre:null;
+    return view.mouse&&view.pointerAt(view.mouse.x,view.mouse.y);
+  }
+  function paintCursor(){
+    if(watch||port||panel.open||sim.status!=="playing"){forgetAim();return;}
+    const cursor=cursorAt(),centered=cursor===centre;
+    view.centerAim=centered?centre:null;
+    const recent=sim.yard.damage.findLast(hit=>hit.direct),flash=recent&&sim.time-recent.at<.19;
+    const fight=!view.follow.orbit&&(!!sim.shotTarget||flash);
+    reticle.hidden=!cursor||!centered&&!fight;
+    shell.classList.toggle("free-aim",!reticle.hidden);
+    if(reticle.hidden)return;
+    reticle.style.left=(1+cursor.x)*50+"%";reticle.style.top=(1-cursor.y)*50+"%";
+    const aim=fight&&view.shotAt(cursor);
+    reticle.dataset.aim=!fight?"dot":flash?"flash":!aim?.aligned?"free":aim.available===false?"wait":"hit";
+    reticle.lastElementChild.hidden=!fight||!sim.charging;
+    reticle.style.setProperty("--cool",Math.max(0,1-sim.recovery/(sim.hot?1.5:.5))*100+"%");
+  }
+  function trackAim(e){
+    if(mouse.owner===controls||view.follow.orbit?.held)return;
+    if(e.pointerType==="touch"){forgetAim();return;}
+    view.mouse={x:e.clientX,y:e.clientY};
+    paintCursor();
+  }
+  function fireRelay(cursor){
+    if(watch||port||panel.open||view.follow.orbit||sim.status!=="playing"||!sim.shotTarget||sim.charging)return;
+    if(cursor){
+      const shot=view.shotAt(cursor);
+      if(!shot)return;
+      attempt.act("pulse",...shot.coords);
+    }else attempt.act("pulse");
+    hud(true);
+  }
+  function cheer(){
+    if(avatar!=="nailong"||watch||port||panel.open||sim.status!=="playing"||
+       sim.cargo==="carried"||sim.cheerUntil>sim.time)return;
+    sim.cheerUntil=sim.time+EchoPort.danceDuration;mixer.effect("nailong");
+  }
+  $("#relay-fire").onclick=()=>fireRelay(null);
+  $("#relay-cheer").onclick=cheer;
+  function showMsg(s){
+    const e=$("#message");
+    if(!s){e.hidden=true;return;}
+    e.textContent=s;e.hidden=false;msgUntil=performance.now()+4400;
+  }
+  function resetStick(){
+    const id=pid;pid=null;stick.x=stick.y=0;pad.lastElementChild.style.transform="";
+    if(id!==null&&pad.hasPointerCapture?.(id))pad.releasePointerCapture(id);
+  }
+  function resetInput(){forgetAim();keys.clear();resetStick();if(view)view.follow.cancelLook();}
+  function cameraButtonsState(){
+    const depot=!!sim.level.car;
+    $("#recenter").hidden=!depot;
+    $("#relay-cheer kbd").textContent=depot?"T":"C";
+    for(const button of cameraButtons){
+      button.hidden=false;
+      const mode=button.dataset.cameraMode;
+      if(mode==="follow")button.textContent="背後";
+      button.title=button.textContent+(depot?
+        (["first","follow"].includes(mode)?" · 按住右鍵環顧，V 切換":""):
+        (["first","follow"].includes(mode)?" · 滑鼠轉身，右鍵環顧，V 切換":" · V 切換"));
+      button.setAttribute("aria-pressed",String(button.dataset.cameraMode===view.mode));
+    }
+    $(".click-hint").lastChild.textContent=view.perspective?(coarse.matches?" 滑動轉身 · 點標記操作":" 右鍵環顧 · 按住 Alt 點選"):" 點地面移動，點標記操作";
+  }
+  function chooseCamera(mode){
+    forgetAim();view.setCamera(mode);cameraButtonsState();syncMouse();paintCursor();
+    if(watch){parked.demoMode=view.mode;return;}
+    if(!sim.level.car)try{storage?.setItem(cameraKey,view.mode);}catch{}
+  }
+  function centerCamera(){
+    if(!sim.level.car||port||panel.open)return;
+    if(!view.perspective)chooseCamera("follow");
+    forgetAim();view.follow.recenter(sim);
+  }
+  function closePanel(refresh=true,enteringWatch=false){
+    if(!panel.open)return;
+    const old=panelMode;panelMode="";panel.close();resetInput();last=performance.now();accumulator=0;
+    if(old==="replay"){stopReplay?.();stopReplay=null;}
+    if(old==="duel"){duel?.stop();duel=null;}
+    if(old==="demo"){
+      demoRequest.abort();demoRequest=null;
+      if(!enteringWatch){clearWatchLink();$("#watch-bot").focus?.({preventScroll:true});}
+    }
+    if(pausingPanels.has(old)&&sim.status==="paused")sim.status=resumeStatus;
+    if(refresh&&sim.status==="ready")dispatch();
+    if(refresh && old!=="won"&&old!=="caught")hud(true);
+  }
+  function btn(text,fn){const e=document.createElement("button");e.type="button";e.textContent=text;e.onclick=fn;return e;}
+  function castMenu(b,a){
+    const list=element("div","cast-list");
+    for(const [id,name] of Object.entries(EchoCast.names)){
+      const pick=btn("",()=>{
+        try{storage?.setItem("echo-heist-avatar-v1",id);}catch{}
+        if(avatar!==id){
+          avatar=id;
+          mixer.avatar=id;
+          view.avatar=id;
+          const {yaw,tilt,manualRoute}=view.follow;
+          view.setMission(sim);
+          Object.assign(view.follow,{yaw,tilt,manualRoute,clock:fxTime});view.draw(fxTime);
+        }
+        closePanel();if(sim.status!=="ready")showMsg("目前角色 · "+name);
+        if(id==="nailong")mixer.effect("nailong");
+      });
+      pick.setAttribute("aria-pressed",String(id===avatar));
+      const canvas=element("canvas");canvas.setAttribute("aria-hidden","true");
+      WarehouseView.portrait(canvas,id);
+      pick.append(canvas,element("strong",null,name),element("small",null,id===avatar?"使用中":"選用"));
+      list.append(pick);
+    }
+    const credit=element("p","cast-credit","本遊戲僅供非商用學習與教育。奶龍形象版權歸原權利人所有。模型改編自 ");
+    const source=element("a",null,"WeDai 的 Blender 模型（GitHub）");
+    source.href="https://github.com/bigdiu/naiwa-nailoong-blender-model";source.target="_blank";source.rel="noopener noreferrer";
+    credit.append(source,"。");b.append(list,credit);a.append(btn(sim.status==="ready"?"返回選關":"返回遊戲",closePanel));
+  }
+  function dialog(mode,demoQuiz=false,demoLevel=sim.level.id){
+    if(watch||sim.status==="countdown")return;
+    if(panel.open){if(panelMode===mode)return;closePanel(false);}
+    mouse.use(null);resetInput();panelMode=mode;panel.dataset.mode=mode;
+    const info={
+      cast:["CREW","選擇角色"],
+      duel:["OPERATION 0"+sim.level.id+"  /  "+sim.level.title,"光球對戰"],
+      replay:["LOOP REPLAY","失敗前的行動"],guide:["FIELD MANUAL","操作指南"],pause:["TIME SUSPENDED","行動暫停"],
+      demo:["機器人示範",demoQuiz?"解鎖 PolyU 示範":"解鎖普通模式示範"],
+      settings:["POLYU MODE","PolyU 模式與題庫"],quiz:["POLYU MODE",sim.pendingQuiz==="finish"?"通關驗證":sim.resumeAfterQuiz==="finish"?"錄影驗證":"首次倒帶驗證"],
+      levels:["OPERATIONS","選擇關卡"],awards:["FIELD RECORD","獎章與成就"],ranks:["LEADERBOARD","線上排行榜"],caught:["SIGNAL LOST",sim.failureTitle||(sim.laserHit?"觸發雷射警報":"被巡邏機發現了")],won:["MISSION COMPLETE",sim.level.won]
+    }[mode];
+    if(pausingPanels.has(mode)){resumeStatus=sim.status;if(sim.status==="playing"||sim.status==="rewinding")sim.status="paused";}
+    $("#panel-kicker").textContent=info[0];$("#panel-title").textContent=info[1];
+    const b=$("#panel-body"),a=$("#panel-actions");b.replaceChildren();a.replaceChildren();
+    const para=s=>{const p=document.createElement("p");p.textContent=s;b.append(p);};
+    $("#close-panel").hidden=["caught","won","quiz","replay"].includes(mode);
+    if(["levels","awards","ranks"].includes(mode)){
+      syncClears();EchoRecordsUI.tabs(b,mode,next=>dialog(next));
+    }
+    if(mode==="duel"){
+      duel=EchoDuel.open(b,a,{level:sim.level.id,name:EchoCast.names[avatar],sound:n=>mixer.effect(n),exit:()=>closePanel()});
+    }else if(mode==="cast"){
+      castMenu(b,a);
+    }else if(mode==="demo"){
+      demoRequest=new AbortController();
+      EchoDemoAccess.prompt(b,demoRequest.signal,(model,level)=>{closePanel(false,true);startWatch(demoQuiz,model,level);},closePanel,demoQuiz,demoLevel);
+    }else if(mode==="replay"){
+      const clip=replayHistory.lastFailure;
+      para("第 "+clip.round+" 輪 · "+clip.level.title+" · 回看 "+(clip.frames.at(-1).time-clip.frames[0].time).toFixed(1)+" 秒");
+      const destination=sim.status==="caught"?"caught":"pause";
+      stopReplay=EchoReplay.mount(b,a,clip,()=>dialog(destination));
+      if(destination==="pause")a.firstElementChild.textContent="返回暫停選單";
+    }else if(mode==="awards"){
+      EchoRecordsUI.awards(b,book,completed,sim.level.id);a.append(btn("返回",closePanel));
+    }else if(mode==="ranks"){
+      EchoRecordsUI.board(b,book,boardLevel,boardMode);a.append(btn("返回",closePanel));
+    }else if(mode==="settings"){
+      EchoQuizUI.settings({lib:library,body:b,actions:a,close:closePanel,apply:()=>{
+        if(sim.quizEnabled!==library.settings.enabled)attempt.act("mode",library.settings.enabled);
+        writeHash();modeBadge();closePanel();
+      }});
+    }else if(mode==="quiz"){
+      EchoQuizUI.ask({lib:library,body:b,actions:a,goHome,checkpoint:sim.pendingQuiz,resume:sim.resumeAfterQuiz,
+        grade:correct=>{attempt.act("answer",correct);mixer.effect(correct?"correct":"wrong");},
+        advance:()=>{closePanel(false);attempt.act("advance");hud(true);}});
+    }else if(mode==="levels"){
+      const record=sim.quizEnabled?polyuCompleted:completed;
+      const hint="七關都可以自由選擇。";
+      para((sim.quizEnabled?"PolyU 模式已完成 ":"已完成 ")+record.size+" / "+levels.length+" 關。"+hint);
+      const list=element("div","level-list");
+      for(const l of levels){
+        const current=l.id===sim.level.id;
+        const row=btn("",()=>{
+          if(current&&sim.status!=="ready"&&sim.status!=="caught"&&sim.status!=="won"){closePanel();return;}
+          changeLevel(l.id);
+        });
+        row.dataset.operation=String(l.id);row.className="level-option";
+        const copy=element("span","level-copy");copy.append(element("strong",null,l.title),element("span",null,l.short));
+        const medal=book.highest(l.id,completed);
+        const status=medal?EchoRecords.medals[medal].name:current?"目前關卡":"可遊玩";
+        if(medal)row.dataset.medal=medal;
+        row.append(element("b","op-number",String(l.id).padStart(2,"0")),copy,element("small",null,status));list.append(row);
+      }
+      b.append(list);a.append(btn("返回",closePanel));
+      if(sim.status!=="ready")a.append(btn("返回首頁",goHome));
+    }else if(mode==="guide"){
+      para("電腦背後及第一人稱視角會把白點固定在畫面中心。按住 Alt 點選機關或選單，Esc 暫停。進入戰鬥區後白點會展開成準星。瞄準後按左鍵或 F 發一球，亦可點「發球」輔助瞄準。每球間隔 0.5 秒，連發三球後冷卻 1.5 秒，停一秒可重置連發。");
+      para("按住右鍵拖動可環顧，放開後鏡頭回位。戰鬥中空白鍵跳躍、Z 翻滾、X 反彈。準星轉紅表示已瞄準，綠色閃光表示命中，藍圈顯示冷卻。準星變黃時，可等待護盾倒數或換目標。紫色泡泡會短暫減速。");
+      para("每輪有 60 秒。移動滑鼠或滑動場景即可轉身和調整視角，鏡頭跟在身後。W 前進，S 後退，A、D 側移。方向鍵和手機搖桿也可移動。戰鬥中滑鼠轉向會放慢，方便瞄準。");
+      if((sim.status==="ready"?previewId:sim.level.id)===7){
+        para("按住 Shift 奔跑。J、L 左右轉向，I、K 調整高低。手機左手搖桿移動，右手滑動轉向、輕點發球。");
+        para("C 回正至前進方向，V 切換背後與第一人稱。下方也可選俯視或等角。橙色箭頭提示後方來球，鏡頭由你控制。");
+      }else para("按 V 或點下方按鈕切換背後、第一人稱、俯視和等角。拖動畫面或按 J、L 左右轉向。按 I、K 抬頭或低頭，按 W 朝視線方向前進。虛線框表示標記在畫面外，也能點選前往。");
+      const steps=element("ol","guide-list");for(const step of (sim.status==="ready"?levels[previewId-1]:sim.level).guide)steps.append(element("li",null,step));b.append(steps);
+      para(EchoRecordsUI.target(sim.status==="ready"?previewId:sim.level.id));
+      para("黃色屏障升起後，擊退全部守衛才能離開。區內任何位置都可以擊退守衛。清場後若需回到機關，按 E 或點「返回機關」。");
+      para("探索時按 R 儲存錄影並倒帶，最多保留兩個分身。封鎖期間按 R 則會重試本輪，保留原有分身，重置這一輪的守衛。");
+      a.append(btn("明白了",closePanel));
+    }else if(mode==="pause"){
+      para(sim.yard.running?"封鎖區內的時間與分身已暫停。重試本輪會重置守衛並保留先前的分身。":"時間與分身同步暫停。");volumeControls(b);
+      if(replayHistory.lastFailure)a.append(btn("回看最近一次失敗",()=>dialog("replay")));
+      a.append(btn("繼續行動",closePanel),btn("重試本輪",()=>{closePanel(false);attempt.act("retry");hud(true);}),btn("重玩本關",restart));
+    }else if(mode==="caught"){
+      para(sim.failureBody||(sim.laserHit?"你碰到了第 "+sim.laserHit+" 道光束。等它轉綠再穿越，避險區內可以停下。重試會保留分身。":"離開巡邏機的橘色視野，或讓分身引開它。重試會保留已錄好的分身。"));
+      a.append(btn("重試本輪",()=>{closePanel(false);attempt.act("retry");hud(true);}));
+      if(replayHistory.lastFailure)a.append(btn("回看最後 5 秒",()=>dialog("replay")));
+      a.append(btn("重玩本關",restart));
+    }else{
+      const next=levels[sim.level.id];
+      if(!receipt){
+        syncClears();receipt=book.finish(attempt,completed,avatar);
+        if(sim.quizEnabled)polyuCompleted.add(sim.level.id);
+        saveProgress(next?.id??sim.level.id);
+      }
+      if(completed.size===levels.length)para("七座站點已全部打通，可以重玩各關挑戰金章。");
+      else if(next)para("下一關是第 "+next.id+" 關「"+next.title+"」。");
+      else para("已完成 "+completed.size+" / "+levels.length+" 關。返回首頁可挑戰其他關卡。");
+      EchoRecordsUI.result(b,receipt);
+      if(sim.quizEnabled)para("PolyU 問答答對 "+sim.quizCorrect+" 題，共作答 "+sim.quizAttempts+" 次。");
+      if(next)a.append(btn("前往下一關",()=>changeLevel(next.id)));
+      a.append(btn("返回首頁",()=>returnToMap(next?.id??sim.level.id)));
+      a.append(btn("查看排名",()=>openRecords("ranks")),btn("重玩本關",restart));
+    }
+    if(mode==="pause"||mode==="caught")a.append(btn("返回首頁",goHome));
+    panel.showModal();if(mode==="demo")$("#demo-password").focus();hud(true);
+  }
+  function openRecords(section){
+    boardLevel=sim.status==="ready"?previewId:sim.level.id;boardMode=sim.quizEnabled?"polyu":"classic";dialog(section);
+  }
+  function format(t){const n=Math.max(0,Math.ceil(t-.00001));return String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");}
+  const yardKeys={Space:"jump",KeyZ:"roll",KeyX:"reflect",KeyQ:"roar",KeyG:"super"};
+  const yardButtons=$$("[data-yard]");
+  function movement(){
+    const x=(keys.has("KeyD")||keys.has("ArrowRight")?1:0)-(keys.has("KeyA")||keys.has("ArrowLeft")?1:0)+stick.x;
+    const y=(keys.has("KeyS")||keys.has("ArrowDown")?1:0)-(keys.has("KeyW")||keys.has("ArrowUp")?1:0)+stick.y;
+    return view.keyboardVector(x,y);
+  }
+  function useSkill(key){
+    if(!sim.yard||watch||port||panel.open||sim.status!=="playing")return;
+    if(key==="roll"&&view.perspective){
+      const v=movement(),dir=v.x||v.z?v:view.keyboardVector(0,-1);
+      attempt.act("ability",key,Math.round(Math.atan2(dir.x,dir.z)*1000));
+    }else attempt.act("ability",key);
+    hud(true);
+  }
+  for(const b of yardButtons)b.onclick=()=>useSkill(b.dataset.yard);
+  $("#yard-return").onclick=()=>{
+    if(!watch&&!port&&!panel.open&&sim.shotTarget&&sim.level.receiver){
+      attempt.act("mark",sim.level.receiver.station);hud(true);
+    }
+  };
+  // Project on the same camera frame as the reticle. The labels stay legible at any distance.
+  const labels=$("#guard-labels"),healthBars=[],numbers=[];
+  function paintGuards(playing){
+    const yard=sim.yard,enemies=playing?yard.enemies:[],hits=playing?yard.damage:[];
+    labels.hidden=!enemies.length&&!hits.length;
+    healthBars.forEach(el=>el.hidden=true);
+    numbers.forEach(el=>el.hidden=true);
+    if(labels.hidden)return;
+    const present=p=>p.z>=-1&&p.z<=1&&p.x>=0&&p.x<=view.w&&p.y>=0&&p.y<=view.h;
+    const text=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
+    for(const [i,b] of enemies.entries()){
+      if(!present(view.project(b.x,b.y,b.z)))continue;
+      if(yard.depot&&EchoYard.hidden(EchoYard.body(sim.player),b))continue;
+      const p=view.project(b.x,b.y+(b.role===5?1.53:.84),b.z);
+      if(p.z< -1||p.z>1)continue;
+      let bar=healthBars[i];
+      if(!bar){
+        bar=healthBars[i]=element("div","guard-bar");
+        bar.append(element("i"),element("span"));labels.append(bar);
+      }
+      bar.hidden=false;
+      bar.classList.toggle("guarded",b.guard>0);
+      bar.classList.toggle("struck",b.flash>0);
+      bar.firstElementChild.style.setProperty("--hp",b.hp/b.max*100+"%");
+      text(bar.lastElementChild,b.guard>0?"盾 "+(Math.ceil(b.guard*10)/10).toFixed(1)+"s":b.hp+"/"+b.max);
+      bar.style.left=EchoSim.clamp(p.x,44,view.w-44)+"px";
+      bar.style.top=EchoSim.clamp(p.y,27,view.h-10)+"px";
+    }
+    for(const [i,hit] of hits.entries()){
+      const p=view.project(hit.x,hit.y,hit.z);
+      if(!present(p))continue;
+      let num=numbers[i];
+      if(!num){num=numbers[i]=element("b","guard-hit");labels.append(num);}
+      const age=sim.time-hit.at;
+      num.hidden=false;num.classList.toggle("defeated",hit.defeated);
+      text(num,"−"+hit.loss);
+      num.style.left=EchoSim.clamp(p.x+(p.x>view.w-65?-44:44),25,view.w-25)+"px";
+      num.style.top=Math.max(20,p.y-22-(reduced.matches?0:age*59))+"px";
+      num.style.opacity=String(Math.min(1,(.65-age)*5));
+    }
+  }
+  function yardHUD(playing){
+    paintGuards(playing);
+    const y=sim.yard,panel=$("#yard-hud"),live=!!y?.running&&playing;
+    shell.classList.toggle("in-yard",live);
+    shell.classList.toggle("escorting",live&&sim.route?.action==="shelf");
+    panel.hidden=!live;
+    if(!live)return;
+    const t=sim.time;
+    const marker=$("#yard-bearing"),bearing=view.perspective?view.follow.warning(sim):null;
+    marker.hidden=bearing===null;
+    if(bearing!==null){
+      marker.style.setProperty("--turn",bearing+"rad");
+      marker.dataset.side=Math.abs(bearing)>2.77?"back":bearing>0?"right":"left";
+    }
+    const write=(selector,value)=>{const item=$(selector);if(item.textContent!==value)item.textContent=value;};
+    panel.style.setProperty("--charged",y.ratio*100+"%");
+    panel.classList.toggle("hurt",t-y.hurt<.25);
+    panel.classList.toggle("reflect",y.until.reflect>t||sim.player.giant);
+    write("#yard-phase",y.title);
+    write("#yard-clock",y.boss?"♥ "+y.boss.hp:y.charge+" / "+y.total);
+    write("#yard-health","♥".repeat(y.health)+"♡".repeat(5-y.health));
+    write("#yard-shield","盾 ×"+y.shield);
+    write("#yard-energy","能量 "+y.energy+"/6");
+    const away=!sim.level.car&&sim.near()!==sim.level.receiver.station;
+    $("#yard-return").hidden=!away||!!watch;
+    const status=sim.level.id===5?"艙壓 "+Math.round(sim.charge*100)+"% · 清場後回 C":
+      sim.level.id===6?(sim.phase===2?"同步完成 · 清場後回 E":"等待分身同步"):"";
+    write("#yard-alert",t<y.until.blocked?"擊退全部守衛才能離開":
+      t<y.untilNotice?y.notice:y.stolen>0?"反擊紫色機器人！":sim.player.giant?"超級形態  "+Math.ceil(y.until.super-t)+" s":
+      y.enemies.some(b=>b.tele&&!b.echo)?"來球！跳躍或反彈":status||(y.depot?"保護核心，擊退守衛":coarse.matches?"輕點守衛發球":"瞄準守衛，左鍵或 F 發球"));
+    for(const b of yardButtons){
+      const key=b.dataset.yard,cost=key==="roar"?3:key==="super"?6:0;
+      b.hidden=key==="super"&&y.total<6||key==="roar"&&y.total<3;
+      b.disabled=watch||y.ready[key]>t||cost>y.energy||key==="super"&&sim.player.giant;
+      b.dataset.lit=String(y.until[key]>t||!!cost&&cost<=y.energy);
+      b.title=key==="roar"?"消耗三格能量，震暈附近的機器人":key==="super"?"消耗六格能量，變大並獲得護盾":y.ready[key]>t?"冷卻 "+(y.ready[key]-t).toFixed(1)+" 秒":b.textContent;
+    }
+  }
+  let lastFeedback=null;
+  function relayHUD(playing){
+    yardHUD(playing);
+    const enabled=playing&&!watch;
+    paintCursor();
+    const id=enabled&&sim.shotTarget;
+    const hit=sim.yard.damage.findLast(d=>d.direct);
+    if(enabled&&hit&&hit!==lastFeedback){
+      lastFeedback=hit;
+      if(!reduced.matches&&coarse.matches)window.navigator?.vibrate?.(15);
+    }
+    const flow=!!sim.level.car,chain=$("#flow-chain");
+    chain.hidden=!id||!flow||!sim.chain;
+    if(!chain.hidden){
+      const line="連擊 ×"+sim.chain+"　"+sim.stylePoints+" 分";
+      if(chain.textContent!==line)chain.textContent=line;
+      chain.style.setProperty("--left",Math.max(0,1-(sim.time-sim.lastHit)/1.8)*100+"%");
+    }
+    const reward=$("#flow-points"),age=sim.time-sim.lastHit;
+    reward.hidden=!id||!flow||!sim.combo||age>.59;
+    if(!reward.hidden){
+      const hit=sim.shots.at(-1),b=hit.end,p=view.project(b.x,b.y,b.z);
+      reward.hidden=!hit.hit||p.z>1||p.z< -1||p.x<0||p.y<0||p.x>view.w||p.y>view.h;
+      const line="+"+(sim.combo*100);
+      if(line!==reward.textContent)reward.textContent=line;
+      reward.style.left=EchoSim.clamp(p.x-32,36,view.w-36)+"px";
+      reward.style.top=Math.max(26,p.y-32-(reduced.matches?0:age*69))+"px";
+      reward.style.opacity=String(Math.min(1,(.59-age)*5));
+    }
+    const controls=$("#relay-controls"),fire=$("#relay-fire");
+    controls.hidden=!enabled;
+    shell.dataset.relay=id||"";
+    fire.hidden=!id;
+    $("#relay-cheer").hidden=!enabled||avatar!=="nailong"||sim.cargo==="carried"||!!id;
+    if(!id)return;
+    const gauge=sim.hot?"red":sim.burst===2?"amber":sim.shots.at(-1)?.burst===3&&sim.time-sim.shots.at(-1).at<1.92?"blue":"green";
+    shell.dataset.heat=gauge;
+    const text=sim.hot?"冷卻 "+sim.recovery.toFixed(1)+" s":gauge==="blue"?"已恢復":(3-sim.burst)+" / 3  發球";
+    if(fire.firstElementChild.textContent!==text)fire.firstElementChild.textContent=text;
+    fire.disabled=sim.charging;
+    fire.title="點擊輔助瞄準，每次一球。連發三球後休息 1.5 秒。";
+  }
+  function hud(force=false){
+    if(port)return;
+    syncMouse();
+    if(!watch&&force)replayHistory.capture(sim);
+    cues.update(sim);
+    const state=sim.status,playing=state==="playing";
+    const goal=FollowCamera.objective(sim);
+    const task=sim.level.car?sim.level.tasks.find(([id])=>!sim.isTaskDone(id))?.[0]:sim.goal()==="entry"?"goal":sim.goal();
+    const done=id=>sim.level.expert?sim.isTaskDone(id):sim.flags[id]||sim.tapes.some(t=>t.flags[id])||(state==="won"&&id===sim.level.tasks[2][0]);
+    const key=[state,sim.round,sim.tapes.map(t=>t.id).join(),goal,Object.values(sim.flags).join(),sim.phase,sim.cargo,sim.storedRound,sim.yard?.running,sim.player.use,coarse.matches].join("|");
+    $("#clock").textContent=format(EchoSim.DURATION-sim.time);
+    const progress=(sim.time/EchoSim.DURATION*100).toFixed(2)+"%";$("#progress").style.width=progress;$("#head").style.left=progress;
+    machineHUD();relayHUD(playing);
+    const risk=$("#risk");risk.hidden=sim.exposure<.04||!playing;risk.style.setProperty("--exposure",sim.exposure*100+"%");
+    const near=sim.near(),ctx=$("#context");
+    const usedStation=near==="entry"||sim.level.car&&(near==="source"&&sim.cargo!=="source"||near==="car"&&sim.riding||near==="shelf"&&sim.gatePowered());
+    const returning=playing&&!watch&&!!sim.returnStation&&!sim.route;
+    $("#station-return").hidden=!returning;
+    ctx.hidden=returning||!!watch||!playing||!near||sim.ventTime>0||!!sim.route||!!usedStation||!!sim.shotTarget&&!sim.level.car;
+    if(!ctx.hidden){
+      const plate=sim.level.id===3&&!!sim.level.controls[near]||sim.level.expert&&sim.level.pads.includes(near)&&!sim.level.actions.includes(near);
+      const storedHere=near==="shelf"&&sim.cargo==="shelf"&&!sim.released;
+      ctx.firstElementChild.textContent=plate||storedHere?"R":"E";
+      ctx.lastElementChild.textContent=storedHere?"倒帶，讓核心留在 B":plate?"記錄這段踏板路線":sim.level.expert?(sim.promptFor?.(near)||sim.level.prompts[near]):sim.player.use?"放開"+sim.level.controls[near]:sim.level.prompts[near];
+    }
+    if(sim.serial!==lastSerial){lastSerial=sim.serial;if(playing&&!watch)showMsg(sim.message);}
+    if($("#message").hidden===false && (performance.now()>msgUntil||!playing))showMsg("");
+    if(force || lastHUD!==key){
+      lastHUD=key;shell.classList.toggle("rewinding",state==="rewinding");
+      $("#primary").disabled=!playing;$("#pause").disabled=!(playing||state==="paused"||state==="rewinding");
+      $("#round").textContent="LOOP "+String(sim.round).padStart(2,"0");
+      $("#track-state").textContent=({ready:"待命",countdown:"準備中",playing:"錄製中",paused:"暫停",rewinding:"倒帶中",question:"答題中",won:"完成",caught:"中斷"})[state];
+      $("#track-state").style.color=playing?"var(--amber)":"";
+      $("#echo-count").textContent=sim.tapes.length+" / 2";
+      $("#recorded").style.width=(Math.max(0,...sim.tapes.map(t=>t.duration))/60*100)+"%";
+      for(let i=0;i<2;i++){
+        const el=$("#slot"+i),tp=sim.tapes[i];el.classList.toggle("filled",!!tp);
+        el.lastElementChild.textContent=tp?tp.shots?.some(s=>s.hit)?"發球":tp.dockAt?"搬運":"迴聲 "+String(tp.id).padStart(2,"0"):"空槽 0"+(i+1);
+        el.title=tp?["錄製 "+tp.duration.toFixed(1)+" 秒",...Object.keys(sim.level.controls).filter(k=>tp.flags[k]).map(k=>sim.level.controls[k])].join(" · "):"尚未錄製";
+      }
+      for(const li of $$("#objectives li")){
+        const id=li.dataset.task;li.classList.toggle("done",!!done(id));li.classList.toggle("current",!done(id)&&id===task);
+      }
+      $$(".marker").forEach(el=>{el.classList.toggle("is-current",el.dataset.place===goal);el.classList.toggle("is-done",!!done(el.dataset.place));});
+      if(sim.level.car){
+        const badge=$(".marker.is-shelf"),text=sim.shelfLabel();
+        badge.lastElementChild.textContent=text;badge.setAttribute("aria-label","B 交接台 · "+text);
+        badge.classList.toggle("anchored",sim.cargo==="shelf");
+      }
+      const touch=!watch&&coarse.matches&&playing;shell.classList.toggle("touching",touch);
+      $("#touch-move").hidden=!touch;$("#touch-use").hidden=!touch;
+    }
+    if(watch){paintWatch();return;}
+    if(state==="question"&&!panel.open)dialog("quiz");
+    if((state==="won"||state==="caught")&&!panel.open)dialog(state);
+  }
+  let lastAimTime=-1;
+  function loop(now){
+    // A frame may have been queued before loading the level finished.
+    now=Math.max(last,now);
+    const previous=last,delta=Math.min((now-previous)/1000,.50);last=now;
+    if(sim.status==="ready"&&!watch&&!port&&!duel){accumulator=0;requestAnimationFrame(loop);return;}
+    if(port){port.frame(now);requestAnimationFrame(loop);return;}
+    if(duel){duel.frame(now);requestAnimationFrame(loop);return;}
+    if(sim.status==="countdown"){
+      if(!document.hidden){
+        sim.advanceCountdown(Math.round(now)-Math.round(previous));
+        if(sim.status==="countdown")paintCountdown();
+        else{
+          resetInput();accumulator=0;dispatch();mixer.effect("lock");hud(true);
+        }
+      }
+      requestAnimationFrame(loop);return;
+    }
+    if(view.perspective&&!panel.open&&!document.hidden){
+      const turn=Number(keys.has("KeyL"))-Number(keys.has("KeyJ"));
+      const pitch=Number(keys.has("KeyK"))-Number(keys.has("KeyI"));
+      view.follow.look(turn,pitch,delta);
+    }
+    if(watch){
+      if(!document.hidden&&!watch.paused&&!watch.finished){
+        const elapsed=delta*watch.speed;fxTime+=elapsed;accumulator+=elapsed;
+        while(accumulator>=EchoSim.STEP&&!watch.finished){accumulator-=EchoSim.STEP;watch.step();}
+        if(sim!==watch.game)watchMission();
+      }else accumulator=0;
+    }else if(!panel.open&&!document.hidden){
+      if(!reduced.matches || sim.status==="playing")fxTime+=delta;
+      accumulator+=delta;
+      const v=movement();
+      while(accumulator>=EchoSim.STEP){attempt.step(v.x,v.z,keys.has("ShiftLeft")||keys.has("ShiftRight")||!!sim.yard&&Math.hypot(stick.x,stick.y)>.91);replayHistory.capture(sim);accumulator-=EchoSim.STEP;}
+    }else accumulator=0;
+    const targetRate=panel.open?3:view.soft?24:view.perspective?60:40;
+    // Keep the red sight, the visible guard and the next click on the same simulation step.
+    const changed=sim.shotTarget&&sim.time!==lastAimTime;
+    if(changed||now-lastDraw>=1000/targetRate){
+      view.draw(fxTime);lastDraw=now;lastAimTime=sim.time;hud();
+    }
+    // A handoff can be followed by a rewind before the next low-rate render.
+    else if(sim.yard&&(sim.cargo!==cues.previous?.cargo||sim.yard.sound!==cues.previous?.yard))cues.update(sim);
+    requestAnimationFrame(loop);
+  }
+  function togglePause(){
+    if(watch){pauseWatch(!watch.paused);return;}
+    if(panel.open){if(pausingPanels.has(panelMode))closePanel();}
+    else if(["playing","rewinding"].includes(sim.status))dialog("pause");
+  }
+  $("#polyu").onclick=()=>dialog("settings");$("#levels").onclick=()=>openRecords("levels");$("#records").onclick=()=>openRecords("awards");$("#primary").onclick=primary;$("#pause").onclick=togglePause;$("#sound").onclick=()=>mixer.toggle();$("#help").onclick=()=>dialog("guide");$("#close-panel").onclick=closePanel;
+  $("#watch-bot").onclick=()=>{if(!panel.open)dialog("demo",sim.quizEnabled);};
+  $("#cast").onclick=()=>dialog("cast");
+  function enterPort(first=false){
+    if(panel.open||watch||port||sim.level.id!==7)return;
+    const status=sim.status,remaining=msgUntil-performance.now(),left=accumulator;
+    sim.status="paused";mouse.use(null);resetInput();
+    port=EchoPort.open({shell,view,mixer,mouse,first,storage,reduced:reduced.matches,name:EchoCast.names[avatar],exit(){
+      port=null;sim.status=status;resetInput();
+      last=performance.now();lastDraw=-1;msgUntil=last+remaining;accumulator=left;
+      hud(true);$("#stage").focus?.({preventScroll:true});
+    }});
+  }
+  $("#duel").onclick=()=>{
+    if(sim.level.id===7)enterPort();
+    else if(!watch&&sim.level.id>=5)dialog("duel");
+  };
+  $("#bot-pause").onclick=()=>pauseWatch(!watch.paused);$("#bot-exit").onclick=stopWatch;
+  $("#bot-speed").onclick=()=>{watch.speed=watch.speed===4?1:watch.speed*2;paintWatch();};
+  for(const button of cameraButtons)button.onclick=()=>chooseCamera(button.dataset.cameraMode);
+  $("#recenter").onclick=centerCamera;
+  $("#screen").onclick=async()=>{
+    try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else if(document.documentElement.webkitRequestFullscreen)document.documentElement.webkitRequestFullscreen();else showMsg("目前瀏覽器已使用可用的遊戲畫面。");}
+    catch{showMsg("目前的瀏覽器視窗無法切換全螢幕。");}
+  };
+  document.addEventListener("fullscreenchange",()=>$("#screen").setAttribute("aria-label",document.fullscreenElement?"離開全螢幕":"全螢幕"));
+  panel.addEventListener("cancel",e=>{e.preventDefault();if(panelMode==="replay")dialog(sim.status==="caught"?"caught":"pause");else if(pausingPanels.has(panelMode))closePanel();});
+  panel.addEventListener("click",e=>{if(e.target===panel&&pausingPanels.has(panelMode)){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePanel();}});
+  const trailer=$("#trailer-player"),movie=$("#trailer-video"),trailerButton=$("#dispatch-trailer");
+  function playTrailer(){
+    $("#trailer-error").hidden=true;
+    movie.poster="assets/trailer-poster.webp";
+    movie.querySelector("track").src="assets/trailer-zh.vtt";
+    movie.src=$("#trailer-download").href;
+    movie.play().catch(error=>{
+      // Browsers that require a second gesture still have native play controls.
+      if(trailer.open&&error.name==="NotSupportedError")$("#trailer-error").hidden=false;
+    });
+  }
+  trailerButton.onclick=()=>{
+    if(sim.status!=="ready"||watch||panel.open||trailer.open)return;
+    trailer.showModal();
+    mixer.setHidden(true);
+    playTrailer();
+  };
+  movie.addEventListener("error",()=>{
+    if(trailer.open&&movie.error)$("#trailer-error").hidden=false;
+  });
+  $("#trailer-retry").onclick=playTrailer;
+  $("#trailer-close").onclick=()=>trailer.close();
+  trailer.addEventListener("click",e=>{
+    if(e.target!==trailer)return;
+    const r=trailer.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)trailer.close();
+  });
+  trailer.addEventListener("close",()=>{
+    movie.pause();
+    movie.removeAttribute("src");
+    movie.load();
+    mixer.setHidden(document.hidden||!!watch?.paused);
+    trailerButton.focus({preventScroll:true});
+  });
+  function wakeSound(e){
+    if(trailer.open||e.target?.closest?.("#sound,#dispatch-trailer")||e.code==="KeyM"||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.type==="pointerdown"&&e.pointerType==="touch")return;
+    mixer.unlock();
+  }
+  for(const type of ["pointerdown","touchend","click","keydown"])document.addEventListener(type,wakeSound,{capture:true,passive:true});
+  document.addEventListener("keydown",e=>{
+    if(trailer.open)return;
+    if((e.code==="AltLeft"||e.code==="AltRight")&&!e.ctrlKey&&!e.metaKey&&mouse.owner){
+      e.preventDefault();mouse.hold(true);return;
+    }
+    if(e.ctrlKey||e.altKey||e.metaKey)return;
+    if(port){port.key(e,true);return;}
+    if(panel.open)return;
+    if(sim.status==="countdown"){
+      if(!e.repeat&&e.code==="Escape")goHome();
+      if(!e.repeat&&e.code==="KeyM")mixer.toggle();
+      return;
+    }
+    if(!watch&&sim.status==="ready"){if(e.code==="KeyM")mixer.toggle();else if(e.code==="KeyH")dialog("guide");return;}
+    if(sim.level.car&&e.code==="KeyC"){if(!e.repeat)centerCamera();return;}
+    if(e.code==="KeyV"){
+      if(!e.repeat){
+        if(sim.level.car){chooseCamera(view.mode==="follow"?"first":"follow");return;}
+        const modes=cameraButtons.filter(b=>!b.hidden).map(b=>b.dataset.cameraMode);
+        chooseCamera(modes[(modes.indexOf(view.mode)+1)%modes.length]);
+      }
+      return;
+    }
+    if(watch){
+      if(["KeyJ","KeyL","KeyI","KeyK"].includes(e.code))keys.add(e.code);
+      if(!e.repeat&&e.code==="KeyM")mixer.toggle();
+      if(e.code==="Escape"||(e.code==="Space"&&!e.target?.closest?.("button"))){e.preventDefault();if(!e.repeat)pauseWatch(!watch.paused);}
+      return;
+    }
+    if(e.code==="Space"&&e.target?.closest?.("#home,[data-camera-mode]"))return;
+    if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code))e.preventDefault();
+    if(e.repeat){if(sim.status==="playing"&&e.code!=="KeyF")keys.add(e.code);return;}
+    if(e.code==="KeyH"){dialog("guide");return;}
+    if(e.code==="Escape"){e.preventDefault();togglePause();return;}if(e.code==="KeyM"){mixer.toggle();return;}
+    if(sim.status!=="playing")return;
+    if((sim.shotTarget||sim.level.car&&e.code==="Space")&&yardKeys[e.code]){
+      e.preventDefault();useSkill(yardKeys[e.code]);return;
+    }
+    if(e.code==="KeyF"){
+      e.preventDefault();if(sim.shotTarget&&!mouse.retry)fireRelay(cursorAt());return;
+    }
+    if(e.code===(sim.level.car?"KeyT":"KeyC")){cheer();return;}
+    if(e.code==="KeyR")primary();else if(e.code==="KeyE"||e.code==="Space")action();else keys.add(e.code);
+  });
+  document.addEventListener("keyup",e=>{
+    if((e.code==="AltLeft"||e.code==="AltRight")&&mouse.alt){e.preventDefault();mouse.hold(false);}
+    keys.delete(e.code);port?.key(e,false);
+  });
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden&&trailer.open)movie.pause();
+    mixer.setHidden(!!document.hidden||trailer.open||!!watch?.paused);resetInput();last=performance.now();accumulator=0;
+    if(document.hidden){duel?.pause();port?.pause();mouse.use(null);mouse.hold(false);}
+    if(port)return;
+    if(watch){if(document.hidden)pauseWatch(true);return;}
+    if(document.hidden&&["playing","rewinding"].includes(sim.status)&&!panel.open)dialog("pause");
+  });
+  window.addEventListener("blur",()=>{
+    resetInput();port?.pause();
+    if(mouse.owner===controls&&!panel.open&&["playing","rewinding"].includes(sim.status))dialog("pause");
+    mouse.hold(false);
+  });
+  $("#markers").addEventListener("click",e=>{
+    const el=e.target.closest("[data-place]");if(!el||panel.open||watch)return;
+    if(sim.status==="playing"){attempt.act("mark",el.dataset.place);hud(true);}
+  });
+  window.addEventListener("hashchange",()=>{
+    const target=linkedLevel();if(!target)return;
+    port?.leave();
+    if(watch)stopWatch();
+    if(panelMode==="demo")closePanel(false);
+    syncClears();
+    applyRouteMode(target);
+    if(sim.status==="ready"){
+      previewId=target.id;sim=createMission(target.id);sim.quizEnabled=library.settings.enabled;attempt=new EchoRecords.Attempt(sim);
+      presentMission(0,savedCamera());dispatch();return;
+    }
+    if(target.id!==sim.level.id||target.quiz!==sim.quizEnabled)changeLevel(target.id);
+  });
+  scene.addEventListener("contextmenu",e=>{if(!port)e.preventDefault();});
+  scene.addEventListener("pointerenter",trackAim);
+  scene.addEventListener("pointerleave",()=>{if(mouse.owner!==controls&&!view.follow.orbit)forgetAim();});
+  scene.addEventListener("pointercancel",()=>{if(mouse.owner!==controls)forgetAim();});
+  scene.addEventListener("pointerdown",e=>{
+    if(mouse.owner===controls&&e.pointerType!=="touch")return;
+    if(view.perspective&&!panel.open&&sim.status==="playing"&&!watch?.finished)view.follow.begin(e);
+    if(view.follow.orbit?.held)paintCursor();else trackAim(e);
+  });
+  scene.addEventListener("pointermove",e=>{
+    if(mouse.owner===controls&&e.pointerType!=="touch")return;
+    view.follow.turn(e);
+    if(view.follow.orbit?.held)return;
+    if(view.follow.drag?.moved)forgetAim();else trackAim(e);
+  });
+  for(const type of ["pointercancel","lostpointercapture"])scene.addEventListener(type,e=>view.follow.end(e));
+  scene.addEventListener("pointerup",e=>{
+    if(mouse.owner===controls&&e.pointerType!=="touch")return;
+    if(view.follow.end(e)){
+      if(sim.level.car&&e.pointerType==="touch")forgetAim();
+      return;
+    }
+    if(watch||panel.open||sim.status!=="playing"||port)return;
+    const travel=!!sim.level.car;
+    if(e.button!==0&&!(travel&&e.button===2))return;
+    if(sim.shotTarget&&e.button===0){
+      const cursor=view.pointerAt(e.clientX,e.clientY);
+      if(!cursor)return;
+      fireRelay(cursor);
+      return;
+    }
+    const p=view.floorAt(e.clientX,e.clientY);
+    if(p)attempt.act("point",p.x,p.z);else sim.say("請點選平台表面或機關標記。");
+    hud(true);
+  });
+  function setStick(e){
+    const r=pad.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
+    const distance=Math.hypot(dx,dy),radius=r.width*.34;
+    if(!radius)return;
+    const travel=Math.min(1,distance/radius),speed=Math.max(0,(travel-.14)/.86),length=distance||1;
+    stick.x=dx/length*speed;stick.y=dy/length*speed;
+    pad.lastElementChild.style.transform="translate("+dx/length*travel*radius+"px,"+dy/length*travel*radius+"px)";
+  }
+  pad.onpointerdown=e=>{if(watch||sim.status!=="playing"||pid!==null)return;pid=e.pointerId;pad.setPointerCapture(pid);setStick(e);};
+  pad.onpointermove=e=>{if(e.pointerId===pid)setStick(e);};
+  pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===pid)resetStick();};
+  $("#touch-use").onclick=action;
+  $("#dispatch-demo").onclick=()=>dialog("demo",sim.quizEnabled,previewId);
+  $("#dispatch-cast").onclick=()=>dialog("cast");
+  $("#dispatch-medals").onclick=()=>openRecords("awards");
+  $("#dispatch-ranks").onclick=()=>openRecords("ranks");
+  loadBrief();dispatch();
+  view=new WarehouseView(sim,(!watchLink&&linkedCamera)||savedCamera(),avatar);cameraButtonsState();
+  if(!watchLink&&(linkedCamera||linkedAvatar)){
+    query.delete("camera");query.delete("avatar");
+    try{window.history.replaceState(null,"",window.location.pathname+(query.size?"?"+query:"")+(window.location.hash||""));}catch{}
+  }
+  coarse.addEventListener?.("change",()=>hud(true));updateSound();hud(true);
+  if(watchLink){
+    const level=Number(query.get("level"));
+    dialog("demo",query.get("mode")==="polyu",validId(level)?level:0);
+  }
+
+  if(!watchLink&&query){
+    const level=Number(query.get("ranks")),mode=query.get("mode");
+    if(validId(level)&&Object.hasOwn(EchoRecords.modes,mode)){
+      boardLevel=level;boardMode=mode;dialog("ranks");
+      try{window.history.replaceState(null,"",window.location.pathname+(window.location.hash||""));}catch{}
+    }
+  }
+  if(!watchLink&&query?.get("arena")==="7"&&opening===7&&!panel.open){
+    const practice=btn("轉運倉練習",()=>{changeLevel(7);enterPort(firstLink);});
+    $(".dispatch-bar").append(practice);
+  }
+  last=performance.now();requestAnimationFrame(loop);
+})();

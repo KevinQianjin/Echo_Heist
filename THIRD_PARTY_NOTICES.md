@@ -1,0 +1,28 @@
+# 第三方素材與鳴謝
+
+Echo Heist 的[程式碼授權](LICENSE)適用於 CHEN Qianjin 的原創程式碼與文件。以下程式庫、字型、角色及影音素材各有其權利歸屬。MIT 授權不會授予第三方角色或其他素材的使用權。
+
+## 奶龍 / Nailoong
+
+- 模型作者為 **WeDai**，原始作品見 [bigdiu/naiwa-nailoong-blender-model](https://github.com/bigdiu/naiwa-nailoong-blender-model)。
+- 遊戲將提供的 `nailong_colored.blend` 經[匯出工具](tools/export_nailong.py)簡化為[網頁版角色網格](dist/nailong-mesh.js)。本倉庫未收錄原始 Blender 檔案。
+- 原作者分享模型供學習、練習使用，並要求避免商用。轉載或分享時請保留作者署名及來源連結。奶龍的角色形象版權歸原作者或相關權利人所有。
+
+本專案使用奶龍形象的部分，包括角色網格、遊戲中的相關圖像、[預告片](media/nailong-30948115.mp4)和[劇照](docs/trailer.png)，供非商用學習及展示。若計劃商用，請先替換相關素材或另行取得權利人授權。
+
+## 程式庫及字型
+
+| 內容 | 作者 | 授權 |
+| --- | --- | --- |
+| [Three.js](dist/vendor/three.min.js) | © 2010–2023 [Three.js authors](https://github.com/mrdoob/three.js) | [MIT](dist/vendor/three.LICENSE.txt) |
+| [Barlow](dist/assets/display.woff2) 和 [Barlow Condensed](dist/assets/condensed.woff2) | © 2017 [The Barlow Project Authors](https://github.com/jpt/barlow) | [SIL Open Font License 1.1](dist/assets/barlow-license.txt) |
+
+## 音樂、配音與預告片
+
+遊戲的七段關卡配樂由 [compose_score.py](tools/compose_score.py) 生成，粵語街頭聲音使用 [eSpeak NG](https://github.com/espeak-ng/espeak-ng) 合成，製作流程見 [compose_voices.py](tools/compose_voices.py)。
+
+《迴聲劫案 · 奶龍香港大作戰》採用遊戲實機錄影與另製的 3D 動畫。粵語配音使用 VITS Cantonese（sherpa-onnx / hf-xiaomaiiwn），管弦配樂使用 FluidSynth 和 TimGM6mb 音色庫錄製。倉庫只包含輸出的影音檔。重用影音素材前，請另行確認各素材的使用權。
+
+## 教育用途
+
+PolyU 模式為獨立學習功能，內建題目為遊戲編寫的練習題。此專案與香港理工大學沒有官方隸屬或背書關係。

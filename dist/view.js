@@ -1,0 +1,325 @@
+(() => {
+  "use strict";
+  const T=THREE;
+  function batchStatic(root) {
+    root.updateMatrixWorld(true);
+    const bins=new Map(),zeroUV=new T.Vector2(),v=new T.Vector3(),normal=new T.Vector3(),nm=new T.Matrix3();
+    root.traverse(node=>{
+      if(!node.isMesh)return;
+      const mat=node.material,id=mat.uuid;
+      if(!bins.has(id))bins.set(id,{mat,pos:[],norm:[],uv:[],cast:node.castShadow});
+      const bin=bins.get(id),geo=node.geometry,p=geo.attributes.position,n=geo.attributes.normal,uv=geo.attributes.uv;
+      const index=geo.index?.array,length=index?index.length:p.count;
+      nm.getNormalMatrix(node.matrixWorld);
+      for(let j=0;j<length;j++){
+        const i=index?index[j]:j;
+        v.fromBufferAttribute(p,i).applyMatrix4(node.matrixWorld);bin.pos.push(v.x,v.y,v.z);
+        normal.fromBufferAttribute(n,i).applyNormalMatrix(nm);bin.norm.push(normal.x,normal.y,normal.z);
+        if(uv)zeroUV.fromBufferAttribute(uv,i);else zeroUV.set(0,0);
+        bin.uv.push(zeroUV.x,zeroUV.y);
+      }
+    });
+    const out=new T.Group();
+    for(const b of bins.values()){
+      const g=new T.BufferGeometry();
+      g.setAttribute("position",new T.Float32BufferAttribute(b.pos,3));g.setAttribute("normal",new T.Float32BufferAttribute(b.norm,3));g.setAttribute("uv",new T.Float32BufferAttribute(b.uv,2));
+      const o=new T.Mesh(g,b.mat);o.castShadow=b.cast;o.receiveShadow=true;out.add(o);
+    }
+    return out;
+  }
+  function districtMeshes(root){
+    const set=root.getObjectByName("district-set");
+    if(set){
+      const batch=batchStatic(set);
+      for(const o of batch.children)o.receiveShadow=false;
+      set.parent.add(batch);set.removeFromParent();
+    }
+  }
+  class WarehouseView {
+    static portrait(canvas,id){
+      const {fixed,live}=buildWarehouse(null,id);
+      const renderer=new SoftwareView(canvas,fixed,live);
+      const camera=new T.OrthographicCamera(-.74,.74,1.07,-1.07,.1,12);
+      camera.position.set(0,1.28,5);camera.lookAt(0,.91,0);camera.updateMatrixWorld();
+      renderer.resize(196,282);renderer.draw(camera);
+    }
+    constructor(game,mode="follow",avatar="courier"){
+      this.game=game;this.stage=document.querySelector("#stage");this.canvas=document.querySelector("#world");
+      this.guide=document.querySelector("#route-guide");this.guideCtx=this.guide.getContext("2d");
+      this.you=document.querySelector("#you");this.clock=0;
+      this.avatar=avatar;
+      this.model=buildWarehouse(game.level,avatar);this.scene=new T.Scene();
+      this.follow=new FollowCamera();
+      this.overview=new T.OrthographicCamera(-15,15,10,-10,.1,130);
+      this.right=new T.Vector3();
+      this.ray=new T.Raycaster();this.point=new T.Vector3();this.plane=new T.Plane(new T.Vector3(0,1,0),0);
+      this.fixed=this.model.fixed;this.live=this.model.live;
+      try {
+        const opts={antialias:true,alpha:true,powerPreference:"high-performance",premultipliedAlpha:true};
+        const gl=this.canvas.getContext("webgl2",opts)||this.canvas.getContext("webgl",opts);
+        if(!gl)throw new Error("Software rendering required");
+        const debug=gl.getExtension("WEBGL_debug_renderer_info");
+        if(debug && /swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)))throw new Error("CPU projection selected");
+        this.gpu=new T.WebGLRenderer({canvas:this.canvas,context:gl,...opts});
+        this.gpu.setClearColor(0x000000,0);this.gpu.outputColorSpace=T.SRGBColorSpace;
+        this.gpu.shadowMap.enabled=true;this.gpu.shadowMap.type=T.PCFSoftShadowMap;
+        this.gpu.shadowMap.autoUpdate=false;this.gpu.shadowMap.needsUpdate=true;
+        districtMeshes(this.live);this.staticBatch=batchStatic(this.fixed);this.scene.add(this.staticBatch,this.live);
+        this.daylight=new T.Group();this.scene.add(this.daylight);
+        this.daylight.add(new T.HemisphereLight(0xe4f2ff,0x7b7b83,1.65));
+        const sun=new T.DirectionalLight(0xffebcd,2.14);sun.position.set(-11,22,14);sun.target.position.set(0,0,0);
+        sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-16,right:16,top:14,bottom:-14,near:.5,far:60});
+        sun.shadow.normalBias=.027;sun.shadow.bias=-.00022;this.daylight.add(sun,sun.target);
+        const rim=new T.DirectionalLight(0x8bc8dd,1.36);rim.position.set(8,10,-11);this.daylight.add(rim);
+        const warm=new T.PointLight(0xffb556,15,5.8,1.9);warm.position.set(7.3,5.2,-3.7);this.daylight.add(warm);
+        this.canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();this.useSoftware();this.resize();});
+      } catch {this.useSoftware();}
+      this.markerEls=Array.from(document.querySelectorAll("[data-place]"));
+      this.setWeather();this.setCamera(mode);
+      this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(this.stage);
+    }
+    setWeather(){
+      const harbor=document.querySelector("#harbor"),rain=document.querySelector("#rain");
+      harbor.hidden=rain.hidden=false;
+      if(this.daylight)this.daylight.visible=!this.game.level.car;
+      this.weather=new HarborWeather(harbor,rain,this.game.level.id);
+      this.follow.setWalls(this.fixed);
+      this.scene.environment?.dispose();
+      this.scene.environment=this.gpu&&this.weather?this.weather.reflectionMap():null;
+    }
+    get perspective(){return this.mode==="follow"||this.mode==="first";}
+    setMatch(match){
+      if(match){
+        this.savedLens={camera:this.camera,fog:this.scene.fog};
+        this.camera=match.camera;this.scene.fog=new T.FogExp2(0x294563,.029);
+      }else if(this.savedLens){
+        this.camera=this.savedLens.camera;this.scene.fog=this.savedLens.fog;
+        this.savedLens=null;
+      }
+      this.arena=match;
+      this.lastShadow=0;this.weather.lastSky=null;
+      this.resize();
+    }
+    setCamera(mode){
+      if(mode===this.mode)return;
+      const yaw=this.perspective?this.follow.travelYaw:null;
+      this.mode=mode;
+      this.camera=this.perspective?this.follow.camera:this.overview;
+      this.scene.fog=this.perspective?new T.FogExp2(0x284759,.016):null;
+      this.stage.dataset.camera=this.mode;
+      this.follow.reset(mode==="first",yaw);
+      if(this.perspective){
+        this.resize();return;
+      }
+      if(this.mode==="overhead"){
+        this.camera.position.set(0,34.9,9.1);this.camera.lookAt(0,1.1,0);
+      }else{
+        this.camera.position.set(16,20.9,28.2);this.camera.lookAt(0,1.95,0);
+      }
+      this.camera.updateMatrixWorld();
+      this.right.setFromMatrixColumn(this.camera.matrixWorld,0).normalize();
+      this.depthScale=this.camera.matrixWorld.elements[9];
+      const north=Math.atan2(-this.right.z,this.right.x*this.depthScale);
+      this.stage.style.setProperty("--north-angle",north+"rad");
+      this.resize();
+    }
+    setMission(game,mode=this.mode){
+      const geometries=new Set(),materials=new Set(),textures=new Set();
+      for(const root of [this.fixed,this.live,this.staticBatch]){
+        if(!root)continue;
+        this.scene.remove(root);
+        root.traverse(node=>{
+          if(node.isLight)node.dispose?.();
+          if(!node.isMesh)return;
+          geometries.add(node.geometry);materials.add(node.material);
+          for(const value of Object.values(node.material))if(value?.isTexture)textures.add(value);
+        });
+      }
+      for(const item of [...geometries,...textures,...materials])item.dispose();
+      this.game=game;this.model=buildWarehouse(game.level,this.avatar);
+      this.fixed=this.model.fixed;this.live=this.model.live;
+      if(this.gpu){
+        districtMeshes(this.live);this.staticBatch=batchStatic(this.fixed);this.scene.add(this.staticBatch,this.live);
+        this.gpu.shadowMap.needsUpdate=true;
+      }else this.soft=new SoftwareView(this.canvas,this.fixed,this.live);
+      this.markerEls=Array.from(document.querySelectorAll("[data-place]"));
+      this.lastShadow=0;this.clock=0;this.mode=null;this.setWeather();this.setCamera(mode);
+    }
+    useSoftware(){
+      this.gpu=null;let newCanvas=document.createElement("canvas");
+      newCanvas.id="world";newCanvas.setAttribute("aria-label",this.canvas.getAttribute("aria-label")||"3D 倉庫");
+      this.canvas.replaceWith(newCanvas);this.canvas=newCanvas;
+      this.soft=new SoftwareView(this.canvas,this.fixed,this.live);
+    }
+    resize(){
+      const w=this.stage.clientWidth,h=this.stage.clientHeight;if(!w||!h)return;
+      this.w=w;this.h=h;
+      const mobile=w<=680 && window.innerHeight>=520,compact=window.innerHeight<=580&&!mobile;
+      const overhead=this.mode==="overhead";
+      const reserved=mobile?0:compact?Math.min(w*.24,170):Math.min(w*.214,285);
+      const top=mobile?Math.min(151,h*(overhead?.45:.27)):5, bottom=mobile?48:12;
+      const availableW=w-reserved- (mobile?4:14),availableH=h-top-bottom;
+      const width=this.game.level.car?(overhead?29.5:32.5):overhead?23.7:(mobile?27.35:26.45);
+      const height=this.game.level.car?(overhead?15.5:19):overhead?(mobile?14:16.6):15.55;
+      const unit=Math.max(5,Math.min(availableW/width,availableH/height));
+      const cx=(mobile?w*.50:reserved+(w-reserved)*.485)-(this.game.level.car?(overhead?3:2.62)*unit:0);
+      const cy=top+availableH*(mobile?.51:.505);
+      if(this.arena){this.arena.w=w;this.arena.h=h;}
+      else if(this.perspective)this.follow.resize(w,h,compact);
+      else{
+        this.camera.left=-cx/unit;this.camera.right=(w-cx)/unit;this.camera.top=cy/unit;this.camera.bottom=-(h-cy)/unit;
+        this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld();
+      }
+      this.weather?.resize(w,h);
+      if(this.gpu){this.gpu.setPixelRatio(Math.min(devicePixelRatio||1,1.65));this.gpu.setSize(w,h,false);}
+      if(this.soft)this.soft.resize(w,h,!!this.arena||this.perspective);
+      const ratio=Math.min(devicePixelRatio||1,1.65);
+      this.guide.width=Math.round(w*ratio);this.guide.height=Math.round(h*ratio);
+      this.guideCtx.setTransform(this.guide.width/w,0,0,this.guide.height/h,0,0);
+      const ring=Math.max(18,Math.min(50,unit*1.18));
+      this.you.style.width=ring+"px";this.you.style.height=(ring*this.depthScale)+"px";
+      this.draw(this.arena?.time??this.clock);
+    }
+    // Keep the exact client coordinate. Zoom, a resized stage, or a different camera
+    // can change the corresponding world point without another pointer event.
+    pointerAt(clientX,clientY){
+      const r=this.stage.getBoundingClientRect();
+      if(!r.width||!r.height)return null;
+      const u=(clientX-r.left)/r.width,v=(clientY-r.top)/r.height;
+      return u<0||u>1||v<0||v>1?null:{x:2*u-1,y:1-2*v};
+    }
+    shotAt(cursor){
+      const g=this.game,id=g.shotTarget;
+      if(!cursor||!id)return null;
+      const pointAt=z=>new T.Vector3(cursor.x,cursor.y,z).unproject(this.camera);
+      const result=(point,aligned)=>({cursor,point,aligned,coords:[point.x,point.y,point.z].map(v=>Math.round(EchoSim.clamp(v,-100,100)*1000))});
+      let front=2,match=null;
+      for(const b of g.yard.enemies){
+        const depth=this.point.set(b.x,b.y,b.z).project(this.camera).z;
+        if(depth< -1||depth>1||depth>=front)continue;
+        const pt=pointAt(depth);
+        // Send the selected centre so simulation rounding and overlapping guards cannot change the target.
+        if(g.yard.pick(g,pt)===b){front=depth;match={...result(b,true),point:pt,available:g.yard.allows(g,b)};}
+      }
+      if(match)return match;
+      const z=this.perspective?this.point.set(0,0,-10).applyMatrix4(this.camera.projectionMatrix).z:
+        this.point.set(5,3.2,0).project(this.camera).z;
+      const point=pointAt(z),b=g.yard.pick(g,point);
+      return b?{...result(b,true),point,available:g.yard.allows(g,b)}:result(point,false);
+    }
+    floorAt(clientX,clientY){
+      const rect=this.stage.getBoundingClientRect();
+      if(!rect.width||!rect.height)return null;
+      this.ray.setFromCamera({x:(clientX-rect.left)/rect.width*2-1,y:1-(clientY-rect.top)/rect.height*2},this.camera);
+      const g=this.game,ray=this.ray.ray,p=this.point;
+      // At eye height, an uphill tap can hit a ramp even above the horizon.
+      // Intersect the actual deck planes and keep the nearest walkable face.
+      let best=null,nearest=Infinity;
+      const test=(slope,offset)=>{
+        this.plane.normal.set(-slope,1,0);this.plane.constant=-offset;
+        if(ray.direction.dot(this.plane.normal)>=-1e-7||!ray.intersectPlane(this.plane,p))return;
+        if(Math.abs(g.height(p.x,p.z)-p.y)>.0001||!g.routeValid(p.x,p.z,p.y))return;
+        const d=ray.origin.distanceToSquared(p);
+        if(d<nearest){nearest=d;best={x:p.x,z:p.z};}
+      };
+      test(0,0);
+      if(g.level.id===1||g.level.car){test(0,g.liftY);test(0,g.level.upper??EchoSim.H);}
+      if(g.bridgeOpen){
+        const [start,end]=g.level.skybridge,slope=g.level.upper/(end-start);
+        test(slope,-start*slope);
+      }
+      if(g.level.ramp){
+        const [foot,run,rise]=g.level.ramp;
+        test(rise/run,-foot*rise/run);test(0,rise);
+      }
+      return best;
+    }
+    keyboardVector(x,y){
+      if(!x&&!y)return {x:0,z:0};
+      // Pointer/keyboard turns may arrive between two rendered frames.
+      if(this.perspective&&this.follow){
+        const angle=this.follow.travelYaw,skew=Math.max(1,Math.hypot(x,y));
+        return {x:(x*Math.cos(angle)-y*Math.sin(angle))/skew,z:(x*Math.sin(angle)+y*Math.cos(angle))/skew};
+      }
+      // Undo depth foreshortening before applying the requested stick speed.
+      const depth=this.perspective?y:y/this.depthScale,gain=Math.min(1,Math.hypot(x,y))/Math.hypot(x,depth);
+      return {x:(x*this.right.x-depth*this.right.z)*gain,z:(x*this.right.z+depth*this.right.x)*gain};
+    }
+    project(x,y,z){
+      const p=this.point.set(x,y,z).project(this.camera);
+      p.x=(p.x*.5+.5)*this.w;p.y=(.5-p.y*.5)*this.h;return p;
+    }
+    place(el,x,y,z){
+      const p=this.project(x,y,z);el.style.left=p.x.toFixed(1)+"px";el.style.top=p.y.toFixed(1)+"px";
+    }
+    drawRoute(){
+      const g=this.game,path=g.route?.path,ctx=this.guideCtx;
+      this.guide.hidden=this.mode==="first"||g.status!=="playing"||!path?.length;
+      if(this.guide.hidden)return;
+      ctx.clearRect(0,0,this.w,this.h);ctx.beginPath();
+      let p=this.project(g.player.x,g.player.y+.05,g.player.z);ctx.moveTo(p.x,p.y);
+      for(const step of path){
+        p=this.project(step.x,g.height(step.x,step.z)+.05,step.z);
+        if(p.z< -1||p.z>1)break;
+        ctx.lineTo(p.x,p.y);
+      }
+      ctx.lineJoin="round";ctx.lineCap="round";ctx.setLineDash([4,5]);
+      ctx.lineWidth=3.8;ctx.strokeStyle="#122121";ctx.stroke();
+      ctx.lineWidth=1.8;ctx.strokeStyle="#a4f8e7";ctx.stroke();
+      ctx.setLineDash([]);if(p.z< -1||p.z>1)return;
+      ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);
+      ctx.lineWidth=3.8;ctx.strokeStyle="#122121";ctx.stroke();
+      ctx.lineWidth=1.8;ctx.strokeStyle="#a4f8e7";ctx.stroke();
+    }
+    draw(clock){
+      const g=this.game;
+      if(!this.arena)this.clock=clock;
+      if(this.arena){
+        this.arena.placeCamera();this.arena.pick();
+      }else if(this.perspective){
+        this.follow.update(g,clock);
+        this.right.setFromMatrixColumn(this.camera.matrixWorld,0).normalize();
+        this.stage.style.setProperty("--north-angle",-this.follow.yaw+"rad");
+      }
+      const cursor=!this.arena&&!this.follow.orbit&&(this.centerAim||this.mouse&&this.pointerAt(this.mouse.x,this.mouse.y));
+      const aim=cursor&&(this.shotAt(cursor)||{cursor});
+      const lh=this.model.animate(g,clock,this.camera,this.arena?.first??(this.mode==="first"),this.arena,aim,this.follow.orbit);
+      this.weather?.draw(this,clock);
+      if(this.gpu){
+        if(!this.lastShadow || Math.abs(clock-this.lastShadow)>(g.level.car ? .064 : .20)){this.gpu.shadowMap.needsUpdate=true;this.lastShadow=clock;}
+        this.gpu.render(this.scene,this.camera);
+      }
+      else this.soft.draw(this.camera);
+      if(this.arena)return;
+      this.drawRoute();
+      const reserve=null;
+      if(this.perspective){
+        this.you.hidden=true;
+        this.follow.markers(g,this.markerEls,reserve);
+        return;
+      }
+      for(const [i,e] of (this.markerEls||[]).entries()){
+        const mark=(g.level||EchoCampaign.levels[0]).marks[i],id=mark.id;
+        e.hidden=(id==="vent" && !(g.player.layer==="lift" && lh>=.94 && lh<=2.36))
+          || (id==="lift" && g.status==="ready");
+        if(e.hidden)continue;
+        if(this.mode==="overhead"){
+          const {x,z}=g.level.points[id];this.place(e,x,g.height(x,z),z);
+        }else{
+          const [x,y,z]=mark.at;this.place(e,x,y+(id==="lift"||mark.onLift?lh:0),z);
+        }
+        if(reserve){
+          const x=parseFloat(e.style.left),y=parseFloat(e.style.top);
+          const head=this.mode==="overhead"?20:13;
+          if(Math.abs(x-reserve.x)<reserve.r+48&&Math.abs(y-head-reserve.y)<reserve.r+17){
+            const above=reserve.y-reserve.r-18+head,below=reserve.y+reserve.r+18+head;
+            e.style.top=(above>35&&y-head<reserve.y||below>this.h-10?above:below)+"px";
+          }
+        }
+      }
+      const p=g.player;this.you.hidden=g.status==="won"||g.ventTime>0;
+      if(!this.you.hidden)this.place(this.you,p.x,p.y+.05,p.z);
+    }
+  }
+  globalThis.WarehouseView=WarehouseView;
+})();

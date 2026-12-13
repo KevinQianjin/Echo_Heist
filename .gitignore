@@ -1,0 +1,14 @@
+node_modules/
+dist/server/
+build/
+models/pilot.json
+__pycache__/
+.openai/
+.sites-local/
+.wrangler/
+.env*
+.dev.vars*
+*.db
+*.sqlite*
+*.pem
+.DS_Store
