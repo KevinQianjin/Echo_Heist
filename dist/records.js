@@ -9,6 +9,7 @@
   const achievements=[
     {id:"first",name:"首次得手",hint:"完成任意一關。"},
     {id:"clean",name:"一次過關",hint:"在同一次挑戰中零重試通關。"},
+    {id:"secret",name:"神出鬼沒",hint:"不重試、不錄製門鎖分身，從維修風管取得核心。"},
     {id:"vent",name:"風管奇兵",hint:"從彩虹邨球場的維修風管進入金庫並通關。"},
     {id:"quiz",name:"一答即中",hint:"在一關 PolyU 挑戰中，兩次驗證都在首次作答時答對。"},
     {id:"fast",name:"分秒必爭",hint:"獲得第一枚金章。"},
@@ -60,7 +61,11 @@
       switch(name){
         case "mark": g.target(args[0]);break;
         case "point": g.navigate(args[0],args[1]);break;
-        case "use": g.interact();break;
+        case "use": g.useNearest();break;
+        case "save": g.chooseRecording(args[0]);break;
+        case "cancel": g.cancelReview();break;
+        case "retake": this.retries++;g.retake(args[0]);break;
+        case "restore": this.retries++;g.restore();break;
         case "pulse": g.pulse(...args);break;
         case "ability": g.ability(...args);break;
         case "rewind": g.rewind();break;
@@ -117,8 +122,16 @@
           case "pulse":
             if(!playing||!(args.length===0||args.length===3&&args.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=100000)))reject();
             break;
+          case "save":
+            if(args.length!==1||!Number.isInteger(args[0])||!g.canChoose(args[0]))reject();break;
+          case "cancel":
+            if(args.length||g.status!=="review"||g.review.timeout)reject();break;
+          case "retake":
+            if(args.length!==1||!g.canRetake(args[0]))reject();break;
+          case "restore":
+            if(args.length||!g.retaking||!["playing","caught","review"].includes(g.status))reject();break;
           case "retry":
-            if(!["playing","caught","rewinding"].includes(g.status)||args.length)reject();break;
+            if(!["playing","caught","rewinding","review"].includes(g.status)||args.length)reject();break;
           case "mode":
             if(!["playing","rewinding"].includes(g.status)||args.length!==1||typeof args[0]!=="boolean")reject();break;
           case "answer":
@@ -183,6 +196,8 @@
         if(result.paired)earned.add("duo");
         if(result.paired&&!result.misses&&medal==="gold")earned.add("perfectRelay");
       }
+      if(level===1&&!result.vent)this.write("vent/unlocked",true);
+      if(level===1&&result.vent&&!result.retries&&!attempt.game.hasOtherRole("lock"))earned.add("secret");
       if(!result.retries)earned.add("clean");if(result.vent)earned.add("vent");if(result.perfect)earned.add("quiz");
       if(medal==="gold")earned.add("fast");
       const added=[...earned].filter(id=>!previous.has(id));

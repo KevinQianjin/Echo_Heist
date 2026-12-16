@@ -32,15 +32,38 @@
       this.reduced=globalThis.matchMedia?.("(prefers-reduced-motion:reduce)").matches;
       this.reset();
     }
-    setWalls(fixed){
+    setWalls(fixed,level=0){
       this.bounds=[];
+      this.cutouts=[];
       fixed.updateMatrixWorld(true);
       fixed.traverse(o=>{
         if(!o.isMesh)return;
         const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();
         const b=g.boundingBox.clone().applyMatrix4(o.matrixWorld);
-        if(b.max.y>1.1&&b.max.y-b.min.y>.13)this.bounds.push(b.expandByScalar(.11));
+        const gantry=level===1&&b.min.y>4.31&&b.min.x<1.8&&b.max.x>-3.5&&b.max.z>-.92&&b.min.z<2.3;
+        if(!gantry&&(b.max.y<=1.1||b.max.y-b.min.y<=.13))return;
+        // Give each large foreground piece its own material before static batching.
+        const broad=b.max.y-b.min.y>.45&&b.max.x-b.min.x+b.max.z-b.min.z>.86;
+        if(level&&(gantry||broad)&&o.material&&!o.material.transparent&&!Array.isArray(o.material)){
+          o.material=o.material.clone();b.piece=o;b.gantry=gantry;
+          this.cutouts.push(b);
+        }
+        this.bounds.push(b.expandByScalar(.14));
       });
+    }
+    fade(box,on){
+      const o=box.piece;
+      if(!o||!!o.userData.faded===on)return;
+      o.userData.faded=on;
+      Object.assign(o.material,{transparent:on,opacity:on?(box.gantry?.061:.17):1,depthWrite:!on});
+      o.material.needsUpdate=true;
+    }
+    restoreWalls(){for(const b of this.cutouts||[])this.fade(b,false);}
+    // The end of the crane sits directly above the player's head at deck height.
+    // Keep it translucent through the handoff, even if the ray starts inside it.
+    cutGantry(game){
+      const p=game.player;
+      return game.level.id===1&&p.y>1.25&&p.x<2.6&&p.x>-2.6&&p.z>-1.4&&p.z<2.7;
     }
     reset(first=this.first||false,yaw=null){
       this.nextYaw=yaw;
@@ -54,7 +77,8 @@
       this.clearance=0;
       this.route=null;this.centering=null;
       this.shoulder=0;this.extra=0;this.rise=0;this.escort=0;
-      this.radius=Infinity;
+      this.radius=Infinity;this.liftBlend=0;this.manualLift=false;this.onLift=false;
+      this.restoreWalls();
       this.panX=this.panY=this.pace=0;
     }
     resize(w,h,compact){
@@ -81,6 +105,7 @@
       if(this.orbit&&!orbit&&!this.orbit.held)this.cancelLook();
       if(this.drag||e.button!==(orbit?2:0))return;
       if(orbit){
+        if(this.onLift)this.manualLift=true;
         this.panX=this.panY=0;this.centering=null;this.frameRelay=false;this.manualRoute=this.route;
         // A second press during the return picks up the lens without moving home.
         this.orbit??={yaw:this.yaw,tilt:this.tilt};
@@ -114,6 +139,7 @@
     // Integrate displacement once. An unmoving pointer can never spin the view.
     pan(dx,dy,gain=1){
       if(this.orbit||!this.w||(!dx&&!dy))return;
+      if(this.onLift)this.manualLift=true;
       this.awaitStop=null;
       this.frameRelay=false;this.centering=null;this.manualRoute=this.route;
       this.panX=clamp(this.panX+dx*gain*(this.narrow?3.4:4.6)/this.w,-Math.PI,Math.PI);
@@ -124,6 +150,7 @@
     }
     look(horizontal,vertical,dt){
       if(this.drag||(!horizontal&&!vertical))return;
+      if(this.onLift)this.manualLift=true;
       this.awaitStop=null;
       if(this.orbit)this.cancelLook();
       this.frameRelay=false;this.centering=null;this.manualRoute=this.route;
@@ -314,6 +341,20 @@
       camera.rotation.set(-this.tilt,-this.yaw,0,"YXZ");
       camera.updateMatrixWorld();
     }
+    // While riding, gently frame the landing. Any manual turn wins immediately.
+    ride(game,dt){
+      const p=game.player,aboard=game.level.id===1&&p.layer==="lift";
+      if(!aboard)this.manualLift=false;
+      this.onLift=aboard;
+      if(aboard&&(this.drag||this.orbit||Math.abs(this.panX)+Math.abs(this.panY)>.007))this.manualLift=true;
+      const easing=1-Math.exp(-dt*4.8);
+      const framing=aboard&&!this.first&&!this.manualLift&&!this.reduced;
+      this.liftBlend+=((framing&&game.liftY<EchoSim.H?1:0)-this.liftBlend)*easing;
+      if(!framing||p.walking||game.liftY<.025||game.liftY>=EchoSim.H)return;
+      const to=game.level.points[game.goal()==="core"?"core":"lock"];
+      this.yaw+=wrap(Math.atan2(to.x-p.x,p.z-to.z)-this.yaw)*easing;
+      this.tilt+=(.24-this.tilt)*easing;
+    }
     update(game,clock){
       const p=game.player,camera=this.camera;
       const snap=this.run!==game.frames||this.ventUsed!==game.ventUsed;
@@ -389,15 +430,19 @@
         const pitch=this.first?Math.atan2(p.y+1.62-focus.y,Math.hypot(dx,dz)):this.centered?.06:.23;
         this.tilt+=(pitch-this.tilt)*factor;
       }
-      if(this.first){this.eyeView(game,dt);return;}
-      this.target.set(p.x,p.y+this.bob+1.33+(p.air||0)*.68+(p.giant ? .28 : 0),p.z);
+      this.ride(game,dt);
+      if(this.first){
+        for(const b of this.cutouts||[])this.fade(b,b.gantry&&this.cutGantry(game));
+        this.eyeView(game,dt);return;
+      }
+      this.target.set(p.x,p.y+this.bob+1.33+this.liftBlend*.28+(p.air||0)*.68+(p.giant ? .28 : 0),p.z);
       if(this.anchor.distanceToSquared(this.target)<.0001)this.anchor.copy(this.target);
       else this.anchor.lerp(this.target,1-Math.exp(-dt*15));
       const dx=-Math.sin(this.yaw),dz=Math.cos(this.yaw);
       const required=this.avoid(game,dx,dz);
       this.clearance=Math.max(required,this.clearance-dt*1.24);
       const boom=this.centered?clamp(.22+(this.tilt-.22)*.32,.08,.56):this.tilt;
-      const angle=Math.max(boom,this.clearance||-.15),radius=(this.narrow?5.1:4.46)+.16*this.pace;
+      const angle=Math.max(boom+.12*this.liftBlend,this.clearance||-.15),radius=(this.narrow?5.1:4.46)+.16*this.pace-1.32*this.liftBlend;
       // Move the lens over the shoulder without turning the character away from the centre ray.
       const side=this.centered?(game.yard.running?.84:.64):0;
       this.shoulder+=(side-this.shoulder)*(snap?1:1-Math.exp(-dt*9));
@@ -406,10 +451,13 @@
       this.sight.direction.set(dx*Math.cos(angle)+dz*shift,Math.sin(angle),dz*Math.cos(angle)-dx*shift);
       let reach=radius*this.sight.direction.length();
       this.sight.direction.normalize();
+      const gantry=this.cutGantry(game),desired=reach;
       for(const box of this.bounds){
-        if(this.sight.intersectBox(box,this.hit)&&!box.containsPoint(this.anchor)){
-          reach=Math.min(reach,Math.max(.38,this.hit.distanceTo(this.anchor)-.15));
-        }
+        const inside=box.containsPoint(this.anchor);
+        const distance=inside?0:this.sight.intersectBox(box,this.hit)?this.hit.distanceTo(this.anchor):Infinity;
+        const fade=!!box.piece&&((box.gantry&&gantry)||distance<Math.min(desired+.18,this.onLift?desired+.18:1.65));
+        this.fade(box,fade);
+        if(!inside&&!fade&&distance<=desired+.14)reach=Math.min(reach,Math.max(.38,distance-.18));
       }
       this.radius=Math.min(reach,this.radius+dt*6);
       this.sight.at(this.radius,camera.position);
@@ -417,7 +465,15 @@
       else camera.lookAt(this.anchor);
       camera.updateMatrixWorld();
     }
-    markers(game,buttons,reserve=null){
+    ventVisible(game,unlocked){
+      if(game.level.id!==1||game.near()!=="vent"||game.ventTime>0)return false;
+      if(unlocked)return true;
+      // A deliberately aimed look can reveal the shortcut before the first normal clear.
+      if(!this.manualLift)return false;
+      const p=game.player;
+      return Math.abs(wrap(Math.atan2(1.4-p.x,p.z-.67)-this.yaw))<.26&&Math.abs(this.tilt-.27)<.40;
+    }
+    markers(game,buttons,reserve=null,ventUnlocked=true){
       const compact=this.h<350&&!this.narrow;
       const left=this.narrow?8:Math.min(this.w*.29,285);
       const right=this.w-8,top=this.narrow?Math.min(138,this.h*.34):10;
@@ -428,7 +484,10 @@
       const markers=game.level.marks.map((mark,i)=>({mark,el:buttons[i]}));
       markers.sort((a,b)=>Number(b.mark.id===goal)-Number(a.mark.id===goal));
       for(const {mark,el} of markers){
-        if(mark.id==="vent"&&!(game.player.layer==="lift"&&game.liftY>=.94&&game.liftY<=2.36)){el.hidden=true;continue;}
+        if(mark.id==="vent"&&!this.ventVisible(game,ventUnlocked)||
+           game.level.id===1&&(mark.id==="lift"&&game.player.layer==="lift"||mark.id===game.player.use)){
+          el.hidden=true;continue;
+        }
         const p=game.level.points[mark.id];
         const v=this.probe.set(p.x,game.height(p.x,p.z)+(mark.id==="car" ? .57 : this.first ? .93 : 1.39),p.z);
         v.applyMatrix4(camera.matrixWorldInverse);

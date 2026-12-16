@@ -113,7 +113,7 @@
       a.use=key;a.angle=Math.PI;this.flags[key]=true;
       this.say(this.reactor?name+"已壓住。現在倒帶，分身會站在原地。":name+"已接通。現在倒帶，分身會繼續操作手輪。");
     }
-    goal(){return ["alpha","beta"].find(k=>!this.flags[k]&&!this.tapes.some(t=>t.flags[k]))||(this.reactor&&!this.flags.blue?"entry":"goal");}
+    goal(){return ["alpha","beta"].find(k=>!this.hasHold(k))||(this.reactor&&!this.flags.blue?"entry":"goal");}
     rewindHint(){
       if(["goal","entry"].includes(this.goal()))return this.reactor?"兩個分身出發了。到入口等踏板充能，擊退守衛開閘。":"兩個分身已出發。沿棧橋前往東岸拿密鑰。";
       return this.reactor?"再錄下另一座踏板，讓兩個分身同時供電。":"到中央泵房的 B 手輪，擊退兩台守衛再倒帶。";

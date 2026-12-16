@@ -2,6 +2,7 @@
 (() => {
   "use strict";
   const H = 3.35, DURATION = 60, STEP = 1 / 30, COUNTDOWN_MS = 5000;
+  const WINDUP=1.65, LIFT_SPEED=.71, ASCENT=WINDUP+H/LIFT_SPEED;
   const lift = {x0:-1.75, x1:1.55, z0:-0.85, z1:2.05};
   const deck = {x0:1.55, x1:10.55, z0:-5.95, z1:2.72};
   const spots = {
@@ -33,12 +34,14 @@
     reset() {
       this.quizPassed=new Set();this.pendingQuiz=null;this.resumeAfterQuiz=null;this.quizAttempts=0;this.quizCorrect=0;
       this.stats={tags:0,returns:0,echoHits:0,decoys:0};
+      this.retaking=null;
       this.tapes=[]; this.round=1; this.misses=0; this.nextId=1; this.totalTime=0; this.catches=0;
       this.historyFlags={crane:false,lock:false}; this.serial=0; this.message="";
       this.newRun(); this.status="ready";this.countdownMs=0;
     }
     newRun() {
       this.time=0; this.player=initialActor(); this.liftY=0; this.windup=0; this.door=0;
+      this.review=null;this.swapId=undefined;
       this.failureTitle="";this.failureBody="";
       this.route=null; this.exposure=0; this.ventTime=0; this.ventUsed=false;
       this.drone=patrolAt(0); this.decoy=false; this.frames=[frame(this.player)];
@@ -160,13 +163,51 @@
       if(a.walking) {a.angle=Math.atan2(dx,dz); a.use=null;}
       a.layer=this.surface(a.x,a.z); a.y=this.height(a.x,a.z);
     }
+    radiusFor(id){
+      if(this.level?.id===1||!this.level)return {crane:1.20,lock:1.13,core:1.16,vent:1.43}[id];
+      if(this.level.expert)return this.level.pads.includes(id)?.76:.98;
+      return id==="goal"?1:this.level.id===3?id==="entry"?.83:.79:.96;
+    }
     near() {
       const a=this.player;
-      if(a.layer==="ground" && dist(a,spots.crane)<1.20)return "crane";
-      if(a.layer==="upper" && dist(a,spots.lock)<1.13)return "lock";
-      if(a.layer==="upper" && dist(a,spots.core)<1.16 && a.z<-2.38)return "core";
-      if(a.layer==="lift" && this.liftY>1.04 && this.liftY<2.30 && dist(a,spots.vent)<1.43)return "vent";
+      if(a.layer==="ground" && dist(a,spots.crane)<this.radiusFor("crane"))return "crane";
+      if(a.layer==="upper" && dist(a,spots.lock)<this.radiusFor("lock"))return "lock";
+      if(a.layer==="upper" && dist(a,spots.core)<this.radiusFor("core") && a.z<-2.38)return "core";
+      if(a.layer==="lift" && this.liftY>1.04 && this.liftY<2.30 && dist(a,spots.vent)<this.radiusFor("vent"))return "vent";
       return null;
+    }
+    // Proximity assistance only walks to valid points, using the same gates and
+    // terrain checks as clicking a label. The optional vent is never auto-selected.
+    nearbyStation(){
+      if(!this.level||this.ventTime>0||this.yard?.running)return null;
+      let best=null,range=2.55;
+      for(const {id} of this.level.marks){
+        if(["vent","shelter","clear","lift","car"].includes(id))continue;
+        const spot=this.level.points[id];if(!spot)continue;
+        if(this.level.id===1&&id!=="crane"&&this.player.y<H-.1)continue;
+        if(this.level.id===1&&id==="crane"&&this.player.layer!=="ground")continue;
+        const d=dist(this.player,spot);
+        if(d<range&&Math.abs(this.height(spot.x,spot.z)-this.player.y)<.95){range=d;best=id;}
+      }
+      return best;
+    }
+    useNearest(){
+      const here=this.near();
+      if(here){
+        if(this.level?.id<=2&&this.player.use===here){
+          this.say("機關已接通，按 R 倒帶。移開就會放手。");return;
+        }
+        this.interact(here);return;
+      }
+      const next=this.returnStation||this.nearbyStation();
+      if(next){if(this.route?.action!==next)this.target(next);return;}
+      if(this.level?.id===1&&this.player.layer==="lift"&&this.liftY<H){
+        this.say("留在貨櫃上，抵達三樓後再離開。");return;
+      }
+      const goal=this.level?.id===1&&this.player.layer==="ground"&&this.craneStart!=null?"lift":this.goal();
+      const target=this.level?.marks.find(m=>m.id===goal);
+      if(target)this.say("跟隨發光標記前往"+target.name+"，靠近後按 E。");
+      else this.interact();
     }
     interact(wanted) {
       if(this.status!=="playing" || this.ventTime>0)return;
@@ -197,6 +238,58 @@
       if(this.yard?.running||this.status!=="playing"||this.requestQuiz("rewind","finish")||this.requestQuiz("finish"))return;
       this.status="won";this.totalTime+=this.time;this.say(this.level?.won||"已取得時間核心。");
     }
+    // Only an echo which ends on a hold switch can keep it engaged.
+    // In later missions leaving a pad at the correct time is itself a task.
+    heldBy(actor){
+      if(this.level?.id===3)return ["alpha","beta"].find(id=>dist(actor,this.level.points[id])<.79);
+      return actor.use;
+    }
+    hasOtherRole(id){return this.tapes.some(t=>this.heldBy(t.frames.at(-1))===id);}
+    hasHold(id){return this.heldBy(this.player)===id||this.hasOtherRole(id);}
+    describeRecording(){
+      const role=this.heldBy(this.player);
+      let i=this.frames.length-1;
+      if(role)while(i>0&&this.heldBy(this.frames[i-1])===role)i--;
+      const at=i*STEP;
+      const left=role==="crane"?Math.max(0,DURATION-at-ASCENT):null;
+      const partial=this.level?.id<=3&&!role&&Object.keys(this.level.controls).some(id=>this.flags[id]);
+      const previous=this.retaking?.tapes.find(t=>t.id===this.retaking.id)?.info?.role;
+      const mismatch=!!previous&&this.level.id<=3&&previous!==role;
+      return {role,at,left,partial,mismatch,late:left!=null&&left<15};
+    }
+    get craneStart(){
+      const t=this.tapes.find(t=>t.frames.at(-1).use==="crane");
+      return t?t.info?.at??t.duration:null;
+    }
+    reviewRecording(info,timeout){
+      this.review={...info,timeout,blocked:!!this.yard?.running};
+      this.status="review";
+    }
+    // A slot is addressed by the tape's stable ID. Never discard one by age.
+    canChoose(id){
+      if(this.level?.car&&(this.tapes.length===2||this.hasOperator&&!this.flags.a&&!this.delivery))return false;
+      return this.status==="review"&&!this.review.blocked&&
+        (this.tapes.length<2?id===0:this.tapes.some(t=>t.id===id));
+    }
+    chooseRecording(id){
+      if(!this.canChoose(id))return;
+      this.swapId=id;this.review=null;this.status="playing";this.rewind();
+    }
+    cancelReview(){
+      if(this.status==="review"&&!this.review.timeout){this.review=null;this.status="playing";}
+    }
+    canRetake(id){
+      return !this.level.car&&!this.retaking&&["playing","caught","review"].includes(this.status)&&this.tapes.some(t=>t.id===id);
+    }
+    retake(id){
+      if(!this.canRetake(id))return;
+      this.retaking={id,tapes:this.tapes.slice()};
+      this.tapes=this.tapes.filter(t=>t.id!==id);this.retry();
+    }
+    restore(){
+      if(!this.retaking)return;
+      this.tapes=this.retaking.tapes;this.retaking=null;this.retry();
+    }
     rewind() {
       if(this.status!=="playing")return;
       if(this.yard?.running){
@@ -209,19 +302,30 @@
       }
       if(this.time<DURATION&&this.level?.receiver?.record&&this.stationReady){this.promptShot();return;}
       if(this.time<0.4) {this.say("先行動一下，再記錄這一輪。");return;}
+      const info=this.describeRecording();
+      if(this.swapId===undefined&&!this.level?.car&&(this.tapes.length===2||info.late||info.partial||info.mismatch||
+        this.retaking&&this.level.id<=3&&!info.role)){
+        this.reviewRecording(info,false);return;
+      }
       if(this.requestQuiz("rewind"))return;
       this.frames[this.frames.length-1]=frame(this.player);
-      const tape={id:this.nextId++,frames:this.frames,flags:{...this.flags},duration:this.time,shots:this.shots.slice()};
+      const tape={id:this.nextId++,info,frames:this.frames,flags:{...this.flags},duration:this.time,shots:this.shots.slice()};
       // Also record links earned by a reflected bubble or a replay, without inventing a shot.
       if(this.level?.receiver?.record&&this.yard.done)tape.linkAt=this.yard.clearedAt;
-      if(this.tapes.length===2)this.tapes.shift();
-      this.tapes.push(tape);this.totalTime+=this.time;this.round++;this.status="rewinding";this.transition=0.48;
+      if(this.tapes.length===2){
+        // The depot reserves its two slots for the operator and the handoff.
+        const index=this.level?.car?1:this.tapes.findIndex(t=>t.id===this.swapId);
+        if(index<0)throw new Error("No echo selected for replacement");
+        this.tapes.splice(index,1);
+      }
+      this.tapes.push(tape);this.swapId=undefined;this.retaking=null;
+      this.totalTime+=this.time;this.round++;this.status="rewinding";this.transition=0.48;
       this.route=null;
     }
     retry() {this.newRun();this.say("已回到本輪起點，先前的分身會再次出發。");}
     goal() {
-      if(!this.tapes.some(t=>t.flags.crane) && !this.flags.crane)return "crane";
-      if(!this.tapes.some(t=>t.flags.lock) && !this.flags.lock)return "lock";
+      if(!this.hasHold("crane"))return "crane";
+      if(!this.hasHold("lock"))return "lock";
       return "core";
     }
     routeValid(x,z,height) {return this.valid(x,z,height);}
@@ -272,7 +376,7 @@
     }
     target(name) {
       const s=(this.level?.points || spots)[name];if(!s)return;
-      if(this.near()===name){this.interact(name);return;}
+      if(this.near()===name){this.useNearest();return;}
       this.navigate(s.x,s.z,name);
     }
     follow(dt) {
@@ -311,7 +415,7 @@
     stepMechanisms(dt) {
       const power=this.signal("crane");
       this.windup=power?this.windup+dt:0;
-      if(this.windup>1.65)this.liftY=Math.min(H,this.liftY+dt*.71);
+      if(this.windup>WINDUP)this.liftY=Math.min(H,this.liftY+dt*LIFT_SPEED);
       this.door=clamp(this.door+(this.signal("lock")?1:-1)*dt*1.2,0,1);
       if(this.player.layer==="lift")this.player.y=this.liftY;
     }
@@ -347,8 +451,8 @@
       if(this.level?.receiver)this.yard.advance(this,dt);
       if(this.status==="playing")this.updatePatrol(dt);
       this.frames.push(frame(a));
-      if(this.status==="playing" && this.time>=DURATION)this.rewind();
+      if(this.status==="playing"&&this.time>=DURATION-1e-8){this.time=DURATION;this.reviewRecording(this.describeRecording(),true);}
     }
   }
-  globalThis.EchoSim={Mission,H,DURATION,STEP,COUNTDOWN_MS,lift,deck,spots,readTape,patrolAt,clamp};
+  globalThis.EchoSim={Mission,H,DURATION,STEP,WINDUP,LIFT_SPEED,ASCENT,COUNTDOWN_MS,lift,deck,spots,readTape,patrolAt,clamp};
 })();

@@ -428,6 +428,7 @@
         case "retrieve": hiss(1050,2700,.16,.14);tone(260,780,.19,.095);chime([440,659.25,880],.083,.12);break;
         case "switch": hiss(2600,600,.065,.14);tone(455,330,.10,.095,"triangle");break;
         case "gate": hiss(380,1300,.30,.22);tone(115,76,.28,.14,"triangle");hiss(1900,430,.08,.20,.23);break;
+        case "cable": tone(118,83,.23,.043,"triangle");hiss(1320,640,.095,.038);break;
         case "lift": tone(58,156,.53,.12,"triangle");hiss(420,870,.36,.085);break;
         case "vent": hiss(720,1950,.41,.20);break;
         case "rewind": hiss(3300,340,.46,.23);tone(950,86,.45,.15,"triangle");tone(600,72,.39,.082,"sine",.035);break;
@@ -457,7 +458,7 @@
       const lasers=id===3?g.level.beams.reduce((mask,b,i)=>mask|(EchoCampaign.pulse(g.time,b.offset).warning&&Math.abs(g.player.x-b.x)<4.5?1<<i:0),0):0;
       const now={mission:g,state:g.status,time:g.time,round:g.round,x:g.player.x,z:g.player.z,pads,gates,lasers,
         yard:g.yard?.sound,hot:g.hot,cargo:g.cargo,launch:g.launch,impact:g.impact,paired:g.paired,boost:g.boost,window:g.shotTarget,
-        lifting:g.liftY>.03,docked:id===1?g.liftY===EchoSim.H:id===7&&g.liftY===g.level.upper,powerLoss:g.powerGap>0,
+        cable:Math.floor(g.liftY/.56),lifting:g.liftY>.03,docked:id===1?g.liftY===EchoSim.H:id===7&&g.liftY===g.level.upper,powerLoss:g.powerGap>0,
         ready:id===2?g.pressurized:id===3&&g.charge>=.98,
         vent:g.ventTime>0,phase:g.phase,pressure:id===5&&g.phase===1&&g.charge>=.58&&g.charge<=.76,
         beat:id===6?EchoCampaign.orbitBeat(g.time).id:"",count:Math.ceil(60-g.time)};
@@ -478,6 +479,7 @@
       if(now.gates&~prev.gates)mix.effect("gate");
       if(now.lifting&&!prev.lifting)mix.effect("lift");
       if(now.vent&&!prev.vent)mix.effect("vent");
+      if(id===1&&now.lifting&&!now.docked&&now.cable>prev.cable)mix.effect("cable");
       if(id===1&&now.docked&&!prev.docked)mix.effect("arrival");
       if(now.window&&!prev.window&&id>=5)mix.effect("first");
       if(now.launch&&now.launch!==prev.launch)mix.effect("portPulse",g.shots.includes(now.launch)?0:-.68);

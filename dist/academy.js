@@ -15,6 +15,22 @@
     trial:"最後一關，攞到核心就過關！",done:"做得好，出發去彩虹邨啦！",
     ready:"就係而家！",hit:"搞掂，倒帶啦！"
   };
+  const fieldCaptions={
+    wait:"企定喺貨櫃上面，等之前嘅你幫手！",
+    deck:"到喇！行去 B 嗰邊開鎖！",
+    stay:"唔好行開，快啲倒帶啦！",
+    late:"時間唔夠，早啲開吊車啦！",
+    swap:"等等！呢個分身仲有用㗎！",
+    final:"兩個分身都準備好喇，去攞核心啦！"
+  };
+  const fieldPaths={
+    wait:"assets/music/academy-wait.mp3",
+    deck:"assets/music/academy-deck.mp3",
+    stay:"assets/music/academy-stay.mp3",
+    late:"assets/music/academy-late.mp3",
+    swap:"assets/music/academy-swap.mp3",
+    final:"assets/music/academy-final.mp3"
+  };
   const paths={
     welcome:"assets/music/academy-welcome.mp3",move:"assets/music/academy-move.mp3",
     aim:"assets/music/academy-aim.mp3",jump:"assets/music/academy-jump.mp3",
@@ -241,5 +257,5 @@
       }
     }
   }
-  globalThis.EchoAcademy={Training,awards,paths,captions,titles,wrap,pads,core,circle};
+  globalThis.EchoAcademy={Training,awards,paths,captions,fieldPaths,fieldCaptions,titles,wrap,pads,core,circle};
 })();

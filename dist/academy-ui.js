@@ -10,7 +10,7 @@
       if(!mixer.context||mixer.muted||mixer.hidden)return;
       const token=version;
       try{
-        const buffer=await mixer.buffer(A.paths[key]);
+        const buffer=await mixer.buffer(A.paths[key]||A.fieldPaths[key]);
         if(token!==version||mixer.muted||mixer.hidden)return;
         source=mixer.context.createBufferSource();source.buffer=buffer;
         source.connect(mixer.effectBus);source.start();

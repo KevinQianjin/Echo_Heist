@@ -114,12 +114,27 @@
   let last=performance.now(),accumulator=0,fxTime=0,lastDraw=-1,lastHUD="",lastSerial=0,msgUntil=0,panelMode="",resumeStatus="ready";
   const mixer=new EchoAudio.Mixer(storage,updateSound),cues=new EchoAudio.Cues(mixer);
   const coach=EchoAcademy.instructor(mixer);
+  let fieldVoice=book.read("field-voice")!==false,captionUntil=0;
+  function coachLine(name,modal=false){
+    if(!fieldVoice||!name||watch||offered.has(name))return;
+    offered.add(name);
+    const caption="奶龍　"+EchoAcademy.fieldCaptions[name];
+    if(modal)$("#panel-body").append(element("div","field-quote",caption));
+    else{
+      const node=$("#field-caption");node.textContent=caption;node.hidden=false;
+      captionUntil=performance.now()+Math.max(2600,caption.length*210);
+    }
+    coach.speak(name);
+  }
+  function stopCoach(){
+    coach.stop();captionUntil=0;$("#field-caption").hidden=true;
+  }
   let academy=null,lastFailure=null;
   const failures=new Map(),offered=new Set();
   const movementKeys=new Set(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft","ShiftRight"]);
   function startAcademy(lesson=null,returnId=1){
     if(academy||watch||port)return;
-    coach.stop();
+    stopCoach();
     if(panel.open)closePanel(false);
     const retry=lesson>0&&sim.status==="caught";
     if(!retry&&sim.status!=="ready")goHome();
@@ -159,6 +174,8 @@
     $("#world").setAttribute("aria-label",l.title+(watch?"。正在觀看機器人闖關。":"。可以使用方向鍵移動，或點選地圖標記。"));
     $(".mission-kicker strong").textContent="/ "+String(l.id).padStart(2,"0");
     $("#level-name").textContent=l.title;$(".premise").textContent=l.brief;
+    $("#loop-steps").hidden=true;
+    $("#objectives").hidden=false;
     const objectives=$("#objectives");objectives.replaceChildren();
     for(const [id,icon,text] of l.tasks){
       const li=element("li"),badge=element("span","step-icon");li.dataset.task=id;symbol(badge,icon);
@@ -262,6 +279,7 @@
     $("#missions [aria-current=true]")?.focus?.({preventScroll:true});
   }
   function goHome(){
+    stopCoach();
     port?.leave();
     if(watch)stopWatch();
     if(sim.status!=="ready")returnToMap(sim.level.id);
@@ -270,7 +288,7 @@
   function changeLevel(id){
     if(watch||!EchoRecords.canPlay(id))return;
     const lens=sim.status==="ready"&&id===opening&&linkedCamera;
-    closePanel(false);
+    closePanel(false);stopCoach();offered.clear();
     previewId=id;sim=createMission(id);sim.quizEnabled=library.settings.enabled;
     sim.beginCountdown();attempt=new EchoRecords.Attempt(sim);receipt=null;dispatch();
     presentMission(0,lens||(sim.level.car||view.game.level.car?savedCamera():view.mode));
@@ -386,14 +404,19 @@
       range.onchange=()=>{if(key==="effects")mixer.effect("switch");};
       row.append(element("span",null,title),range,out);group.append(row);
     }
-    body.append(group);
+    const label=element("label","field-switch"),box=element("input");
+    box.type="checkbox";box.checked=fieldVoice;
+    box.onchange=()=>{fieldVoice=box.checked;book.write("field-voice",fieldVoice);if(!fieldVoice)stopCoach();};
+    label.append(box,element("span",null,"奶龍闖關提示及配音"));group.append(label);body.append(group);
   }
   function primary(){if(!watch&&!panel.open&&sim.status==="playing"){attempt.act("rewind");hud(true);}}
   function restart(){changeLevel(sim.level.id);}
   function action(){
     if(watch||sim.status!=="playing"||panel.open)return;
-    if(sim.returnStation)attempt.act("mark",sim.returnStation);
-    else attempt.act("use");
+    if(sim.near()==="vent"&&!view.ventVisible()){
+      showMsg("留在貨櫃上，抵達三樓後再離開。");return;
+    }
+    attempt.act("use");
     hud(true);
   }
   $("#station-return").onclick=action;
@@ -565,10 +588,12 @@
   }
   function dialog(mode,demoQuiz=false,demoLevel=sim.level.id){
     if(watch||academy||sim.status==="countdown")return;
-    coach.stop();
+    stopCoach();
     if(panel.open){if(panelMode===mode)return;closePanel(false);}
     mouse.use(null);resetInput();panelMode=mode;panel.dataset.mode=mode;
     const info={
+      review:[sim.review?.timeout?"TIME LOOP ENDED":"ECHO RECORDING",
+        sim.review?.timeout?"時間耗盡":sim.review?.late?"吊車啟動過晚":sim.review?.partial?"分身未能留守":sim.retaking?"確認重錄內容":"選擇替換的分身"],
       cast:["CREW","選擇角色"],
       duel:["OPERATION 0"+sim.level.id+"  /  "+sim.level.title,"光球對戰"],
       replay:["LOOP REPLAY","失敗前的行動"],guide:["FIELD MANUAL","操作指南"],pause:["TIME SUSPENDED","行動暫停"],
@@ -580,11 +605,19 @@
     $("#panel-kicker").textContent=info[0];$("#panel-title").textContent=info[1];
     const b=$("#panel-body"),a=$("#panel-actions");b.replaceChildren();a.replaceChildren();
     const para=s=>{const p=document.createElement("p");p.textContent=s;b.append(p);};
-    $("#close-panel").hidden=["caught","won","quiz","replay"].includes(mode);
+    $("#close-panel").hidden=["caught","won","quiz","replay","review"].includes(mode);
+    const perform=(event,...args)=>{
+      closePanel(false);attempt.act(event,...args);hud(true);
+      if(!panel.open)$("#stage").focus({preventScroll:true});
+    };
     if(["levels","awards","ranks"].includes(mode)){
       syncClears();EchoRecordsUI.tabs(b,mode,next=>dialog(next));
     }
-    if(mode==="duel"){
+    if(mode==="review"){
+      EchoLoopUI.review(sim,b,a,element,btn,perform,restart);
+      if(sim.review.late)coachLine("late",true);
+      else if(sim.tapes.length===2&&!sim.level.car&&!sim.review.blocked)coachLine("swap",true);
+    }else if(mode==="duel"){
       duel=EchoDuel.open(b,a,{level:sim.level.id,name:EchoCast.names[avatar],sound:n=>mixer.effect(n),exit:()=>closePanel()});
     }else if(mode==="cast"){
       castMenu(b,a);
@@ -641,13 +674,15 @@
       const steps=element("ol","guide-list");for(const step of (sim.status==="ready"?levels[previewId-1]:sim.level).guide)steps.append(element("li",null,step));b.append(steps);
       para(EchoRecordsUI.target(sim.status==="ready"?previewId:sim.level.id));
       para("黃色屏障升起後，擊退全部守衛才能離開。區內任何位置都可以擊退守衛。清場後若需回到機關，按 E 或點「返回機關」。");
-      para("探索時按 R 儲存錄影並倒帶，最多保留兩個分身。封鎖期間按 R 則會重試本輪，保留原有分身，重置這一輪的守衛。");
+      para("探索時按 R 倒帶，最多保留兩個分身。時間耗盡會暫停，讓你選擇重試或儲存。暫停可重錄分身。封鎖期間按 R 則會重試本輪，保留原有分身，重置這一輪的守衛。");
       a.append(btn("明白了",closePanel));
     }else if(mode==="pause"){
       para(sim.yard.running?"封鎖區內的時間與分身已暫停。重試本輪會重置守衛並保留先前的分身。":"時間與分身同步暫停。");volumeControls(b);
+      EchoLoopUI.manage(sim,b,element,btn,perform);
       if(replayHistory.lastFailure)a.append(btn("回看最近一次失敗",()=>dialog("replay")));
       a.append(btn("繼續行動",closePanel),btn("重試本輪",()=>{closePanel(false);attempt.act("retry");hud(true);}),btn("重玩本關",restart));
     }else if(mode==="caught"){
+      EchoLoopUI.manage(sim,b,element,btn,perform);
       if(lastFailure!==sim.yard){
         lastFailure=sim.yard;failures.set(sim.level.id,(failures.get(sim.level.id)||0)+1);
       }
@@ -675,13 +710,19 @@
       else if(next)para("下一關是第 "+next.id+" 關「"+next.title+"」。");
       else para("已完成 "+completed.size+" / "+levels.length+" 關。返回首頁可挑戰其他關卡。");
       EchoRecordsUI.result(b,receipt);
+      if(sim.level.id===1&&!receipt.vent){
+        view.ventUnlocked=true;
+        para("已解鎖捷徑提示。再次升上三樓時，留意貨櫃右側的維修風管。");
+      }
       if(sim.quizEnabled)para("PolyU 問答答對 "+sim.quizCorrect+" 題，共作答 "+sim.quizAttempts+" 次。");
       if(next)a.append(btn("前往下一關",()=>changeLevel(next.id)));
       a.append(btn("返回首頁",()=>returnToMap(next?.id??sim.level.id)));
       a.append(btn("查看排名",()=>openRecords("ranks")),btn("重玩本關",restart));
     }
     if(mode==="pause"||mode==="caught")a.append(btn("返回首頁",goHome));
-    panel.showModal();if(mode==="demo")$("#demo-password").focus();hud(true);
+    panel.showModal();
+    if(mode==="review")a.querySelector("button")?.focus({preventScroll:true});
+    if(mode==="demo")$("#demo-password").focus();hud(true);
   }
   function openRecords(section){
     boardLevel=sim.status==="ready"?previewId:sim.level.id;boardMode=sim.quizEnabled?"polyu":"classic";dialog(section);
@@ -841,6 +882,28 @@
       $("#yard-alert").textContent=coarse.matches?"輕點守衛，或按「發球」輔助瞄準":view.perspective?"中央準星對準守衛　按住 Alt 點「發球」可輔助瞄準":"指向守衛，或點「發球」輔助瞄準";
     }
   }
+  function loopGuide(playing){
+    const cue=$("#loop-cue"),plan=$("#loop-steps");
+    if(!playing||watch||panel.open||performance.now()>=captionUntil)$("#field-caption").hidden=true;
+    const on=playing&&!watch&&!panel.open&&!port&&!duel&&sim.level.id===1&&!sim.yard.running;
+    cue.hidden=plan.hidden=!on;$("#objectives").hidden=on;
+    if(!on)return;
+    const {title,steps,index,note,progress,voice}=EchoLoopUI.guide(sim,coarse.matches);
+    const key=title+steps.join("")+index;
+    if(plan.dataset.key!==key){
+      plan.dataset.key=key;plan.firstElementChild.textContent=title;
+      plan.lastElementChild.replaceChildren(...steps.map((s,i)=>{
+        const row=element("li",i===index?"current":i<index?"done":"");
+        row.append(element("i",null,i<index?"✓":i+1),element("span",null,s));return row;
+      }));
+      cue.firstElementChild.textContent=title+"　"+(index+1)+" / "+steps.length;
+    }
+    const text=cue.children[1];if(text.textContent!==note)text.textContent=note;
+    cue.lastElementChild.hidden=progress==null;
+    if(progress!=null)cue.style.setProperty("--lift",100*progress+"%");
+    if(voice)coachLine(voice);
+    $("#coach-tip").hidden=true;
+  }
   function teach(playing){
     const tip=$("#coach-tip"),y=sim.yard;
     tip.hidden=true;
@@ -858,43 +921,49 @@
        Math.hypot(sim.player.x-sim.frames[0].x,sim.player.z-sim.frames[0].z)<.2)
       text=mobile?"推動左側搖桿移動":"WASD 或方向鍵移動　按住 Alt 點選機關";
     if(text&&!mouse.alt&&!mouse.retry){tip.hidden=false;if(tip.textContent!==text)tip.textContent=text;}
-    if(avatar!=="nailong"||sim.level.id!==1||!view.perspective||mobile)return;
+    if(!fieldVoice||avatar!=="nailong"||sim.level.id!==1||!view.perspective||mobile)return;
     if(y.running&&!y.introduced&&!offered.has("aim")){
       y.introduced=true;offered.add("aim");coach.speak("aim");
     }
     if(y.running&&reticle.dataset.aim==="hit"&&y.elapsed>3.8&&!offered.has("ready")){
       offered.add("ready");coach.speak("ready");
     }
-    if(y.done&&sim.player.use&&!offered.has("hit")){offered.add("hit");coach.speak("hit");}
+    if(y.done&&sim.player.use==="crane"&&!offered.has("hit")){offered.add("hit");coach.speak("hit");}
   }
   function hud(force=false){
     if(academy)return;
     if(port)return;
     syncMouse();
+    if(sim.level.id===1&&view.ventUnlocked==null){
+      view.ventUnlocked=!!book.read("vent/unlocked")||["classic","polyu"].some(mode=>book.best(1,mode)?.vent===false);
+    }
     if(!watch&&force)replayHistory.capture(sim);
     cues.update(sim);
     const state=sim.status,playing=state==="playing";
     const goal=FollowCamera.objective(sim);
     const task=sim.level.car?sim.level.tasks.find(([id])=>!sim.isTaskDone(id))?.[0]:sim.goal()==="entry"?"goal":sim.goal();
-    const done=id=>sim.level.expert?sim.isTaskDone(id):sim.flags[id]||sim.tapes.some(t=>t.flags[id])||(state==="won"&&id===sim.level.tasks[2][0]);
+    const done=id=>sim.level.expert?sim.isTaskDone(id):sim.hasHold(id)||(state==="won"&&id===sim.level.tasks[2][0]);
     const key=[state,sim.round,sim.tapes.map(t=>t.id).join(),goal,Object.values(sim.flags).join(),sim.phase,sim.cargo,sim.storedRound,sim.yard?.running,sim.player.use,coarse.matches].join("|");
     $("#clock").textContent=format(EchoSim.DURATION-sim.time);
     const progress=(sim.time/EchoSim.DURATION*100).toFixed(2)+"%";$("#progress").style.width=progress;$("#head").style.left=progress;
-    machineHUD();relayHUD(playing);teach(playing);
+    machineHUD();relayHUD(playing);teach(playing);loopGuide(playing);
     const risk=$("#risk");risk.hidden=sim.exposure<.04||!playing;risk.style.setProperty("--exposure",sim.exposure*100+"%");
-    const near=sim.near(),ctx=$("#context");
+    const here=sim.near(),near=here==="vent"&&!view.ventVisible()?null:here,ctx=$("#context");
+    const assist=playing&&!near&&!here&&!sim.route&&!sim.yard.running&&sim.nearbyStation();
+    const held=sim.level.id<=2&&near&&sim.player.use===near;
     const usedStation=near==="entry"||sim.level.car&&(near==="source"&&sim.cargo!=="source"||near==="car"&&sim.riding||near==="shelf"&&sim.gatePowered());
-    const returning=playing&&!watch&&!!sim.returnStation&&!sim.route;
+    const returning=playing&&!watch&&!here&&!!sim.returnStation&&!sim.route;
     $("#station-return").hidden=!returning;
-    ctx.hidden=returning||!!watch||!playing||!near||sim.ventTime>0||!!sim.route||!!usedStation||!!sim.shotTarget&&!sim.level.car;
+    ctx.hidden=returning||!!watch||!playing||sim.level.id===1&&held||(!near&&!assist)||sim.ventTime>0||!!sim.route||!!usedStation||!!sim.shotTarget&&!sim.level.car;
     if(!ctx.hidden){
       const plate=sim.level.id===3&&!!sim.level.controls[near]||sim.level.expert&&sim.level.pads.includes(near)&&!sim.level.actions.includes(near);
       const storedHere=near==="shelf"&&sim.cargo==="shelf"&&!sim.released;
-      ctx.firstElementChild.textContent=plate||storedHere?"R":"E";
-      ctx.lastElementChild.textContent=storedHere?"倒帶，讓核心留在 B":plate?"記錄這段踏板路線":sim.level.expert?(sim.promptFor?.(near)||sim.level.prompts[near]):sim.player.use?"放開"+sim.level.controls[near]:sim.level.prompts[near];
+      ctx.firstElementChild.textContent=held||plate||storedHere?"R":"E";
+      ctx.lastElementChild.textContent=held?"記錄並倒帶":assist?"走近"+sim.level.marks.find(m=>m.id===assist).name:storedHere?"倒帶，讓核心留在 B":plate?"記錄這段踏板路線":sim.level.expert?(sim.promptFor?.(near)||sim.level.prompts[near]):sim.player.use?"放開"+sim.level.controls[near]:sim.level.prompts[near];
     }
     if(sim.serial!==lastSerial){lastSerial=sim.serial;if(playing&&!watch)showMsg(sim.message);}
-    if($("#message").hidden===false && (performance.now()>msgUntil||!playing))showMsg("");
+    if(!$("#message").hidden&&(performance.now()>msgUntil||!playing||
+       sim.level.id===1&&!watch&&(held||sim.player.layer==="lift"&&!view.ventVisible())))showMsg("");
     if(force || lastHUD!==key){
       lastHUD=key;shell.classList.toggle("rewinding",state==="rewinding");
       $("#primary").disabled=!playing;$("#pause").disabled=!(playing||state==="paused"||state==="rewinding");
@@ -905,8 +974,9 @@
       $("#recorded").style.width=(Math.max(0,...sim.tapes.map(t=>t.duration))/60*100)+"%";
       for(let i=0;i<2;i++){
         const el=$("#slot"+i),tp=sim.tapes[i];el.classList.toggle("filled",!!tp);
-        el.lastElementChild.textContent=tp?tp.shots?.some(s=>s.hit)?"發球":tp.dockAt?"搬運":"迴聲 "+String(tp.id).padStart(2,"0"):"空槽 0"+(i+1);
-        el.title=tp?["錄製 "+tp.duration.toFixed(1)+" 秒",...Object.keys(sim.level.controls).filter(k=>tp.flags[k]).map(k=>sim.level.controls[k])].join(" · "):"尚未錄製";
+        el.lastElementChild.textContent=tp?EchoLoopUI.role(sim,tp,true)+" "+EchoLoopUI.stamp(tp):"空槽 0"+(i+1);
+        el.dataset.short=tp?EchoLoopUI.role(sim,tp,true).split(" ")[0].slice(0,2):"";
+        el.title=tp?"已保護 · "+EchoLoopUI.role(sim,tp)+" · "+EchoLoopUI.stamp(tp):"尚未錄製";
       }
       for(const li of $$("#objectives li")){
         const id=li.dataset.task;li.classList.toggle("done",!!done(id));li.classList.toggle("current",!done(id)&&id===task);
@@ -923,6 +993,7 @@
     if(watch){paintWatch();return;}
     if(state==="won")failures.delete(sim.level.id);
     if(state==="question"&&!panel.open)dialog("quiz");
+    if(state==="review"&&!panel.open)dialog("review");
     if((state==="won"||state==="caught")&&!panel.open)dialog(state);
   }
   let lastAimTime=-1;
@@ -1005,7 +1076,8 @@
     catch{showMsg("目前的瀏覽器視窗無法切換全螢幕。");}
   };
   document.addEventListener("fullscreenchange",()=>$("#screen").setAttribute("aria-label",document.fullscreenElement?"離開全螢幕":"全螢幕"));
-  panel.addEventListener("cancel",e=>{e.preventDefault();if(panelMode==="replay")dialog(sim.status==="caught"?"caught":"pause");else if(pausingPanels.has(panelMode))closePanel();});
+  panel.addEventListener("cancel",e=>{e.preventDefault();if(panelMode==="review"&&!sim.review.timeout){closePanel(false);attempt.act("cancel");hud(true);}
+    else if(panelMode==="replay")dialog(sim.status==="caught"?"caught":"pause");else if(pausingPanels.has(panelMode))closePanel();});
   panel.addEventListener("click",e=>{if(e.target===panel&&pausingPanels.has(panelMode)){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePanel();}});
   const trailer=$("#trailer-player"),movie=$("#trailer-video"),trailerButton=$("#dispatch-trailer");
   function playTrailer(){

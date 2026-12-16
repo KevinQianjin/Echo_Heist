@@ -426,3 +426,56 @@ test("walking diagonally to the first guard settles the centre reticle in both v
     assert.ok(view.shotAt({x:0,y:0}).aligned);
   }
 });
+
+test("the Choi Hung camera moves in on ascent, clears the gantry and eases back out at the landing",()=>{
+  for(const [w,h] of [[390,652],[1280,616]]){
+    const {game:g,follow:f,camera}=createRig(w,h,1);
+    f.centered=true;
+    const steel=new THREE.Group();
+    const beam=new THREE.Mesh(new THREE.BoxGeometry(7.3,.2,.36));
+    beam.position.set(-2,4.91,.56);steel.add(beam);
+    f.setWalls(steel,1);
+    Object.assign(g.player,{...g.level.points.lift,layer:"lift",walking:false});
+    g.tapes=[{frames:[{use:"crane"}],flags:{crane:true},duration:2}];
+    const t=()=>Math.atan2(g.level.points.lock.x-g.player.x,g.player.z-g.level.points.lock.z);
+    for(let i=1;i<=143;i++){
+      g.player.y=g.liftY=Math.min(EchoSim.H,.71*i/30);
+      f.update(g,i/30);
+      assert.ok(camera.position.y>g.liftY);
+      assert.ok(f.radius>2.5);
+      if(i===90){
+        assert.ok(Math.abs(t()-f.yaw)<.02);
+        assert.ok(f.radius<4.1);
+        assert.ok(beam.material.transparent&&beam.material.opacity<.3);
+      }
+    }
+    for(let i=144;i<=183;i++)f.update(g,i/30);
+    assert.ok(f.radius>4.4);
+    Object.assign(g.player,{x:3.23,z:-1.2,layer:"upper"});
+    f.update(g,6.2);
+    assert.equal(beam.material.transparent,false);
+    assert.equal(beam.material.opacity,1);
+  }
+});
+
+test("the first ride keeps the vent quiet unless the player looks at it, including in first-person",()=>{
+  for(const first of [false,true]){
+    const {game:g,follow:f}=createRig(1120,640,1);
+    f.reset(first);f.update(g,0);
+    const p=g.player;
+    Object.assign(p,{...g.level.points.lift,layer:"lift",y:1.6});g.liftY=p.y;
+    const yaw=f.yaw;
+    for(let i=1;i<=15;i++)f.update(g,i/30);
+    if(first)assert.equal(f.yaw,yaw);
+    assert.equal(f.ventVisible(g,false),false);
+    assert.equal(f.ventVisible(g,true),true);
+    f.look(1,0,.1);
+    const manual=f.yaw;
+    for(let i=16;i<=30;i++)f.update(g,i/30);
+    assert.equal(f.yaw,manual);
+    f.yaw=Math.atan2(1.4-p.x,p.z-.67);f.tilt=.27;
+    assert.equal(f.ventVisible(g,false),true);
+    g.liftY=p.y=2.34;
+    assert.equal(f.ventVisible(g,true),false);
+  }
+});

@@ -85,6 +85,7 @@
       root.updateMatrixWorld(true);
       root.traverseVisible(o=>{
         if(!o.isMesh)return;
+        if(root===this.fixed&&o.userData.faded){this.foreground.push(o);return;}
         const geo=o.geometry,p=geo.attributes.position,uv=geo.attributes.uv,n=geo.attributes.normal;
         if(!p)return;
         const idx=geo.index?.array,m=o.material;
@@ -196,12 +197,13 @@
       this.near=camera.isPerspectiveCamera?camera.near:0;
       if(!this.cached||!this.previousView.equals(this.pv)){
         this.previousView.copy(this.pv);
-        this.img.data.fill(0);this.depth.fill(Infinity);this.scan(this.fixed);
+        this.foreground=[];this.img.data.fill(0);this.depth.fill(Infinity);this.scan(this.fixed);
         this.cached??=new Uint8ClampedArray(this.img.data.length);
         this.cachedZ??=new Float32Array(this.depth.length);
         this.cached.set(this.img.data);this.cachedZ.set(this.depth);
       }else{this.img.data.set(this.cached);this.depth.set(this.cachedZ);}
       this.scan(this.live);
+      for(const o of this.foreground)this.scan(o);
       this.ctx.putImageData(this.img,0,0);
     }
   }

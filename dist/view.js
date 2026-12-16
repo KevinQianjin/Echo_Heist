@@ -54,6 +54,7 @@
       this.right=new T.Vector3();
       this.ray=new T.Raycaster();this.point=new T.Vector3();this.plane=new T.Plane(new T.Vector3(0,1,0),0);
       this.fixed=this.model.fixed;this.live=this.model.live;
+      this.follow.setWalls(this.fixed,game.level.id);
       try {
         const opts={antialias:true,alpha:true,powerPreference:"high-performance",premultipliedAlpha:true};
         const gl=this.canvas.getContext("webgl2",opts)||this.canvas.getContext("webgl",opts);
@@ -79,13 +80,21 @@
       this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(this.stage);
     }
     setWeather(){
+      this.zone=new T.Mesh(new T.RingGeometry(.943,1,52),new T.MeshBasicMaterial({
+        color:0xffcd70,side:T.DoubleSide,transparent:true,opacity:.76,depthWrite:false
+      }));
+      this.zone.rotation.x=-Math.PI/2;this.zone.visible=false;this.live.add(this.zone);
       const harbor=document.querySelector("#harbor"),rain=document.querySelector("#rain");
       harbor.hidden=rain.hidden=false;
       if(this.daylight)this.daylight.visible=!this.game.level.car;
       this.weather=new HarborWeather(harbor,rain,this.game.level.id);
-      this.follow.setWalls(this.fixed);
+
       this.scene.environment?.dispose();
       this.scene.environment=this.gpu&&this.weather?this.weather.reflectionMap():null;
+    }
+    ventVisible(){
+      return this.perspective?this.follow.ventVisible(this.game,this.ventUnlocked):
+        !!this.ventUnlocked&&this.game.near()==="vent"&&this.game.ventTime<=0;
     }
     get perspective(){return this.mode==="follow"||this.mode==="first";}
     setMatch(match){
@@ -138,6 +147,7 @@
       for(const item of [...geometries,...textures,...materials])item.dispose();
       this.game=game;this.model=buildWarehouse(game.level,this.avatar);
       this.fixed=this.model.fixed;this.live=this.model.live;
+      this.follow.setWalls(this.fixed,game.level.id);
       if(this.gpu){
         districtMeshes(this.live);this.staticBatch=batchStatic(this.fixed);this.scene.add(this.staticBatch,this.live);
         this.gpu.shadowMap.needsUpdate=true;
@@ -284,6 +294,17 @@
       const cursor=!this.arena&&!this.follow.orbit&&(this.centerAim||this.mouse&&this.pointerAt(this.mouse.x,this.mouse.y));
       const aim=cursor&&(this.shotAt(cursor)||{cursor});
       const lh=this.model.animate(g,clock,this.camera,this.arena?.first??(this.mode==="first"),this.arena,aim,this.follow.orbit);
+      if(this.zone){
+        const id=g.near()||g.nearbyStation(),q=g.level.points[id];
+        this.zone.visible=!!q&&!this.arena&&g.status==="playing"&&!g.yard.running&&
+          !["vent","car","lift","clear","shelter"].includes(id);
+        if(this.zone.visible){
+          this.zone.position.set(q.x,g.height(q.x,q.z)+.081,q.z);
+          this.zone.scale.setScalar(g.radiusFor(id));
+          this.zone.material.color.setHex(g.near()===id?0x59ffed:0xffc660);
+          this.zone.material.opacity=.72+.16*Math.sin(clock*4);
+        }
+      }
       this.weather?.draw(this,clock);
       if(this.gpu){
         if(!this.lastShadow || Math.abs(clock-this.lastShadow)>(g.level.car ? .064 : .20)){this.gpu.shadowMap.needsUpdate=true;this.lastShadow=clock;}
@@ -295,13 +316,14 @@
       const reserve=null;
       if(this.perspective){
         this.you.hidden=true;
-        this.follow.markers(g,this.markerEls,reserve);
+        this.follow.markers(g,this.markerEls,reserve,!!this.ventUnlocked);
         return;
       }
       for(const [i,e] of (this.markerEls||[]).entries()){
         const mark=(g.level||EchoCampaign.levels[0]).marks[i],id=mark.id;
-        e.hidden=(id==="vent" && !(g.player.layer==="lift" && lh>=.94 && lh<=2.36))
-          || (id==="lift" && g.status==="ready");
+        e.hidden=(id==="vent"&&!this.ventVisible())
+          || (id==="lift"&&(g.status==="ready"||g.player.layer==="lift"))
+          || (g.level.id===1&&id===g.player.use);
         if(e.hidden)continue;
         if(this.mode==="overhead"){
           const {x,z}=g.level.points[id];this.place(e,x,g.height(x,z),z);

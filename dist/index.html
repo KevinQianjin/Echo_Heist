@@ -49,6 +49,7 @@
   <script defer src="academy.js"></script>
   <script defer src="academy-scene.js"></script>
   <script defer src="academy-ui.js"></script>
+  <script defer src="loop-ui.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
@@ -164,6 +165,7 @@
       <h1 id="level-name">彩虹邨</h1>
       <p class="premise">與過去的自己合作，奪取時間核心。</p>
       <ol id="objectives"></ol>
+      <div id="loop-steps" hidden><strong></strong><ol></ol></div>
       <button id="primary" class="primary recording"><span id="primary-icon" data-icon="rewind"></span><strong id="primary-label">記錄並倒帶</strong><kbd id="primary-key">R</kbd></button>
     </section>
     <aside id="machines" aria-label="關卡機關狀態" hidden>
@@ -209,6 +211,8 @@
       </div>
     </div>
     <div class="rewind-fx"></div>
+    <div id="loop-cue" hidden><small></small><strong></strong><i hidden></i></div>
+    <div id="field-caption" hidden></div>
     <div id="coach-tip" hidden role="status"></div>
     <div id="launch-countdown" role="status" aria-atomic="true" hidden>
       <div class="launch-dial">

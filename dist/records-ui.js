@@ -59,7 +59,8 @@
     const list=el("ul","achievement-list");
     for(const a of R.achievements){
       const li=el("li"),yes=earned.has(a.id);li.dataset.earned=String(yes);
-      const text=el("div");text.append(el("strong",null,a.name),el("small",null,a.hint));
+      const hidden=!yes&&(a.id==="secret"||a.id==="vent"&&!book.read("vent/unlocked"));
+      const text=el("div");text.append(el("strong",null,hidden?"隱藏成就":a.name),el("small",null,hidden?"探索彩虹邨的另一條路線。":a.hint));
       li.append(text,el("b",null,yes?"已獲得":"未獲得"));list.append(li);
     }
     body.append(heading,list);

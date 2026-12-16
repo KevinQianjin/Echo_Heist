@@ -291,13 +291,13 @@
     band(-.10,.036,.60,3.27,.015,.12,13,liftBody); // embedded caution stripe on the roof
     label("LIFT",0,.044,-.27,1.12,.33,{face:"floor",parent:liftBody,color:"#f1d6a9"});
     const ropePairs=[[-1.48,-.65],[1.28,-.65],[-1.48,1.85],[1.28,1.85]];
-    const cables=group(0,0,0,live),ropes=[];
+    const cables=group(0,0,0,live),ropes=[],cableInk=deep.clone();
     const spoolHead=group(-.12,5.39,.14);
     box(0,0,0,1.03,.42,1.21,deep,spoolHead);box(0,.23,0,.79,.15,1.04,trim,spoolHead);
     for(const xx of [-.49,.49]){box(xx,.02,0,.12,.36,1.22,yellow,spoolHead);box(xx,.02,.65,.11,.095,.04,glowAmber,spoolHead);}
     for(const [x,z] of ropePairs){
       const top={x:x<0?-.52:.28,y:5.20,z:z<0?-.24:.52};
-      const m=beam(x,.12,z,top.x,top.y,top.z,.033,deep,cables,true);ropes.push({m,x,z,top,baseLength:m.geometry.parameters.height});
+      const m=beam(x,.12,z,top.x,top.y,top.z,.033,cableInk,cables,true);ropes.push({m,x,z,top,baseLength:m.geometry.parameters.height});
       box(x+.10,.095,z-.60,.16,.16,.17,ochre,liftBody);
     }
     function consoleAt(x,y,z){
@@ -331,6 +331,11 @@
       const ready=game.status==="ready",time=ready?clock:game.time;
       const ly=ready?1.52+.065*Math.sin(clock*.56):game.liftY;
       liftBody.position.y=ly;
+      const aboard=game.player.layer==="lift"||game.player.y>H-.2&&game.player.x<2.5;
+      if(cableInk.transparent!==aboard){
+        cableInk.transparent=aboard;cableInk.opacity=aboard?.14:1;
+        cableInk.depthWrite=!aboard;cableInk.needsUpdate=true;
+      }
       for(const {m,x,z,top,baseLength} of ropes){
         V1.set(x,ly+.14,z);V2.set(top.x,top.y,top.z);m.position.copy(V1).lerp(V2,.5);
         V2.sub(V1);m.scale.y=V2.length()/baseLength;m.quaternion.setFromUnitVectors(up,V2.normalize());
