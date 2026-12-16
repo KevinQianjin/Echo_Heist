@@ -144,7 +144,9 @@ test("07 instructions distinguish centre aim, map pointer and touch",()=>{
 });
 test("all seven covers and every script embedded in the web release can be served and parsed",async()=>{
   const get=path=>worker.fetch(new Request("https://echo.test/"+path),{});
-  const page=await (await get("")).text();
+  const entry=await get("");
+  assert.equal(entry.headers.get("Cache-Control"),"no-store");
+  const page=await entry.text();
   const covers=Array.from(page.matchAll(/<img src="(assets\/station-\d\.webp)"/g),m=>m[1]);
   assert.equal(new Set(covers).size,7);
   for(const cover of covers){
@@ -152,8 +154,13 @@ test("all seven covers and every script embedded in the web release can be serve
     assert.equal(asset.status,200);assert.equal(asset.headers.get("Content-Type"),"image/webp");
     assert.equal((await asset.arrayBuffer()).byteLength,readFileSync("dist/"+cover).length);
   }
+  const [,sheet,release]=page.match(/href="(interface\.([0-9a-f]{16})\.css)"/);
+  assert.equal(await (await get(sheet)).text(),readFileSync("dist/interface.css","utf8"));
   for(const [,file] of page.matchAll(/<script defer src="([^"]+)"/g)){
+    assert.ok(file.endsWith("."+release+".js"),file);
     const response=await get(file);assert.equal(response.status,200);
-    new vm.Script(await response.text(),{filename:file});
+    const code=await response.text();
+    assert.equal(code,readFileSync("dist/"+file.replace("."+release+".js",".js"),"utf8"));
+    new vm.Script(code,{filename:file});
   }
 });

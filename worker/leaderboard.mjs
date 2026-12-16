@@ -84,6 +84,7 @@ export default {
     if(!file||!["GET","HEAD"].includes(request.method))return new Response("Not found",{status:404});
     const [mime,encoding,content]=file;
     const body=request.method==="HEAD"?null:encoding==="base64"?Uint8Array.from(atob(content),c=>c.charCodeAt(0)):content;
-    return new Response(body,{headers:{"Content-Type":mime,"Cache-Control":"no-cache","X-Content-Type-Options":"nosniff"}});
+    const cache=path.endsWith(".html")?"no-store":"no-cache";
+    return new Response(body,{headers:{"Content-Type":mime,"Cache-Control":cache,"X-Content-Type-Options":"nosniff"}});
   }
 };

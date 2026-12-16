@@ -130,8 +130,10 @@ test("the published training entry, all twelve captions and their audio ship tog
   const page=await entry.text();
   assert.match(page,/id="ac-start"/);
   for(const name of ["academy.js","academy-scene.js","academy-ui.js"]){
-    assert.ok(page.includes('src="'+name+'"'));
-    assert.equal((await get(name)).status,200);
+    const entryFile=Array.from(page.matchAll(/<script defer src="([^"]+)"/g),m=>m[1])
+      .find(file=>file.replace(/\.[0-9a-f]{16}\.js$/, ".js")===name);
+    assert.ok(entryFile);
+    assert.equal((await get(entryFile)).status,200);
   }
   const {captions,paths}=EchoAcademy;
   assert.equal(Object.keys(captions).length,12);
