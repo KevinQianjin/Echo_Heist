@@ -50,7 +50,7 @@
       this.tilt=first ? .22 : .31;
       this.drag=null;
       this.orbit=null;this.manualRoute=null;
-      this.relayTarget=null;this.frameRelay=false;
+      this.relayTarget=null;this.frameRelay=false;this.awaitStop=null;
       this.clearance=0;
       this.route=null;this.centering=null;
       this.shoulder=0;this.extra=0;this.rise=0;this.escort=0;
@@ -114,6 +114,7 @@
     // Integrate displacement once. An unmoving pointer can never spin the view.
     pan(dx,dy,gain=1){
       if(this.orbit||!this.w||(!dx&&!dy))return;
+      this.awaitStop=null;
       this.frameRelay=false;this.centering=null;this.manualRoute=this.route;
       this.panX=clamp(this.panX+dx*gain*(this.narrow?3.4:4.6)/this.w,-Math.PI,Math.PI);
       this.panY=clamp(this.panY+dy*gain*1.35/this.h,-1.4,1.4);
@@ -123,6 +124,7 @@
     }
     look(horizontal,vertical,dt){
       if(this.drag||(!horizontal&&!vertical))return;
+      this.awaitStop=null;
       if(this.orbit)this.cancelLook();
       this.frameRelay=false;this.centering=null;this.manualRoute=this.route;
       this.yaw+=horizontal*dt*1.95;
@@ -367,7 +369,16 @@
         this.relayTarget=id;this.frameRelay=!!id&&!this.drag&&!this.orbit&&!this.panX&&!this.panY;
         if(id)this.centering=null;
       }
-      if(p.walking||game.route)this.frameRelay=false;
+      // Arriving on foot often sets walking for the first frame of the fight.
+      // Give the camera one short chance to settle after the player stops.
+      if(id&&this.frameRelay&&(p.walking||game.route)){
+        this.frameRelay=false;
+        if(game.yard.elapsed<.3)this.awaitStop=game.yard;
+      }
+      if(this.awaitStop){
+        if(!id||game.yard!==this.awaitStop||game.yard.elapsed>1.2||this.drag||this.orbit)this.awaitStop=null;
+        else if(!p.walking&&!game.route){this.frameRelay=true;this.awaitStop=null;}
+      }
       if(this.frameRelay&&!this.orbit){
         const focus=game.yard.center,dx=focus.x-p.x,dz=focus.z-p.z;
         // The reactor gate stands immediately to the right of its firing station.

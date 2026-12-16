@@ -406,3 +406,23 @@ test("the desktop shoulder clears the character and the centre ray can tag the c
     assert.ok(f.yaw>turn+Math.PI*2);
   }
 });
+
+test("walking diagonally to the first guard settles the centre reticle in both views",()=>{
+  for(const first of [false,true]){
+    const {game,follow,camera}=createRig(1280,610,1);
+    follow.centered=true;
+    follow.reset(first);
+    follow.update(game,0);
+    const view=Object.assign(Object.create(WarehouseView.prototype),{
+      game,camera,mode:first?"first":"follow",w:1280,h:610,follow,
+      point:new THREE.Vector3(),right:new THREE.Vector3()
+    });
+    for(let i=1;i<80;i++){
+      const m=game.yard.running?{x:0,z:0}:view.keyboardVector(-1,-1);
+      game.tick(EchoSim.STEP,m.x,m.z);
+      follow.update(game,i*EchoSim.STEP);
+    }
+    assert.ok(game.yard.running);
+    assert.ok(view.shotAt({x:0,y:0}).aligned);
+  }
+});

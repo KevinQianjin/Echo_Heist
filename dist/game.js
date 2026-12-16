@@ -113,6 +113,27 @@
   const pad=$("#touch-move"),cameraButtons=$$("[data-camera-mode]");let pid=null;
   let last=performance.now(),accumulator=0,fxTime=0,lastDraw=-1,lastHUD="",lastSerial=0,msgUntil=0,panelMode="",resumeStatus="ready";
   const mixer=new EchoAudio.Mixer(storage,updateSound),cues=new EchoAudio.Cues(mixer);
+  const coach=EchoAcademy.instructor(mixer);
+  let academy=null,lastFailure=null;
+  const failures=new Map(),offered=new Set();
+  const movementKeys=new Set(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft","ShiftRight"]);
+  function startAcademy(lesson=null,returnId=1){
+    if(academy||watch||port)return;
+    coach.stop();
+    if(panel.open)closePanel(false);
+    const retry=lesson>0&&sim.status==="caught";
+    if(!retry&&sim.status!=="ready")goHome();
+    mouse.use(null);mouse.hold(false);resetInput();shell.inert=true;
+    academy=EchoAcademy.open({mouse,mixer,book,avatar,lesson,software:!!view.soft,
+      nextName:(retry?"重試本輪 · 0":"前往 0")+returnId+" "+levels[returnId-1].title,
+      exit(next){
+        academy=null;shell.inert=false;last=performance.now();accumulator=0;
+        if(retry&&next){
+          attempt.act("retry");hud(true);$("#stage").focus({preventScroll:true});
+        }else if(next)changeLevel(returnId);
+        else{goHome();dispatch();hud(true);$("#dispatch-academy").focus({preventScroll:true});}
+      }});
+  }
   mixer.avatar=avatar;
   const coarse=matchMedia("(pointer:coarse)"),reduced=matchMedia("(prefers-reduced-motion:reduce)");
   function element(tag,className,text){
@@ -185,6 +206,9 @@
   const countdown=$("#launch-countdown"),seconds=$("#launch-seconds");
   function paintCountdown(){
     const value=String(Math.ceil(sim.countdownMs/1000));
+    for(const k of $$("#launch-mouse kbd"))k.classList.toggle("held",keys.has(k.dataset.move));
+    $("#launch-lock").textContent=!view.perspective?"點選場景標記前往機關":coarse.matches?"左手移動　右手滑動轉向":mouse.locked?"滑鼠已鎖定　Alt 點選　Esc 暫停":
+      mouse.fallback?"視窗內轉向　J / L 左右　I / K 高低":"滑鼠轉向　Alt 點選　Esc 暫停";
     countdown.style.setProperty("--left",sim.countdownMs/EchoSim.COUNTDOWN_MS*100+"%");
     if(seconds.textContent!==value){
       seconds.textContent=value;
@@ -252,7 +276,9 @@
     presentMission(0,lens||(sim.level.car||view.game.level.car?savedCamera():view.mode));
     writeHash();saveProgress(id);hud(true);
     $("#stage").focus?.({preventScroll:true});
-    $("#launch-mouse").hidden=mouse.owner!==controls;
+    $("#launch-mouse").hidden=false;
+    $("#launch-mouse").classList.toggle("is-touch",coarse.matches);
+    if(!coarse.matches&&!view.perspective)$("#launch-lock").textContent="點選場景標記前往機關";
     seconds.textContent="";paintCountdown();
     last=performance.now();
   }
@@ -374,14 +400,17 @@
   const scene=$("#scene"),reticle=$("#aim-cursor"),centre=Object.freeze({x:0,y:0});
   const mouse=new EchoMouse(document,()=>{
     const hint=$("#mouse-hint");
-    hint.hidden=!mouse.owner||!mouse.retry&&!mouse.alt;
-    if(!hint.hidden)hint.textContent=mouse.alt?"放開 Alt 返回遊戲":"點一下場景，重新鎖定滑鼠";
+    hint.hidden=!mouse.owner||!mouse.retry&&!mouse.alt&&!mouse.fallback;
+    if(!hint.hidden)hint.textContent=mouse.alt?"放開 Alt 返回遊戲":mouse.retry?"點一下場景，重新鎖定滑鼠":"滑鼠未鎖定　視窗內移動轉向　J / L 左右　I / K 高低";
     if(view)paintCursor();
   });
   const controls={
     node:scene,
     move(dx,dy){
-      if(sim.status==="playing")view.follow.relative(dx,dy,sim.shotTarget?.68:1);
+      if(sim.status==="playing"){
+        const slow=[0,.6,.68,.76,.8,.85,.94,.98][sim.level.id];
+        view.follow.relative(dx,dy,sim.shotTarget?.68*(reticle.dataset.aim==="hit"?slow:1):1);
+      }
     },
     down(e){
       if(sim.status!=="playing")return;
@@ -535,7 +564,8 @@
     credit.append(source,"。");b.append(list,credit);a.append(btn(sim.status==="ready"?"返回選關":"返回遊戲",closePanel));
   }
   function dialog(mode,demoQuiz=false,demoLevel=sim.level.id){
-    if(watch||sim.status==="countdown")return;
+    if(watch||academy||sim.status==="countdown")return;
+    coach.stop();
     if(panel.open){if(panelMode===mode)return;closePanel(false);}
     mouse.use(null);resetInput();panelMode=mode;panel.dataset.mode=mode;
     const info={
@@ -618,8 +648,20 @@
       if(replayHistory.lastFailure)a.append(btn("回看最近一次失敗",()=>dialog("replay")));
       a.append(btn("繼續行動",closePanel),btn("重試本輪",()=>{closePanel(false);attempt.act("retry");hud(true);}),btn("重玩本關",restart));
     }else if(mode==="caught"){
+      if(lastFailure!==sim.yard){
+        lastFailure=sim.yard;failures.set(sim.level.id,(failures.get(sim.level.id)||0)+1);
+      }
+      const lost=sim.failureTitle==="防線失守";
+      if(lost){
+        const direct=sim.shots.filter(ball=>ball.id==="yard");
+        const hits=direct.filter(ball=>ball.hit).length;
+        para("被擊中 "+sim.yard.contacts+" 次（含護盾）　發球命中 "+hits+" / "+direct.length);
+        para(!hits?coarse.matches?"輕點守衛，或使用發球按鈕。":view.perspective?"移動滑鼠，讓中央準星變紅，再按左鍵或 F。右鍵只用於環顧。":"將游標移到守衛身上再按左鍵。":"看準來球，跳躍或反彈。三球連發後要等 1.5 秒。");
+      }
       para(sim.failureBody||(sim.laserHit?"你碰到了第 "+sim.laserHit+" 道光束。等它轉綠再穿越，避險區內可以停下。重試會保留分身。":"離開巡邏機的橘色視野，或讓分身引開它。重試會保留已錄好的分身。"));
       a.append(btn("重試本輪",()=>{closePanel(false);attempt.act("retry");hud(true);}));
+      const practice=lost?(sim.shots.some(ball=>ball.hit)?3:2):4;
+      if(lost||failures.get(sim.level.id)>=2)a.append(btn(["","","練習瞄準","練習反彈","練習倒帶"][practice],()=>startAcademy(practice,sim.level.id)));
       if(replayHistory.lastFailure)a.append(btn("回看最後 5 秒",()=>dialog("replay")));
       a.append(btn("重玩本關",restart));
     }else{
@@ -734,9 +776,11 @@
     $("#yard-return").hidden=!away||!!watch;
     const status=sim.level.id===5?"艙壓 "+Math.round(sim.charge*100)+"% · 清場後回 C":
       sim.level.id===6?(sim.phase===2?"同步完成 · 清場後回 E":"等待分身同步"):"";
+    const aiming=coarse.matches?"輕點守衛發球":!view.perspective?"指向守衛，左鍵發球":
+      reticle.dataset.aim==="hit"?"已瞄準！左鍵或 F 發球":reticle.dataset.aim==="wait"?"護盾亮起，先等一下":"移動滑鼠，讓中央準星變紅　左鍵或 F 發球";
     write("#yard-alert",t<y.until.blocked?"擊退全部守衛才能離開":
-      t<y.untilNotice?y.notice:y.stolen>0?"反擊紫色機器人！":sim.player.giant?"超級形態  "+Math.ceil(y.until.super-t)+" s":
-      y.enemies.some(b=>b.tele&&!b.echo)?"來球！跳躍或反彈":status||(y.depot?"保護核心，擊退守衛":coarse.matches?"輕點守衛發球":"瞄準守衛，左鍵或 F 發球"));
+      t<y.untilNotice&&y.notice!==sim.level.receiver?.prompt?y.notice:y.stolen>0?"反擊紫色機器人！":sim.player.giant?"超級形態  "+Math.ceil(y.until.super-t)+" s":
+      y.enemies.some(b=>b.tele&&!b.echo)?"來球！跳躍或反彈":status||aiming);
     for(const b of yardButtons){
       const key=b.dataset.yard,cost=key==="roar"?3:key==="super"?6:0;
       b.hidden=key==="super"&&y.total<6||key==="roar"&&y.total<3;
@@ -786,8 +830,45 @@
     if(fire.firstElementChild.textContent!==text)fire.firstElementChild.textContent=text;
     fire.disabled=sim.charging;
     fire.title="點擊輔助瞄準，每次一球。連發三球後休息 1.5 秒。";
+    const last=sim.shots.at(-1),manual=sim.shots.filter(ball=>ball.id==="yard");
+    const missed=manual.length>=3&&manual.slice(-3).every(ball=>!ball.hit);
+    if(last&&!last.hit&&sim.time-last.at<.85&&view.perspective&&!coarse.matches){
+      const p=view.project(sim.yard.enemies[0].x,sim.yard.enemies[0].y,sim.yard.enemies[0].z);
+      const dx=p.x-view.w/2,dy=p.y-view.h/2;
+      if(p.z>=-1&&p.z<=1&&Math.hypot(dx,dy)>24)$("#yard-alert").textContent="偏離目標　準星往"+(Math.abs(dx)>Math.abs(dy)?dx<0?"左":"右":dy<0?"上":"下")+"移";
+    }
+    if(missed&&reticle.dataset.aim!=="hit"){
+      $("#yard-alert").textContent=coarse.matches?"輕點守衛，或按「發球」輔助瞄準":view.perspective?"中央準星對準守衛　按住 Alt 點「發球」可輔助瞄準":"指向守衛，或點「發球」輔助瞄準";
+    }
+  }
+  function teach(playing){
+    const tip=$("#coach-tip"),y=sim.yard;
+    tip.hidden=true;
+    if(!playing||watch||panel.open||duel)return;
+    let text="";
+    const mobile=coarse.matches;
+    if(y.running){
+      if(y.contacts>=2&&sim.time-y.hurt<2.1)text=mobile?"來球靠近時點反彈":"來球靠近時按 X 反彈";
+      else if(sim.level.id===1&&y.elapsed<4.2&&view.perspective&&!mobile){
+        text=mouse.fallback?"J / L 左右轉身　I / K 調整高低":"準星固定在中央，移動滑鼠轉身";
+      }
+    }else if(sim.player.use&&sim.level.receiver?.record&&y.done&&sim.time-y.clearedAt>2.7){
+      text=mobile?"站穩後按倒帶，讓分身留守":"站穩後按 R 倒帶，讓分身留守";
+    }else if(sim.time>5&&sim.time<12&&!sim.route&&!sim.tapes.length&&!sim.player.walking&&
+       Math.hypot(sim.player.x-sim.frames[0].x,sim.player.z-sim.frames[0].z)<.2)
+      text=mobile?"推動左側搖桿移動":"WASD 或方向鍵移動　按住 Alt 點選機關";
+    if(text&&!mouse.alt&&!mouse.retry){tip.hidden=false;if(tip.textContent!==text)tip.textContent=text;}
+    if(avatar!=="nailong"||sim.level.id!==1||!view.perspective||mobile)return;
+    if(y.running&&!y.introduced&&!offered.has("aim")){
+      y.introduced=true;offered.add("aim");coach.speak("aim");
+    }
+    if(y.running&&reticle.dataset.aim==="hit"&&y.elapsed>3.8&&!offered.has("ready")){
+      offered.add("ready");coach.speak("ready");
+    }
+    if(y.done&&sim.player.use&&!offered.has("hit")){offered.add("hit");coach.speak("hit");}
   }
   function hud(force=false){
+    if(academy)return;
     if(port)return;
     syncMouse();
     if(!watch&&force)replayHistory.capture(sim);
@@ -799,7 +880,7 @@
     const key=[state,sim.round,sim.tapes.map(t=>t.id).join(),goal,Object.values(sim.flags).join(),sim.phase,sim.cargo,sim.storedRound,sim.yard?.running,sim.player.use,coarse.matches].join("|");
     $("#clock").textContent=format(EchoSim.DURATION-sim.time);
     const progress=(sim.time/EchoSim.DURATION*100).toFixed(2)+"%";$("#progress").style.width=progress;$("#head").style.left=progress;
-    machineHUD();relayHUD(playing);
+    machineHUD();relayHUD(playing);teach(playing);
     const risk=$("#risk");risk.hidden=sim.exposure<.04||!playing;risk.style.setProperty("--exposure",sim.exposure*100+"%");
     const near=sim.near(),ctx=$("#context");
     const usedStation=near==="entry"||sim.level.car&&(near==="source"&&sim.cargo!=="source"||near==="car"&&sim.riding||near==="shelf"&&sim.gatePowered());
@@ -840,11 +921,13 @@
       $("#touch-move").hidden=!touch;$("#touch-use").hidden=!touch;
     }
     if(watch){paintWatch();return;}
+    if(state==="won")failures.delete(sim.level.id);
     if(state==="question"&&!panel.open)dialog("quiz");
     if((state==="won"||state==="caught")&&!panel.open)dialog(state);
   }
   let lastAimTime=-1;
   function loop(now){
+    if(academy){requestAnimationFrame(loop);return;}
     // A frame may have been queued before loading the level finished.
     now=Math.max(last,now);
     const previous=last,delta=Math.min((now-previous)/1000,.50);last=now;
@@ -856,7 +939,10 @@
         sim.advanceCountdown(Math.round(now)-Math.round(previous));
         if(sim.status==="countdown")paintCountdown();
         else{
-          resetInput();accumulator=0;dispatch();mixer.effect("lock");hud(true);
+          // Keep only movement held through zero. Never buffer a shot or rewind.
+          const held=[...keys].filter(code=>movementKeys.has(code));
+          resetInput();for(const code of held)keys.add(code);
+          accumulator=0;dispatch();mixer.effect("lock");hud(true);
         }
       }
       requestAnimationFrame(loop);return;
@@ -962,7 +1048,7 @@
   }
   for(const type of ["pointerdown","touchend","click","keydown"])document.addEventListener(type,wakeSound,{capture:true,passive:true});
   document.addEventListener("keydown",e=>{
-    if(trailer.open)return;
+    if(trailer.open||academy)return;
     if((e.code==="AltLeft"||e.code==="AltRight")&&!e.ctrlKey&&!e.metaKey&&mouse.owner){
       e.preventDefault();mouse.hold(true);return;
     }
@@ -970,6 +1056,7 @@
     if(port){port.key(e,true);return;}
     if(panel.open)return;
     if(sim.status==="countdown"){
+      if(movementKeys.has(e.code)){keys.add(e.code);e.preventDefault();paintCountdown();}
       if(!e.repeat&&e.code==="Escape")goHome();
       if(!e.repeat&&e.code==="KeyM")mixer.toggle();
       return;
@@ -1006,8 +1093,9 @@
     if(e.code==="KeyR")primary();else if(e.code==="KeyE"||e.code==="Space")action();else keys.add(e.code);
   });
   document.addEventListener("keyup",e=>{
+    if(academy)return;
     if((e.code==="AltLeft"||e.code==="AltRight")&&mouse.alt){e.preventDefault();mouse.hold(false);}
-    keys.delete(e.code);port?.key(e,false);
+    keys.delete(e.code);if(sim.status==="countdown")paintCountdown();port?.key(e,false);
   });
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden&&trailer.open)movie.pause();
@@ -1018,6 +1106,7 @@
     if(document.hidden&&["playing","rewinding"].includes(sim.status)&&!panel.open)dialog("pause");
   });
   window.addEventListener("blur",()=>{
+    if(academy)return;
     resetInput();port?.pause();
     if(mouse.owner===controls&&!panel.open&&["playing","rewinding"].includes(sim.status))dialog("pause");
     mouse.hold(false);
@@ -1027,6 +1116,7 @@
     if(sim.status==="playing"){attempt.act("mark",el.dataset.place);hud(true);}
   });
   window.addEventListener("hashchange",()=>{
+    academy?.leave();
     const target=linkedLevel();if(!target)return;
     port?.leave();
     if(watch)stopWatch();
@@ -1112,6 +1202,16 @@
   if(!watchLink&&query?.get("arena")==="7"&&opening===7&&!panel.open){
     const practice=btn("轉運倉練習",()=>{changeLevel(7);enterPort(firstLink);});
     $(".dispatch-bar").append(practice);
+  }
+  $("#dispatch-academy").onclick=()=>startAcademy(0);
+  const trainingLink=query?.get("training")==="1";
+  const novice=!linkedAvatar&&!linkedCamera&&!book.read("academy/seen")&&!completed.size;
+  if(!panel.open&&!watchLink&&!link&&(trainingLink||novice)){
+    if(trainingLink){
+      query.delete("training");
+      try{window.history.replaceState(null,"",location.pathname+(query.size?"?"+query:"")+location.hash);}catch{}
+    }
+    startAcademy();
   }
   last=performance.now();requestAnimationFrame(loop);
 })();

@@ -44,7 +44,9 @@ function evaluate(level,params,conditions){
   const trials=conditions.map(c=>episode(level,params,c));
   const wins=trials.filter(t=>t.won).length;
   const score=trials.reduce((s,t)=>s+(t.won?1000-t.ticks/30-80*t.returns:20*t.progress),0)/trials.length;
-  return {params,score,wins};
+  // Prefer a gold run at the actual demo speed among robust candidates.
+  const reference=trials[0];
+  return {params,score:score+(reference.won&&EchoRecords.medalFor(level,reference.ticks,reference.returns)==="gold"?10:0),wins};
 }
 function breed(space,elite,generation){
   const choose=()=>elite[integer(0,elite.length-1)].params;

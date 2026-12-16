@@ -9,12 +9,14 @@
     [[[0,1]]],
     [[[0,1],[1,2]]],
     [[[1,2],[3,2]]],
-    [[[0,2],[1,2],[2,2]]],
+    [[[0,1],[1,2],[2,2]]],
     [[[0,1],[2,2]],[[1,2],[3,2]]],
     [[[0,1],[1,2],[2,2]],[[3,2],[4,3]]],
     [[[0,3],[1,3],[2,4]]],
     [[[3,2],[4,3],[2,2]],[[5,9]]]
   ];
+  // Earliest launch, in seconds after the first wave enters. Shared with ranked playback.
+  const openingDelay=[0,5,3.5,3,2.5,2,1.8,1.5,1.5];
   const stages=["","吊車守衛","泵站巡防","入口防線","載波守衛","船塢突圍","星軌防線","核心護送","分身接應"];
   // Physical fences in world coordinates, shared by the simulation and both renderers.
   // Each site has enough space to dodge while keeping the objective inside the fence.
@@ -52,7 +54,7 @@
   class Yard {
     constructor(){
       this.active=false;this.done=false;this.elapsed=0;this.charge=0;
-      this.health=5;this.shield=2;this.energy=0;
+      this.contacts=0;this.health=5;this.shield=2;this.energy=0;
       this.bots=[];this.orbs=[];this.fx=[];this.items=[];this.damage=[];
       this.until={};this.ready={};this.jumpAt=-10;this.hurt=-10;
       this.stolen=0;this.grace=0;this.sound=null;this.notice="";this.untilNotice=0;
@@ -104,6 +106,10 @@
         const boss=role===5;
         const b={i,role,name:roles[role],hp,max:hp,flash:0,wait:boss?.62:.48+i*.74,
           tele:0,sleep:0,dodge:0,turn:1,echo:false,guard:0,side:i-(row.length-1)/2};
+        if(!wave&&i===0){
+          const warning=(this.stage===1?1.05:.82-.034*this.stage)*this.policy.cue;
+          b.wait=Math.max(b.wait,openingDelay[this.stage]-warning);
+        }else if(!wave)b.wait+=Math.max(0,openingDelay[this.stage]-1.1*this.policy.cue-.48);
         if(this.depot)Object.assign(b,{x:boss?8.25:[5.2,6.4,8.67][i],y:boss?4:3.4,z:boss?0:[-1.71,1.2,-.08][i]});
         else this.patrol(b,0);
         this.confine(b);
@@ -165,12 +171,12 @@
       p.giant=this.until.super>t;
       if(this.until.super&&t>=this.until.super){this.shield=Math.min(2,this.shield);this.until.super=0;}
     }
-    pick(g,point){
+    pick(g,point,extra=0){
       const origin=body(g.player);
       let best=null,score=Infinity;
       for(const b of this.enemies){
         const d=point?gap(point,b):distance(origin,b)+(this.allows(g,b)?0:100);
-        if(d<score&&(!point||d<=(b.role===5?1.24:.77))&&(!this.depot||!hidden(origin,b))){score=d;best=b;}
+        if(d<score&&(!point||d<=(b.role===5?1.24:.77)+extra)&&(!this.depot||!hidden(origin,b))){score=d;best=b;}
       }
       return best;
     }
@@ -298,7 +304,7 @@
       if(gap(body(p),o)>.72)return false;
       if(this.until.reflect>t){o.reflected=true;o.life=2.6;this.signal("shield");return false;}
       if(this.grace>t||p.roll||p.air>.69)return true;
-      this.grace=t+1.06;this.hurt=t;
+      this.grace=t+1.06;this.hurt=t;this.contacts++;
       if(o.slow){this.until.slow=t+1.4;this.tell(g,"黏黏泡泡 · 移速下降");}
       if(this.shield>0){this.shield--;this.signal("shield");}
       else{

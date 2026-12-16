@@ -5,8 +5,8 @@
   const point=(x,z)=>({x,z});
   const warehouse={
     receiver:{station:"crane",id:"gold",center:[-5.26,2.16,-1.62],record:true,
-      prompt:"瞄準守衛，點擊或按 F 發球。",success:"吊車已接通。留在 A 按 R 倒帶。"},
-    welcome:"點 A 前往吊車台，擊退守衛後按 R 倒帶。",
+      prompt:"瞄準守衛，準星變紅就發球。",success:"吊車已接通。留在 A 按 R 倒帶。"},
+    welcome:"前往 A 吊車台，擊退守衛後按 R 倒帶。",
     id:1,title:"彩虹邨",english:"Choi Hung Estate",district:"晨光球場",brief:"在彩虹邨球場與過去的自己合作，奪取時間核心。",short:"擊退守衛，讓分身操作吊車。",points:spots,
     tasks:[["crane","A","擊退守衛啟動吊車"],["lock","B","接通金庫門鎖"],["core","gem","取得時間核心"]],
     controls:{crane:"吊車",lock:"門鎖"},prompts:{crane:"操作吊車",lock:"接通門鎖",core:"取得核心",vent:"進入維修風管"},
@@ -17,7 +17,7 @@
       {id:"core",symbol:"gem",name:"核心",label:"取得時間核心",at:[7.34,H+2.88,-3.96]},
       {id:"vent",symbol:"vent",name:"風管",label:"穿過維修風管",at:[1.42,2.30,.67]}
     ],
-    guide:["走到 A 吊車台，點擊守衛發球。命中後留在 A 按 R 倒帶。分身會重演你的動作，並維持錄影結束時的姿勢。","下一輪先登上貨櫃，升至三樓後在 B 接通門鎖，再次倒帶。","讓兩個分身各守一個機關，避開巡邏機的扇形視野，進入金庫取得核心。"],
+    guide:["走到 A 吊車台。背後或第一人稱視角下，移動滑鼠讓中央準星變紅，再按左鍵或 F。手機可直接輕點守衛。命中後留在 A 按 R 倒帶。分身會重演你的動作，並維持錄影結束時的姿勢。","下一輪先登上貨櫃，升至三樓後在 B 接通門鎖，再次倒帶。","讓兩個分身各守一個機關，避開巡邏機的扇形視野，進入金庫取得核心。"],
     won:"時間核心已到手",outcome:"核心到手了。下一站是銅鑼灣電車路的潮汐泵站。"
   };
   const pump={

@@ -1,4 +1,4 @@
-"""Render the seven original eight-bar loops. Requires NumPy, SciPy and ffmpeg."""
+"""Render the original eight-bar loops for the seven missions and academy. Requires NumPy, SciPy and ffmpeg."""
 from dataclasses import dataclass
 from pathlib import Path
 import subprocess
@@ -31,6 +31,10 @@ class Score:
 
 
 SCORES = (
+    Score("academy", 84, 41, ((0, MAJ), (5, MAJ), (2, MIN), (-5, SUS)),
+          ((0, 2, 0), (.75, 4, 0), (2, 1, 0), (4.5, 2, 0), (5, 4, 0), (6.5, 0, 1)),
+          ((0, 0, 1.6), (2.5, 7, .82)),
+          ((0,), (2,), (.75, 2.75)), .65, .76, 1.12, .48),
     Score("warehouse", 96, 38, ((0, MIN), (-4, MAJ), (-2, SUS), (-5, MIN)),
           ((.5, 2, 0), (1.25, 3, 0), (2.75, 1, 0), (4.5, 2, 0), (5.25, 4, 0), (7, 3, 0)),
           ((0, 0, .76), (1.5, 0, .33), (2.75, 7, .54)),
@@ -177,7 +181,7 @@ def render(score):
     mix *= min(.125 / np.sqrt(np.mean(mix ** 2)), .71 / np.max(np.abs(mix)))
     pcm = np.rint(mix * 32767).astype("<i2")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(RATE), "-ac", "2", "-i", "pipe:0",
-                    "-codec:a", "libmp3lame", "-b:a", "96k", "-map_metadata", "-1", str(OUTPUT / (score.name + ".mp3"))],
+                    "-codec:a", "libmp3lame", "-b:a", "80k" if score.name == "academy" else "96k", "-map_metadata", "-1", str(OUTPUT / (score.name + ".mp3"))],
                    input=pcm.tobytes(), check=True)
 
 

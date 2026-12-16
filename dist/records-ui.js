@@ -63,6 +63,15 @@
       li.append(text,el("b",null,yes?"已獲得":"未獲得"));list.append(li);
     }
     body.append(heading,list);
+    const earnedTraining=EchoAcademy.awards.filter(([key])=>book.read("academy/"+key));
+    const training=el("ul","achievement-list");
+    for(const [id,name,hint] of EchoAcademy.awards){
+      const li=el("li"),text=el("div"),yes=!!book.read("academy/"+id);
+      li.dataset.earned=String(yes);
+      text.append(el("strong",null,name),el("small",null,hint));
+      li.append(text,el("b",null,yes?"已獲得":"未獲得"));training.append(li);
+    }
+    body.append(el("h3","record-heading","特工學院 "+earnedTraining.length+" / 3"),training);
   }
   function filter(label,name,options,value){
     const wrap=el("label","board-filter"),select=el("select");select.name=name;

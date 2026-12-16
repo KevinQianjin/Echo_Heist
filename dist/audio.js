@@ -5,7 +5,7 @@
     {path:"assets/music/warehouse.mp3",bpm:96},{path:"assets/music/pump.mp3",bpm:88},
     {path:"assets/music/reactor.mp3",bpm:116},{path:"assets/music/relay.mp3",bpm:106},
     {path:"assets/music/dry-dock.mp3",bpm:80},{path:"assets/music/observatory.mp3",bpm:128},
-    {path:"assets/music/victoria.mp3",bpm:112}
+    {path:"assets/music/victoria.mp3",bpm:112}, {path:"assets/music/academy.mp3",bpm:84}
   ];
   const calls={2:"assets/music/tram.mp3",3:"assets/music/market.mp3",4:"assets/music/platform.mp3"};
   // Generate independent environmental tracks, so music and effects can be mixed separately.

@@ -199,7 +199,7 @@
         if(depth< -1||depth>1||depth>=front)continue;
         const pt=pointAt(depth);
         // Send the selected centre so simulation rounding and overlapping guards cannot change the target.
-        if(g.yard.pick(g,pt)===b){front=depth;match={...result(b,true),point:pt,available:g.yard.allows(g,b)};}
+        if(g.yard.pick(g,pt,[0,.29,.20,.13,.09,.07,.04,.015][g.level.id])===b){front=depth;match={...result(b,true),point:pt,available:g.yard.allows(g,b)};}
       }
       if(match)return match;
       const z=this.perspective?this.point.set(0,0,-10).applyMatrix4(this.camera.projectionMatrix).z:

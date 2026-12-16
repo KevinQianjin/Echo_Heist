@@ -113,6 +113,7 @@
 
     const kit={fixed,live,mat,obj,box,cyl,ball,beam,group,plate,rail,label,crate,band,level,avatar};
     if(!level)return buildDockCrew(kit).portrait();
+    if(level.academy)return EchoRooftop.build(kit);
     if(level.car)return buildTransferScene(level,kit);
     function finish(model){
       const crew=buildDockCrew(kit),station=EchoStations.decorate(kit);

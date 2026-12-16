@@ -1,4 +1,4 @@
-"""Package the exact static game, fonts and seven scores into a standalone HTML file."""
+"""Package the exact static game, fonts, music and tutorial voices into a standalone HTML file."""
 from base64 import b64encode
 from pathlib import Path
 import re
@@ -28,7 +28,7 @@ licenses = "\n".join(path.read_text() for path in (
 blocks = ['<script type="text/plain" id="licenses">' + licenses + "</script>"]
 for path in scripts:
     code = (dist / path).read_text()
-    if path == "audio.js":
+    if path in ("audio.js", "academy.js"):
         code = re.sub(r'"(assets/music/[^"]+\.mp3)"', lambda m: '"' + data_uri(m[1], "audio/mpeg") + '"', code)
     code = re.sub(r"</script", lambda _: "<\\/script", code, flags=re.I)
     blocks.append("<script>\n" + code + "\n</script>")

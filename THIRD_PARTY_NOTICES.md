@@ -19,7 +19,9 @@ Echo Heist 的[程式碼授權](LICENSE)適用於 CHEN Qianjin 的原創程式�
 
 ## 音樂、配音與預告片
 
-遊戲的七段關卡配樂由 [compose_score.py](tools/compose_score.py) 生成，粵語街頭聲音使用 [eSpeak NG](https://github.com/espeak-ng/espeak-ng) 合成，製作流程見 [compose_voices.py](tools/compose_voices.py)。
+七段正式關卡配樂和一段特工學院配樂由 [compose_score.py](tools/compose_score.py) 生成，粵語街頭聲音使用 [eSpeak NG](https://github.com/espeak-ng/espeak-ng) 合成，製作流程見 [compose_voices.py](tools/compose_voices.py)。
+
+特工學院的 12 句粵語教練提示由 [coach_voice.py](tools/coach_voice.py) 使用 VITS Cantonese（hf-xiaomaiiwn）合成。教練對白為遊戲原創，未使用角色原聲錄音，亦未一併分發語音模型。
 
 《迴聲劫案 · 奶龍香港大作戰》採用遊戲實機錄影與另製的 3D 動畫。粵語配音使用 VITS Cantonese（sherpa-onnx / hf-xiaomaiiwn），管弦配樂使用 FluidSynth 和 TimGM6mb 音色庫錄製。倉庫只包含輸出的影音檔。重用影音素材前，請另行確認各素材的使用權。
 

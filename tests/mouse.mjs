@@ -58,3 +58,16 @@ test("unsupported locks still allow movement, and a delayed grant cannot trap a 
   assert.equal(doc.pointerLockElement,null);assert.equal(mouse.active,false);
   assert.ok(!events.includes("pause"));
 });
+
+test("an unlocked pointer ignores stale desktop movement when re-entering the view",()=>{
+  const {mouse,owner,node,events,send}=setup();
+  node.requestPointerLock=undefined;
+  mouse.use(owner);
+  send("mousemove",{clientX:83,clientY:100,movementX:600,movementY:-200});
+  send("mousemove",{clientX:87,clientY:98,movementX:600,movementY:-200});
+  node.contains=()=>false;
+  send("mousemove",{clientX:400,clientY:500});
+  node.contains=()=>true;
+  send("mousemove",{clientX:440,clientY:280,movementX:500});
+  assert.deepEqual(events,[[4,-2]]);
+});

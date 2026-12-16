@@ -53,8 +53,8 @@
       g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
       positions.setUsage(T.DynamicDrawUsage);
       let restingPose=null,turned=false,stepping=false;
-      deform=(gait,knee,held,using,grips,sideStep,looking,stepPose)=>{
-        const pose=gait||knee||grips||looking||stepPose?null:held?"hold":using?"press":"idle";
+      deform=(gait,knee,held,using,grips,sideStep,looking,stepPose,wave)=>{
+        const pose=gait||knee||grips||looking||stepPose||wave?null:held?"hold":using?"press":"idle";
         if(pose&&pose===restingPose)return;
         restingPose=pose;
         const out=positions.array;
@@ -65,8 +65,8 @@
         for(const b of joints){
           const {j,side,hand,weight,flex}=b,x=base[j],y=base[j+1],z=base[j+2];
           const step=side*gait;
-          const upper=hand?(held?-.68:using?-.81:step*.42-.05):-.47*step;
-          const bend=hand?(held?-1.05:using?-.52:-.08):Math.max(0,knee*side)*.71;
+          const upper=hand&&side<0&&wave?-1.42*wave:hand?(held?-.68:using?-.81:step*.42-.05):-.47*step;
+          const bend=hand&&side<0&&wave?-1.4*wave:hand?(held?-1.05:using?-.52:-.08):Math.max(0,knee*side)*.71;
           const pivot=hand?1.31:.67,elbow=hand?1.04:.34;
           const a=upper*weight,f=bend*flex*weight;
           const dy=Math.cos(f)*(y-elbow)-Math.sin(f)*z+elbow-pivot;
@@ -125,7 +125,7 @@
         eye.scale.y=1-.74*(f?.squint||0);
         eye.position.y=1.755*(1-eye.scale.y)-pivot.y;
       }
-      deform(stride*(p.forward??1),p.walking?Math.cos(phase):0,held||!!grips,p.use==="crane"||p.use==="lock",grips,stride*(p.strafe||0),!!(yaw||pitch),p.pivot);
+      deform(stride*(p.forward??1),p.walking?Math.cos(phase):0,held||!!grips,p.use==="crane"||p.use==="lock",grips,stride*(p.strafe||0),!!(yaw||pitch),p.pivot,p.wave);
     }};
   }
   function mint(kit,root){

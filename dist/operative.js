@@ -156,6 +156,15 @@
       }
     }
     // Two insulated grips carry the same live core just below the first-person sightline.
+    if(kit.level?.academy){
+      for(const agent of team)agent.root.visible=false;
+      return (index,p,t,held)=>{
+        const actor=team[index];
+        actor.root.visible=!!p;
+        if(p)pose(actor,p,t,held,null);
+        return actor.root;
+      };
+    }
     const grips=group(0,0,0,live);
     const wrist=kit.level&&!kit.level.car?EchoCast.wrist(kit):null;
     const still=matchMedia("(prefers-reduced-motion:reduce)").matches;

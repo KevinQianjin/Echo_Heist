@@ -110,3 +110,13 @@ test("reflected and missed orbs do not take hearts, and supplies restore the ind
   run.act("pulse",90000,1000,82000);step(6);
   assert.equal(g.misses,1);assert.equal(g.route,route);assert.equal(y.health,4);
 });
+
+test("the first guard leaves five seconds for aiming before launching a bubble",()=>{
+  const game=EchoCampaign.createMission(1);
+  game.start();
+  const attempt=new EchoRecords.Attempt(game);
+  attempt.act("mark","crane");
+  while(!game.yard.orbs.length&&game.time<10)attempt.step(0,0);
+  assert.ok(game.yard.orbs.length);
+  assert.ok(game.yard.elapsed>=5&&game.yard.elapsed<5.15);
+});
