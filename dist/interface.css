@@ -911,13 +911,6 @@ dialog[data-mode="replay"]{width:530px;max-width:min(530px,calc(100% - 26px));bo
 #aim-cursor b{position:absolute;left:-21px;top:-21px;width:42px;height:42px;border-radius:50%;background:conic-gradient(#57beff var(--cool),#24324c8c 0);mask:radial-gradient(transparent 60%,black 63% 69%,transparent 70%)}
 #game-shell.in-yard #yard-alert{max-width:45%}
 @media(max-width:700px){#game-shell.in-yard #yard-alert{max-width:calc(100% - 211px)}}
-.dispatch-card[data-level="1"] .mission-art{background-image:url('assets/station-1.webp')}
-.dispatch-card[data-level="2"] .mission-art{background-image:url('assets/station-2.webp')}
-.dispatch-card[data-level="3"] .mission-art{background-image:url('assets/station-3.webp')}
-.dispatch-card[data-level="4"] .mission-art{background-image:url('assets/station-4.webp')}
-.dispatch-card[data-level="5"] .mission-art{background-image:url('assets/station-5.webp')}
-.dispatch-card[data-level="6"] .mission-art{background-image:url('assets/station-6.webp')}
-.dispatch-card[data-level="7"] .mission-art{background-image:url('assets/station-7.webp')}
 
 /* Operation 00 · Hong Kong rooftop academy */
 #game-shell .dispatch-bar #dispatch-academy{color:#ffcf80;border-color:#976f40;background:#34291e}
@@ -1103,4 +1096,71 @@ dialog[data-mode="replay"]{width:530px;max-width:min(530px,calc(100% - 26px));bo
   #slots .filled::after{display:inline;content:attr(data-short);font:700 12px/1 var(--sans)}
   .echo-block .hud-label{white-space:nowrap}
   #slots{gap:4px}
+}
+
+/* Load all seven dispatch covers on the map, keeping the district visible during decoding. */
+.mission-art{overflow:hidden;background:linear-gradient(144deg,#174462,#112637 73%)}
+.mission-art::before{content:attr(data-district);position:absolute;inset:0;display:grid;place-items:center;font-size:1.2rem;letter-spacing:.15em;color:#a1e5df}
+.mission-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dispatch-card[data-level="7"] img{object-position:94% 45%}
+.dispatch-card[data-level="3"] img{object-position:34% 40%}
+.dispatch-card[data-level="5"] img{object-position:46% 48%}
+/* Keep advice in the periphery. A threat replaces the objective until it passes. */
+#stage,#panel:is([data-mode="caught"],[data-mode="review"],[data-mode="won"]){-webkit-user-select:none;user-select:none}
+#panel input,#panel textarea{user-select:text}
+#game-shell #stage #mouse-hint[data-passive="true"]{
+  top:auto;left:auto;right:15px;bottom:68px;transform:none;padding:6px 10px;font-size:13px;
+  color:#c7e5f2;border-color:#b5dde337;background:#0a2238df;max-width:36%;white-space:normal;text-align:right}
+#game-shell.in-yard #stage :is(#mouse-hint[data-passive="true"],#coach-tip,#field-caption),
+#stage:has(#risk:not([hidden])) :is(#loop-cue,#field-caption,#coach-tip){display:none}
+#game-shell #stage #risk{z-index:12;max-width:90%;text-align:center;background:#421c18f7;color:#fff5dc;
+  font-weight:700;border-color:#ff855a;padding:11px 16px 14px;box-shadow:0 0 22px #ff643a4f}
+#risk i{height:5px;background:#ff7c44}
+#stage:has(#risk:not([hidden])){box-shadow:inset 0 0 40px 6px #fa4f2788}
+#loop-cue{font-variant-numeric:tabular-nums}
+#loop-cue small{font-size:14px;line-height:1.35;letter-spacing:.04em}
+#loop-cue[data-tone="safe"]{border-color:#65f7b6}
+#loop-cue[data-tone="safe"] strong{color:#8fffc8}
+#loop-cue[data-tone="warn"]{border-color:#ff9a5d;background:#341e18f2}
+#loop-cue[data-tone="warn"] small{color:#ffad66}
+#fast-wait{z-index:9;position:absolute;right:16px;bottom:116px;min-height:44px;touch-action:none;
+  border:1px solid #85e5d8;background:#113638f2;color:#b5ffea;border-radius:8px;padding:8px 14px;font:700 14px var(--sans);cursor:pointer}
+#fast-wait:active,#fast-wait.running{color:#102e34;background:#86f8d8}
+.yard-meter{font-variant-numeric:tabular-nums}
+#yard-clock{font:700 14px var(--sans)}
+#yard-count,#yard-ready{padding-top:5px}
+#yard-ready{color:#91eddc;font-weight:650}
+#yard-heat{margin-top:9px;font-size:14px;color:#b9dbe4;border-top:1px solid #609da760;padding-top:6px}
+#game-shell[data-heat="red"] #relay-fire{position:relative;overflow:hidden}
+#game-shell[data-heat="red"] #relay-fire::after{content:"";position:absolute;bottom:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#8effef var(--filled),#78362c var(--filled))}
+[data-heat="amber"] #yard-heat,[data-heat="red"] #yard-heat{color:#ffce79}
+#yard-hud[data-ready="true"] .yard-meter{border-color:#79f3d1}
+#yard-hud[data-ready="true"] #yard-alert{border:1px solid #61d4b8;color:#b7ffef}
+#yard-hud[data-ready="false"][data-danger="true"] #yard-alert{border:1px solid #ffa875;background:#3f211afa;color:#ffdfc2}
+#game-shell #stage .marker.routing{box-shadow:0 0 0 2px #7affcf;border-color:#12365c;color:#9fffe9;background:#073736}
+@media (min-width:901px){
+  #loop-cue{max-width:min(41%,490px)}
+  #game-shell:not([data-level="1"]) #loop-cue{top:16px;left:54%}
+}
+@media(max-width:900px) and (min-width:681px){
+  #loop-cue{left:55%;padding:7px 11px;max-width:39%}
+  #loop-cue strong,#yard-heat{font-size:14px}
+  #game-shell.in-yard #stage #yard-alert{left:auto;right:10px;transform:none;max-width:calc(100% - 280px)}
+}
+@media (max-width:740px),(pointer:coarse){
+  #fast-wait{bottom:27%;right:12px}#fast-wait kbd{display:none}
+  #yard-clock,#yard-heat,#loop-cue small{font-size:12px}
+  #yard-heat{padding-top:4px;margin-top:5px}
+  #yard-count,#yard-ready{padding-top:3px}
+}
+@media(max-width:680px) and (min-height:520px){
+  #game-shell:not([data-level="1"]) #stage:has(#loop-cue:not([hidden])) #machines{top:auto;bottom:8px;left:10px;right:auto;max-width:96%}
+  #game-shell:not([data-level="1"]) #loop-cue{top:82px;max-width:93%;padding:5px 9px}
+  #game-shell #stage #mouse-hint[data-passive="true"]{display:none}
+}
+@media(max-height:519px){
+  #yard-heat{padding-top:2px;margin-top:2px;font-size:12px}
+  .yard-meter{padding:6px 9px;top:5px;left:6px}
+  .yard-lock{min-height:16px;margin:0 0 2px}
+  #fast-wait{bottom:55px}
 }

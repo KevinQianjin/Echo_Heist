@@ -90,7 +90,15 @@
           <span class="map-key">香港　／　行動路線圖</span>
         </div>
         <article class="dispatch-card" aria-labelledby="area-name">
-          <div class="mission-art" aria-hidden="true"></div>
+          <div class="mission-art" aria-hidden="true">
+            <img src="assets/station-1.webp" width="680" height="396" alt="">
+            <img src="assets/station-2.webp" width="680" height="396" alt="">
+            <img src="assets/station-3.webp" width="680" height="396" alt="">
+            <img src="assets/station-4.webp" width="680" height="396" alt="">
+            <img src="assets/station-5.webp" width="680" height="396" alt="">
+            <img src="assets/station-6.webp" width="680" height="396" alt="">
+            <img src="assets/station-7.webp" width="680" height="396" alt="">
+          </div>
           <div class="district-copy" aria-live="polite">
             <div class="dispatch-codes"><b id="area-number"></b><span id="area-status"></span></div>
             <h2 id="area-name"></h2>
@@ -177,7 +185,7 @@
     <div id="bot-caption" class="bot-caption" role="status" hidden></div>
     <section id="bot-card" class="bot-card" aria-label="機器人示範" aria-live="polite" hidden></section>
     <div id="message" class="message" role="status" aria-live="polite" hidden></div>
-    <div id="risk" class="risk" hidden><span data-icon="alert"></span> 巡邏機偵測中 <i></i></div>
+    <div id="risk" class="risk" hidden><span data-icon="alert"></span> 巡邏機發現你了，快離開橙色扇形！<i></i></div>
     <div id="context" class="context" hidden><kbd>E</kbd><span></span></div>
     <div id="touch-move" class="touch-move" aria-label="虛擬搖桿" hidden><i></i><b></b></div>
     <button id="touch-use" class="touch-use" hidden>互動</button>
@@ -188,8 +196,10 @@
       <div class="yard-meter">
         <div class="yard-lock"><span>區域封鎖</span><button type="button" id="yard-return" hidden>返回機關</button></div>
         <div class="yard-line"><b id="yard-phase">B ／ 護送</b><strong id="yard-clock"></strong></div>
+        <div class="yard-line"><span id="yard-count"></span><span id="yard-ready"></span></div>
         <div class="yard-track"><i></i></div>
         <div class="yard-line"><span id="yard-health"></span><span id="yard-shield"></span><span id="yard-energy"></span></div>
+        <div id="yard-heat"></div>
       </div>
       <div id="yard-alert" aria-live="polite"></div>
       <div id="yard-bearing" hidden><i aria-hidden="true"></i>後方來球</div>
@@ -212,6 +222,7 @@
     </div>
     <div class="rewind-fx"></div>
     <div id="loop-cue" hidden><small></small><strong></strong><i hidden></i></div>
+    <button id="fast-wait" type="button" hidden>按住加速等待 ×4 <kbd>T</kbd></button>
     <div id="field-caption" hidden></div>
     <div id="coach-tip" hidden role="status"></div>
     <div id="launch-countdown" role="status" aria-atomic="true" hidden>

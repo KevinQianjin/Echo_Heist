@@ -3,6 +3,7 @@
   "use strict";
   const H = 3.35, DURATION = 60, STEP = 1 / 30, COUNTDOWN_MS = 5000;
   const WINDUP=1.65, LIFT_SPEED=.71, ASCENT=WINDUP+H/LIFT_SPEED;
+  const DOOR_PASS=.74, DOOR_SPEED=1.2, OPEN_DELAY=DOOR_PASS/DOOR_SPEED, LOCK_BY=47;
   const lift = {x0:-1.75, x1:1.55, z0:-0.85, z1:2.05};
   const deck = {x0:1.55, x1:10.55, z0:-5.95, z1:2.72};
   const spots = {
@@ -146,7 +147,7 @@
       if(area==="ground")return !groundBlocks.some(b=>inBox(x,z,b));
       if(area==="upper") {
         if(x>4.67 && x<5.02 && z<-1.98)return false;
-        if(x>=4.67 && z>-2.37 && z<-1.94 && (x<6.33 || x>8.33 || this.door<0.74))return false;
+        if(x>=4.67 && z>-2.37 && z<-1.94 && (x<6.33 || x>8.33 || this.door<DOOR_PASS))return false;
         if(inBox(x,z,[2.81,3.55,-2.11,-1.75]))return false;
       }
       return true;
@@ -251,11 +252,24 @@
       let i=this.frames.length-1;
       if(role)while(i>0&&this.heldBy(this.frames[i-1])===role)i--;
       const at=i*STEP;
-      const left=role==="crane"?Math.max(0,DURATION-at-ASCENT):null;
+      const left=role==="crane"?Math.max(0,DURATION-at-ASCENT):
+        role==="lock"?Math.max(0,DURATION-at-OPEN_DELAY):null;
       const partial=this.level?.id<=3&&!role&&Object.keys(this.level.controls).some(id=>this.flags[id]);
       const previous=this.retaking?.tapes.find(t=>t.id===this.retaking.id)?.info?.role;
       const mismatch=!!previous&&this.level.id<=3&&previous!==role;
-      return {role,at,left,partial,mismatch,late:left!=null&&left<15};
+      return {role,at,left,partial,mismatch,late:role==="lock"?at>LOCK_BY:left!=null&&left<15};
+    }
+    get lockStart(){return this.tapes.find(t=>t.info?.role==="lock")?.info.at??null;}
+    get doorWait(){
+      if(this.lockStart==null||this.door>=DOOR_PASS)return 0;
+      return Math.max(0,this.lockStart-this.time)+(DOOR_PASS-this.door)/DOOR_SPEED;
+    }
+    // Fast waiting only advances normal recorded steps. Stop before the next decision.
+    get waitSteps(){
+      if(this.level?.id!==1||this.status!=="playing"||this.player.layer!=="lift"||
+        this.route||this.player.walking||this.ventTime>0||this.yard.running)return 0;
+      const until=this.liftY===H?this.lockStart:this.craneStart;
+      return Math.max(0,Math.floor(((until??0)-this.time-1)/STEP));
     }
     get craneStart(){
       const t=this.tapes.find(t=>t.frames.at(-1).use==="crane");
@@ -303,7 +317,7 @@
       if(this.time<DURATION&&this.level?.receiver?.record&&this.stationReady){this.promptShot();return;}
       if(this.time<0.4) {this.say("先行動一下，再記錄這一輪。");return;}
       const info=this.describeRecording();
-      if(this.swapId===undefined&&!this.level?.car&&(this.tapes.length===2||info.late||info.partial||info.mismatch||
+      if(this.swapId===undefined&&!this.level?.car&&(this.tapes.length===2||info.late||info.issue||info.partial||info.mismatch||
         this.retaking&&this.level.id<=3&&!info.role)){
         this.reviewRecording(info,false);return;
       }
@@ -362,7 +376,7 @@
         if(this.player.y<H-.29){
           this.say(this.player.layer==="lift"?"等貨櫃升至三樓，再走上月台。":"先登上貨櫃，讓吊車把你送上三樓。");return;
         }
-        if(action==="core" && this.door<.74 && this.player.z>-2.37){
+        if(action==="core" && this.door<DOOR_PASS && this.player.z>-2.37){
           this.say("金庫尚未開啟，需要有人留在 B 門鎖台。");return;
         }
       }
@@ -395,7 +409,7 @@
       if(r.stuck>.5)this.routeBlocked(r);
     }
     routeBlocked() {this.route=null;this.say("路線已改變，請重新選擇目的地。");}
-    rewindHint() {return this.goal()==="core"?"兩個分身就位。搭貨櫃上樓，拿下核心。":"倒帶完成。現在可以搭上貨櫃。";}
+    rewindHint() {return this.goal()==="core"?"搭貨櫃上樓，在綠圈等門打開再出發。":"倒帶完成。現在可以搭上貨櫃。";}
     updatePatrol(dt) {
       const p=this.player,d=patrolAt(this.time);
       let closest=null, best=2.75;
@@ -416,7 +430,7 @@
       const power=this.signal("crane");
       this.windup=power?this.windup+dt:0;
       if(this.windup>WINDUP)this.liftY=Math.min(H,this.liftY+dt*LIFT_SPEED);
-      this.door=clamp(this.door+(this.signal("lock")?1:-1)*dt*1.2,0,1);
+      this.door=clamp(this.door+(this.signal("lock")?1:-1)*dt*DOOR_SPEED,0,1);
       if(this.player.layer==="lift")this.player.y=this.liftY;
     }
     tick(dt,dx=0,dz=0) {
@@ -454,5 +468,5 @@
       if(this.status==="playing"&&this.time>=DURATION-1e-8){this.time=DURATION;this.reviewRecording(this.describeRecording(),true);}
     }
   }
-  globalThis.EchoSim={Mission,H,DURATION,STEP,WINDUP,LIFT_SPEED,ASCENT,COUNTDOWN_MS,lift,deck,spots,readTape,patrolAt,clamp};
+  globalThis.EchoSim={Mission,H,DURATION,STEP,WINDUP,LIFT_SPEED,ASCENT,DOOR_PASS,OPEN_DELAY,LOCK_BY,COUNTDOWN_MS,lift,deck,spots,readTape,patrolAt,clamp};
 })();

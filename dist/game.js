@@ -202,6 +202,12 @@
     last=performance.now();accumulator=0;lastDraw=-1;
   }
   let previewId=opening;
+  const covers=$$(".mission-art img");
+  for(const image of covers){
+    const failure=()=>{image.dataset.failed="true";image.hidden=true;};
+    image.addEventListener("error",failure);
+    if(image.complete&&!image.naturalWidth)failure();
+  }
   function preview(id){
     previewId=id;
     const l=levels[id-1];
@@ -209,6 +215,8 @@
     const medal=sim.quizEnabled?book.medal(id,mode):book.highest(id,completed),best=book.best(id,mode);
     for(const pin of $$("#missions button"))pin.setAttribute("aria-current",String(+pin.dataset.level===id));
     $(".dispatch-card").dataset.level=id;
+    covers.forEach((image,i)=>{image.hidden=i!==id-1||!!image.dataset.failed;});
+    $(".mission-art").dataset.district=l.district;
     $("#area-number").textContent="0"+id+"　/　"+l.english.toUpperCase();
     $("#area-status").textContent=medal?EchoRecords.medals[medal].name:"可遊玩";
     $("#area-name").textContent=l.title;
@@ -424,7 +432,8 @@
   const mouse=new EchoMouse(document,()=>{
     const hint=$("#mouse-hint");
     hint.hidden=!mouse.owner||!mouse.retry&&!mouse.alt&&!mouse.fallback;
-    if(!hint.hidden)hint.textContent=mouse.alt?"放開 Alt 返回遊戲":mouse.retry?"點一下場景，重新鎖定滑鼠":"滑鼠未鎖定　視窗內移動轉向　J / L 左右　I / K 高低";
+    hint.dataset.passive=String(mouse.fallback&&!mouse.alt&&!mouse.retry);
+    if(!hint.hidden)hint.textContent=mouse.alt?"放開 Alt 返回遊戲":mouse.retry?"點一下場景，重新鎖定滑鼠":"視窗轉向 · J / L 左右　I / K 高低　Alt 點標記";
     if(view)paintCursor();
   });
   const controls={
@@ -446,7 +455,7 @@
         const a=el.getBoundingClientRect();
         return x>=a.left-6&&x<=a.right+6&&y>=a.top-6&&y<=a.bottom+12;
       });
-      if(marker)attempt.act("mark",marker.dataset.place);
+      if(marker)selectMarker(marker);
       else{
         const p=view.floorAt(x,y);
         if(p)attempt.act("point",p.x,p.z);
@@ -519,7 +528,14 @@
     const id=pid;pid=null;stick.x=stick.y=0;pad.lastElementChild.style.transform="";
     if(id!==null&&pad.hasPointerCapture?.(id))pad.releasePointerCapture(id);
   }
-  function resetInput(){forgetAim();keys.clear();resetStick();if(view)view.follow.cancelLook();}
+  let holdingWait=false;
+  function resetInput(){holdingWait=false;forgetAim();keys.clear();resetStick();if(view)view.follow.cancelLook();}
+  const speedButton=$("#fast-wait");
+  speedButton.onpointerdown=e=>{
+    if(!sim.waitSteps||e.button!==0)return;
+    speedButton.setPointerCapture(e.pointerId);holdingWait=true;
+  };
+  speedButton.onpointerup=speedButton.onpointercancel=speedButton.onlostpointercapture=()=>{holdingWait=false;};
   function cameraButtonsState(){
     const depot=!!sim.level.car;
     $("#recenter").hidden=!depot;
@@ -593,7 +609,7 @@
     mouse.use(null);resetInput();panelMode=mode;panel.dataset.mode=mode;
     const info={
       review:[sim.review?.timeout?"TIME LOOP ENDED":"ECHO RECORDING",
-        sim.review?.timeout?"時間耗盡":sim.review?.late?"吊車啟動過晚":sim.review?.partial?"分身未能留守":sim.retaking?"確認重錄內容":"選擇替換的分身"],
+        EchoLoopUI.reviewTitle(sim)],
       cast:["CREW","選擇角色"],
       duel:["OPERATION 0"+sim.level.id+"  /  "+sim.level.title,"光球對戰"],
       replay:["LOOP REPLAY","失敗前的行動"],guide:["FIELD MANUAL","操作指南"],pause:["TIME SUSPENDED","行動暫停"],
@@ -615,7 +631,7 @@
     }
     if(mode==="review"){
       EchoLoopUI.review(sim,b,a,element,btn,perform,restart);
-      if(sim.review.late)coachLine("late",true);
+      if(sim.review.late&&sim.review.role==="crane")coachLine("late",true);
       else if(sim.tapes.length===2&&!sim.level.car&&!sim.review.blocked)coachLine("swap",true);
     }else if(mode==="duel"){
       duel=EchoDuel.open(b,a,{level:sim.level.id,name:EchoCast.names[avatar],sound:n=>mixer.effect(n),exit:()=>closePanel()});
@@ -689,13 +705,15 @@
       const lost=sim.failureTitle==="防線失守";
       if(lost){
         const direct=sim.shots.filter(ball=>ball.id==="yard");
-        const hits=direct.filter(ball=>ball.hit).length;
-        para("被擊中 "+sim.yard.contacts+" 次（含護盾）　發球命中 "+hits+" / "+direct.length);
+        const hits=direct.filter(ball=>ball.applied).length;
+        para("被擊中 "+sim.yard.contacts+" 次（含護盾）　有效命中 "+hits+" / "+direct.length+" 球");
+        para("擊退 "+sim.yard.defeated+" / "+sim.yard.roster.count+" 台　剩餘耐久 "+sim.yard.remaining+" 格");
         para(!hits?coarse.matches?"輕點守衛，或使用發球按鈕。":view.perspective?"移動滑鼠，讓中央準星變紅，再按左鍵或 F。右鍵只用於環顧。":"將游標移到守衛身上再按左鍵。":"看準來球，跳躍或反彈。三球連發後要等 1.5 秒。");
       }
-      para(sim.failureBody||(sim.laserHit?"你碰到了第 "+sim.laserHit+" 道光束。等它轉綠再穿越，避險區內可以停下。重試會保留分身。":"離開巡邏機的橘色視野，或讓分身引開它。重試會保留已錄好的分身。"));
+      para(sim.failureBody||(sim.laserHit?"你碰到了第 "+sim.laserHit+" 道光束。等它轉綠再穿越，避險區內可以停下。重試會保留分身。":
+        sim.lockStart!=null?"留在貨櫃綠圈，金庫門打開後再出發。"+(sim.lockStart>EchoSim.LOCK_BY?"建議重錄 B，爭取在 00:47 前接通。":"重試會保留兩個分身。"):"避開橙色扇形，接通 B 後立即倒帶。重試會保留分身。"));
       a.append(btn("重試本輪",()=>{closePanel(false);attempt.act("retry");hud(true);}));
-      const practice=lost?(sim.shots.some(ball=>ball.hit)?3:2):4;
+      const practice=lost?(sim.shots.some(ball=>ball.applied)?3:2):4;
       if(lost||failures.get(sim.level.id)>=2)a.append(btn(["","","練習瞄準","練習反彈","練習倒帶"][practice],()=>startAcademy(practice,sim.level.id)));
       if(replayHistory.lastFailure)a.append(btn("回看最後 5 秒",()=>dialog("replay")));
       a.append(btn("重玩本關",restart));
@@ -809,7 +827,12 @@
     panel.classList.toggle("hurt",t-y.hurt<.25);
     panel.classList.toggle("reflect",y.until.reflect>t||sim.player.giant);
     write("#yard-phase",y.title);
-    write("#yard-clock",y.boss?"♥ "+y.boss.hp:y.charge+" / "+y.total);
+    write("#yard-clock","耐久 "+y.remaining+"/"+y.total);
+    write("#yard-count","擊退 "+y.defeated+"/"+y.roster.count+" 台");
+    write("#yard-ready",y.preparation>0?"準備 "+y.preparation.toFixed(1)+" 秒":coarse.matches?"點反彈擋球":"X 反彈來球");
+    write("#yard-heat",sim.hot?"冷卻 "+sim.recovery.toFixed(1)+" 秒 · 留意來球":
+      sim.burst===2?"再發一球，冷卻 1.5 秒":"連發 3 球後冷卻 1.5 秒");
+    panel.dataset.ready=String(y.preparation>0);
     write("#yard-health","♥".repeat(y.health)+"♡".repeat(5-y.health));
     write("#yard-shield","盾 ×"+y.shield);
     write("#yard-energy","能量 "+y.energy+"/6");
@@ -817,11 +840,15 @@
     $("#yard-return").hidden=!away||!!watch;
     const status=sim.level.id===5?"艙壓 "+Math.round(sim.charge*100)+"% · 清場後回 C":
       sim.level.id===6?(sim.phase===2?"同步完成 · 清場後回 E":"等待分身同步"):"";
-    const aiming=coarse.matches?"輕點守衛發球":!view.perspective?"指向守衛，左鍵發球":
-      reticle.dataset.aim==="hit"?"已瞄準！左鍵或 F 發球":reticle.dataset.aim==="wait"?"護盾亮起，先等一下":"移動滑鼠，讓中央準星變紅　左鍵或 F 發球";
+    const aiming=EchoLoopUI.aimText(coarse.matches,view.perspective,reticle.dataset.aim);
+    const incoming=y.enemies.some(b=>b.tele&&!b.echo)||y.orbs.some(o=>!o.reflected&&!o.echo&&Math.hypot(o.x-sim.player.x,o.z-sim.player.z)<2.3);
+    const warning=y.until.reflect>t?"反彈護罩生效":coarse.matches?"來球！跳躍或反彈":
+      y.ready.reflect>t?"來球！空格跳躍":"來球！按 X 反彈或空格跳躍";
+    panel.dataset.danger=String(incoming);
     write("#yard-alert",t<y.until.blocked?"擊退全部守衛才能離開":
-      t<y.untilNotice&&y.notice!==sim.level.receiver?.prompt?y.notice:y.stolen>0?"反擊紫色機器人！":sim.player.giant?"超級形態  "+Math.ceil(y.until.super-t)+" s":
-      y.enemies.some(b=>b.tele&&!b.echo)?"來球！跳躍或反彈":status||aiming);
+      y.preparation>0?aiming:incoming?warning:y.stolen>0?"反擊紫色機器人！":
+      t<y.untilNotice&&y.notice!==sim.level.receiver?.prompt?y.notice:sim.player.giant?"超級形態  "+Math.ceil(y.until.super-t)+" s":
+      sim.hot&&status?status:aiming);
     for(const b of yardButtons){
       const key=b.dataset.yard,cost=key==="roar"?3:key==="super"?6:0;
       b.hidden=key==="super"&&y.total<6||key==="roar"&&y.total<3;
@@ -832,9 +859,9 @@
   }
   let lastFeedback=null;
   function relayHUD(playing){
+    paintCursor();
     yardHUD(playing);
     const enabled=playing&&!watch;
-    paintCursor();
     const id=enabled&&sim.shotTarget;
     const hit=sim.yard.damage.findLast(d=>d.direct);
     if(enabled&&hit&&hit!==lastFeedback){
@@ -867,14 +894,18 @@
     if(!id)return;
     const gauge=sim.hot?"red":sim.burst===2?"amber":sim.shots.at(-1)?.burst===3&&sim.time-sim.shots.at(-1).at<1.92?"blue":"green";
     shell.dataset.heat=gauge;
-    const text=sim.hot?"冷卻 "+sim.recovery.toFixed(1)+" s":gauge==="blue"?"已恢復":(3-sim.burst)+" / 3  發球";
+    const text=sim.hot?"冷卻 "+sim.recovery.toFixed(1)+" s":gauge==="blue"?"已恢復":"發球 · 餘 "+(3-sim.burst)+" 球";
     if(fire.firstElementChild.textContent!==text)fire.firstElementChild.textContent=text;
     fire.disabled=sim.charging;
+    fire.style.setProperty("--filled",100*(1-sim.recovery/(sim.hot?1.5:.5))+"%");
     fire.title="點擊輔助瞄準，每次一球。連發三球後休息 1.5 秒。";
+    if($("#yard-hud").dataset.danger==="true"&&!sim.yard.preparation||sim.hot)return;
     const last=sim.shots.at(-1),manual=sim.shots.filter(ball=>ball.id==="yard");
     const missed=manual.length>=3&&manual.slice(-3).every(ball=>!ball.hit);
     if(last&&!last.hit&&sim.time-last.at<.85&&view.perspective&&!coarse.matches){
-      const p=view.project(sim.yard.enemies[0].x,sim.yard.enemies[0].y,sim.yard.enemies[0].z);
+      const b=sim.yard.pick(sim);
+      if(!b)return;
+      const p=view.project(b.x,b.y,b.z);
       const dx=p.x-view.w/2,dy=p.y-view.h/2;
       if(p.z>=-1&&p.z<=1&&Math.hypot(dx,dy)>24)$("#yard-alert").textContent="偏離目標　準星往"+(Math.abs(dx)>Math.abs(dy)?dx<0?"左":"右":dy<0?"上":"下")+"移";
     }
@@ -885,19 +916,28 @@
   function loopGuide(playing){
     const cue=$("#loop-cue"),plan=$("#loop-steps");
     if(!playing||watch||panel.open||performance.now()>=captionUntil)$("#field-caption").hidden=true;
-    const on=playing&&!watch&&!panel.open&&!port&&!duel&&sim.level.id===1&&!sim.yard.running;
-    cue.hidden=plan.hidden=!on;$("#objectives").hidden=on;
-    if(!on)return;
-    const {title,steps,index,note,progress,voice}=EchoLoopUI.guide(sim,coarse.matches);
-    const key=title+steps.join("")+index;
-    if(plan.dataset.key!==key){
+    const on=playing&&!watch&&!panel.open&&!port&&!duel&&!sim.yard.running;
+    const first=on&&sim.level.id===1;
+    const hint=first?EchoLoopUI.guide(sim,coarse.matches):on?EchoLoopUI.approach(sim,coarse.matches):null;
+    cue.hidden=!hint;plan.hidden=!first;$("#objectives").hidden=first;
+    speedButton.hidden=!first||!sim.waitSteps;
+    if(speedButton.hidden)holdingWait=false;
+    speedButton.classList.toggle("running",!speedButton.hidden&&(keys.has("KeyT")||holdingWait));
+    if(!hint)return;
+    const {title,steps,index,note,progress,voice,tone}=hint;
+    if(cue.dataset.tone!==tone)cue.dataset.tone=tone;
+    const key=steps&&title+steps.join("")+index;
+    if(steps&&plan.dataset.key!==key){
       plan.dataset.key=key;plan.firstElementChild.textContent=title;
       plan.lastElementChild.replaceChildren(...steps.map((s,i)=>{
         const row=element("li",i===index?"current":i<index?"done":"");
         row.append(element("i",null,i<index?"✓":i+1),element("span",null,s));return row;
       }));
-      cue.firstElementChild.textContent=title+"　"+(index+1)+" / "+steps.length;
     }
+    const next=sim.level.id===6&&sim.nextStation;
+    const shortcut=next&&!coarse.matches&&sim.near()!==next?" · N 前往 "+(next==="goal"?"E":next.toUpperCase()):"";
+    const heading=steps?title+"　"+(index+1)+" / "+steps.length:title+shortcut;
+    if(cue.firstElementChild.textContent!==heading)cue.firstElementChild.textContent=heading;
     const text=cue.children[1];if(text.textContent!==note)text.textContent=note;
     cue.lastElementChild.hidden=progress==null;
     if(progress!=null)cue.style.setProperty("--lift",100*progress+"%");
@@ -941,9 +981,11 @@
     cues.update(sim);
     const state=sim.status,playing=state==="playing";
     const goal=FollowCamera.objective(sim);
-    const task=sim.level.car?sim.level.tasks.find(([id])=>!sim.isTaskDone(id))?.[0]:sim.goal()==="entry"?"goal":sim.goal();
-    const done=id=>sim.level.expert?sim.isTaskDone(id):sim.hasHold(id)||(state==="won"&&id===sim.level.tasks[2][0]);
-    const key=[state,sim.round,sim.tapes.map(t=>t.id).join(),goal,Object.values(sim.flags).join(),sim.phase,sim.cargo,sim.storedRound,sim.yard?.running,sim.player.use,coarse.matches].join("|");
+    const dock=sim.level.id===6;
+    const task=dock?sim.level.tasks[sim.tapes.length][0]:sim.level.car?sim.level.tasks.find(([id])=>!sim.isTaskDone(id))?.[0]:sim.goal()==="entry"?"goal":sim.goal();
+    const done=id=>dock?(id==="first"?sim.tapes.length>0:id==="second"?sim.tapes.length>1:id==="goal"?state==="won":sim.hasOtherRole(id)):
+      sim.level.expert?sim.isTaskDone(id):sim.hasHold(id)||(state==="won"&&id===sim.level.tasks[2][0]);
+    const key=[state,sim.round,sim.tapes.map(t=>t.id).join(),goal,sim.route?.action,Object.values(sim.flags).join(),sim.phase,sim.cargo,sim.storedRound,sim.yard?.running,sim.player.use,coarse.matches].join("|");
     $("#clock").textContent=format(EchoSim.DURATION-sim.time);
     const progress=(sim.time/EchoSim.DURATION*100).toFixed(2)+"%";$("#progress").style.width=progress;$("#head").style.left=progress;
     machineHUD();relayHUD(playing);teach(playing);loopGuide(playing);
@@ -954,7 +996,8 @@
     const usedStation=near==="entry"||sim.level.car&&(near==="source"&&sim.cargo!=="source"||near==="car"&&sim.riding||near==="shelf"&&sim.gatePowered());
     const returning=playing&&!watch&&!here&&!!sim.returnStation&&!sim.route;
     $("#station-return").hidden=!returning;
-    ctx.hidden=returning||!!watch||!playing||sim.level.id===1&&held||(!near&&!assist)||sim.ventTime>0||!!sim.route||!!usedStation||!!sim.shotTarget&&!sim.level.car;
+    const guidedPad=!$("#loop-cue").hidden&&!!near&&(dock||sim.level.id===5||sim.level.id===4&&near==="c");
+    ctx.hidden=returning||guidedPad||!!watch||!playing||sim.level.id===1&&held||(!near&&!assist)||sim.ventTime>0||!!sim.route||!!usedStation||!!sim.shotTarget&&!sim.level.car;
     if(!ctx.hidden){
       const plate=sim.level.id===3&&!!sim.level.controls[near]||sim.level.expert&&sim.level.pads.includes(near)&&!sim.level.actions.includes(near);
       const storedHere=near==="shelf"&&sim.cargo==="shelf"&&!sim.released;
@@ -981,7 +1024,10 @@
       for(const li of $$("#objectives li")){
         const id=li.dataset.task;li.classList.toggle("done",!!done(id));li.classList.toggle("current",!done(id)&&id===task);
       }
-      $$(".marker").forEach(el=>{el.classList.toggle("is-current",el.dataset.place===goal);el.classList.toggle("is-done",!!done(el.dataset.place));});
+      $$(".marker").forEach(el=>{
+        el.classList.toggle("routing",el.dataset.place===sim.route?.action);
+        el.classList.toggle("is-current",el.dataset.place===goal);el.classList.toggle("is-done",!!done(el.dataset.place));
+      });
       if(sim.level.car){
         const badge=$(".marker.is-shelf"),text=sim.shelfLabel();
         badge.lastElementChild.textContent=text;badge.setAttribute("aria-label","B 交接台 · "+text);
@@ -1033,7 +1079,14 @@
       if(!reduced.matches || sim.status==="playing")fxTime+=delta;
       accumulator+=delta;
       const v=movement();
-      while(accumulator>=EchoSim.STEP){attempt.step(v.x,v.z,keys.has("ShiftLeft")||keys.has("ShiftRight")||!!sim.yard&&Math.hypot(stick.x,stick.y)>.91);replayHistory.capture(sim);accumulator-=EchoSim.STEP;}
+      while(accumulator>=EchoSim.STEP){
+        const extra=!v.x&&!v.z&&(keys.has("KeyT")||holdingWait)?Math.min(3,sim.waitSteps):0;
+        for(let i=0;i<=extra;i++){
+          attempt.step(v.x,v.z,keys.has("ShiftLeft")||keys.has("ShiftRight")||!!sim.yard&&Math.hypot(stick.x,stick.y)>.91);
+          replayHistory.capture(sim);
+        }
+        accumulator-=EchoSim.STEP;
+      }
     }else accumulator=0;
     const targetRate=panel.open?3:view.soft?24:view.perspective?60:40;
     // Keep the red sight, the visible guard and the next click on the same simulation step.
@@ -1155,6 +1208,11 @@
     if(e.code==="KeyH"){dialog("guide");return;}
     if(e.code==="Escape"){e.preventDefault();togglePause();return;}if(e.code==="KeyM"){mixer.toggle();return;}
     if(sim.status!=="playing")return;
+    if(e.code==="KeyN"&&sim.level.id===6&&!sim.yard.running){
+      const next=view.markerEls.find(el=>el.dataset.place===sim.nextStation);
+      if(next){selectMarker(next);hud(true);}
+      return;
+    }
     if((sim.shotTarget||sim.level.car&&e.code==="Space")&&yardKeys[e.code]){
       e.preventDefault();useSkill(yardKeys[e.code]);return;
     }
@@ -1183,9 +1241,16 @@
     if(mouse.owner===controls&&!panel.open&&["playing","rewinding"].includes(sim.status))dialog("pause");
     mouse.hold(false);
   });
+  function selectMarker(el){
+    const id=el.dataset.place;
+    attempt.act("mark",id);
+    if(sim.route?.action===id&&!sim.yard.running){
+      sim.say("正在前往 "+el.textContent+" · 移動即可取消");
+    }
+  }
   $("#markers").addEventListener("click",e=>{
     const el=e.target.closest("[data-place]");if(!el||panel.open||watch)return;
-    if(sim.status==="playing"){attempt.act("mark",el.dataset.place);hud(true);}
+    if(sim.status==="playing"){selectMarker(el);hud(true);}
   });
   window.addEventListener("hashchange",()=>{
     academy?.leave();

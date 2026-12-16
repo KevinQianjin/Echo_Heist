@@ -7,6 +7,8 @@
     if(tape.dockAt!=null)return compact?"交接":"核心交接";
     if(id==="crane")return compact?"A 吊車":"A 吊車操作員";
     if(id==="lock")return compact?"B 門鎖":"B 門鎖操作員";
+    if(tape.info?.releasedAt!=null)return "A 退位";
+    if(tape.info?.route)return tape.info.route.join("→").toUpperCase()+(compact?"":" · 第 "+(1+tape.info.beat)+" 圈");
     const active=Object.keys(game.level.controls).filter(k=>tape.flags[k]);
     if(game.level.expert&&active.length>1)return active.map(k=>k.toUpperCase()).join(" → ");
     if(id&&game.level.controls[id])return game.level.controls[id];
@@ -21,9 +23,9 @@
       const row=element("div","tape-row");
       const label=role(g,t);
       row.append(element("i","tape-lock"),element("strong",null,label),
-        element("span",null,stamp(t)+(t.info?.role?" 就位":" 錄影")));
+        element("span",null,stamp(t)+(t.info?.releasedAt!=null?" 離位":t.info?.role?" 就位":" 錄影")));
       if(!g.level.car&&!g.retaking){
-        const id=t.info?.role,tag=id==="crane"?" A":id==="lock"?" B":"";
+        const id=t.info?.role,tag=id==="crane"||t.info?.releasedAt!=null?" A":id==="lock"||id==="b"?" B":"";
         const b=button("重錄"+tag,()=>perform("retake",t.id));
         b.setAttribute("aria-label","重錄 "+label);row.append(b);
       }
@@ -39,29 +41,49 @@
   }
   function review(g,body,actions,element,button,perform,restart){
     const r=g.review,full=g.tapes.length===2;
-    const good=r.role&&!g.hasOtherRole(r.role)&&!r.late&&!r.partial&&!r.mismatch&&!r.blocked;
+    const good=(r.releasedAt!=null||r.role&&!g.hasOtherRole(r.role))&&!r.issue&&!r.late&&!r.partial&&!r.mismatch&&!r.blocked;
+    const operator=r.role==="lock"||r.role==="b"?"B":"A";
     const note=text=>body.append(element("p",null,text));
-    if(r.blocked)note("本輪的守衛還未清除。已有分身會保留，重新出發後再試。");
+    if(r.blocked){
+      note("還有 "+(g.yard.roster.count-g.yard.defeated)+" 台守衛，共 "+g.yard.remaining+" 格耐久。重試會保留已有分身。");
+      if(g.level.id===4)note("建議先前往 C，留 15 秒迎戰三台守衛。清場後在 C 倒帶。");
+      if(g.level.id===5)note("建議在 00:40 前完成 A 退位與 B 供壓，留 20 秒清場、鎖壓和出門。");
+    }
+    else if(r.issue){
+      note({
+        release:"你仍在 A 上，內門無法密封。先離開 A，走到「退位」再倒帶。",
+        interlock:"B 供壓時 A 還在踏板上。請讓 A 先離開，再踏上 B，避免氣閘互鎖。",
+        differentBeat:"分身換位的時間沒有重疊。兩段錄影都從 00:00 播放，請對準同一圈的兩拍。",
+        incompleteBeat:"還未錄到完整換位。同一圈內，第一拍先站穩 "+g.from?.toUpperCase()+"，第二拍留在 "+g.to?.toUpperCase()+"。兩拍各需 0.9 秒。"
+      }[r.issue]);
+    }
     else if(r.late){
       const box=element("div","late-box");
-      box.append(element("span",null,"吊車接通　"+clock(r.at)),element("b",null,"到三樓後約剩 "+r.left.toFixed(1)+" 秒"));
-      body.append(box);note("吊車啟動得太晚。建議提早接通 A，給自己多一點時間走到 B。");
+      const lock=r.role==="lock",pressure=g.level.id===5;
+      const label=pressure?(operator==="B"?"B 供壓":"A 退位"):lock?"B 接通":"A 接通";
+      box.append(element("span",null,label+"　"+clock(r.at)),
+        element("b",null,(pressure?"兩站交接後":lock?"門打開後":"到三樓後")+"約剩 "+r.left.toFixed(1)+" 秒"));
+      body.append(box);
+      if(pressure)note("C 有兩波守衛。建議在 00:40 前先讓 A 退位，再讓 B 供壓，預留 20 秒清場及出門。");
+      else if(lock)note("建議在 00:47 前接通 B。重錄 B 會保留吊車分身，下輪上樓後直往門鎖台。");
+      else note("建議提早接通 A，給自己多一點時間走到 B。");
     }else if(r.partial)note("錄影結束時你已離開機關。這段分身不會留守，建議回到機關站穩再倒帶。");
     else if(r.mismatch)note("新分身沒有留守原來的機關。可以取消儲存，或還原舊分身。");
     else if(g.retaking&&!r.role&&!g.level.expert)note("新分身還未留守機關，建議先完成指定操作。");
     else if(full)note(g.level.car?"供電和交接已有分身留守，重試會保留兩段錄影。":"兩個位置都已使用。要保留新錄影，請選擇替換哪個分身。");
-    else if(r.timeout)note(good?"本輪仍在留守機關，儲存後就能與分身合作。":"本輪沒有新增留守的分身。重試不會覆蓋之前的錄影。");
+    else if(r.timeout)note(r.releasedAt!=null?"A 已退位，儲存後分身會按原時間離開踏板。":good?"本輪仍在留守機關，儲存後就能與分身合作。":"本輪沒有新增留守的分身。重試不會覆蓋之前的錄影。");
     if(r.timeout&&!r.late&&g.level.id===1&&g.craneStart!=null&&60-g.craneStart-EchoSim.ASCENT<15){
       note("現有吊車分身啟動過晚。建議點「重錄 A」，下輪可以更早上樓。");
     }
+    if(g.level.id===1&&g.lockStart>EchoSim.LOCK_BY)note("現有 B 分身較晚開門。可重錄 B，亦可在貨櫃綠圈等到門開。");
     if(g.retaking)note("儲存後將取代暫存的舊分身。");
     manage(g,body,element,button,perform);
-    const retry=button(r.late?"重新錄製 A":"重試本輪",()=>perform("retry"));
+    const retry=button(r.late?"重新錄製 "+operator:"重試本輪",()=>perform("retry"));
     const back=button("取消，繼續本輪",()=>perform("cancel"));
     if(!r.timeout&&!r.late)actions.append(back);
-    if(r.late||r.timeout&&(!good||full))actions.append(retry);
+    if(r.late||r.issue||r.timeout&&(!good||full))actions.append(retry);
     if(!r.blocked){
-      if(!full&&g.canChoose(0))actions.append(button(r.late||r.partial?"仍然儲存":"儲存本輪並倒帶",()=>perform("save",0)));
+      if(!full&&g.canChoose(0))actions.append(button(r.late||r.partial||r.issue?"仍然儲存":"儲存本輪並倒帶",()=>perform("save",0)));
       else if(full&&!g.level.car)for(const t of g.tapes){
         const replace=button("替換 "+role(g,t,true),()=>perform("save",t.id));
         replace.className="swap-echo";actions.append(replace);
@@ -87,8 +109,9 @@
       index=p.use==="crane"?2:g.yard.done?1:0;
     }else{
       title=b?"取走時間核心":"門鎖操作員";
-      steps=["登上貨櫃","等吊車升至三樓",b?"等分身接通門鎖":use+"接通 B 門鎖",b?use+"取走時間核心":"留在 B，"+record];
-      index=up||aboard&&top?(b?g.door>=.74:p.use==="lock")?3:2:aboard?1:0;
+      steps=b?["登上貨櫃","等吊車升至三樓","留在綠圈等開門","避開橙色扇形，進金庫",use+"取走時間核心"]:
+        ["登上貨櫃","等吊車升至三樓",use+"接通 B 門鎖","留在 B，"+record];
+      index=up||aboard&&top?(b?g.doorWait>0?2:g.near()==="core"?4:3:p.use==="lock"?3:2):aboard?1:0;
       if(aboard&&!top){
         progress=lift/EchoSim.H;
         if(wait>.05)note="分身再過 "+wait.toFixed(1)+" 秒接通 A";
@@ -98,9 +121,13 @@
       }else if(!up&&!aboard&&lift>.32){
         note="貨櫃已離地，暫停後重試本輪";voice="late";
       }else if(aboard&&top||up){
-        if(!b&&p.use!=="lock"){note="已抵達三樓，前往 B 門鎖台";voice="deck";}
-        else if(b&&g.door<.74)note="等待分身打開金庫門";
-      }else if(b)voice="final";
+        if(!b&&p.use!=="lock"){note="前往 B 門鎖台，避開橙色扇形";voice="deck";}
+        else if(b&&g.doorWait>0){
+          note=(aboard?"留在綠圈":"返回貨櫃綠圈")+" · "+g.doorWait.toFixed(1)+" 秒後開門";
+          progress=1-g.doorWait/Math.max(.1,g.lockStart+EchoSim.OPEN_DELAY-a-EchoSim.ASCENT);
+          progress=EchoSim.clamp(progress,0,1);
+        }else if(b){note=index===4?steps[4]:"門已開！避開橙色扇形，前往核心";voice="final";}
+      }else if(b&&g.lockStart>EchoSim.LOCK_BY)note="B 開門較晚 · 暫停可重錄 B";
       if(a+EchoSim.ASCENT>45&&!up&&!aboard){note="抵達後約剩 "+Math.max(0,60-a-EchoSim.ASCENT).toFixed(1)+" 秒，暫停可重錄 A";voice="late";}
     }
     if(a!=null&&aboard&&!top&&a+EchoSim.ASCENT>45){
@@ -108,10 +135,92 @@
     }
     if(station){
       note="留在 "+(p.use==="crane"?"A":"B")+"，"+record;
-      if(p.use==="lock")voice="stay";
+      if(p.use==="lock"){
+        voice="stay";
+        if(g.time>EchoSim.LOCK_BY&&g.describeRecording().late)note="B 接通較晚 · "+record+"檢查時間";
+      }
     }
     if(g.ventTime>0){note="正在穿越維修風管";voice="";}
-    return {title:retry+title,steps,index,note:note||steps[index],progress,voice};
+    return {title:retry+title,steps,index,note:note||steps[index],progress,voice,
+      tone:b&&top&&g.doorWait>0?(aboard?"safe":"warn"):""};
   }
-  globalThis.EchoLoopUI={manage,review,guide,role,stamp};
+  function reviewTitle(g){
+    const r=g.review;
+    if(r?.late){
+      if(g.level.id===5)return "清場時間不足";
+      return r.role==="lock"?"金庫開門過晚":"吊車啟動過晚";
+    }
+    if(r?.issue)return g.level.id===6?"換位未同步":"檢查踏板時間";
+    return r?.timeout?"時間耗盡":r?.partial?"分身未能留守":g.retaking?"確認重錄內容":"選擇替換的分身";
+  }
+  function cue(title,note,tone="",progress=null){return {title,note,tone,progress};}
+  function schedule(g,record){
+    const {period,first,firstEnd,second,secondEnd}=EchoCampaign.orbit;
+    const from=g.from.toUpperCase(),to=g.to.toUpperCase(),t=g.time;
+    const locked=g.sync?.cycle;
+    if(g.tapes.length&&!g.sync)return cue("錄影未同步","暫停後重錄換位，兩段須在同一圈完成","warn");
+    const cycle=g.targetCycle;
+    const base=cycle*period,at=base+first,swap=base+firstEnd,end=base+secondEnd;
+    const label="第 "+(cycle+1)+" 圈";
+    if(g.tapes.length===2){
+      if(g.phase===2)return cue("兩拍已同步","回到 E 等待發送","safe");
+      if(t>swap||g.missed&&g.cycle===cycle)return cue("錯過"+label,"暫停後重試本輪，保留兩個分身","warn");
+      return cue(label+" · "+clock(at)+" 同步","沿中橋到 E 站穩，第一拍後迎戰兩波守衛");
+    }
+    const title=label+" · 錄 "+from+" 換 "+to;
+    if(g.secondReached&&g.recordedBeat===cycle)return cue(title,"留在 "+to+"，"+record+"，讓分身站穩第二拍","safe");
+    if(at>=60||t>end-.9||locked!=null&&t>swap&&g.recordedBeat!==cycle)
+      return cue("錯過換位","暫停後重試本輪，錄影從 00:00 開始","warn");
+    if(t<at)return cue(title,"先站 "+from+"，等到換位提示再走");
+    if(t<swap)return cue(title,"留在 "+from+" · "+(swap-t).toFixed(1)+" 秒後換位","", (t-at)/(firstEnd-first));
+    return cue(title,"現在去 "+to+"，在 "+(base+second).toFixed(1)+" 秒前站穩");
+  }
+  // Brief the player while the gate or echo is still moving. Never show opponents early.
+  function approach(g,mobile){
+    const id=g.level.id,record=mobile?"點倒帶":"按 R 倒帶";
+    if(g.yard.running)return null;
+    if(g.yard.done){
+      if(id===4&&g.player.use==="c")return cue("載波已穩定","留在 C，"+record,"safe");
+      return null;
+    }
+    const roster=EchoYard.rosters[id+(g.released?1:0)];
+    const count=(roster.waves>1?roster.waves+" 波 · ":"")+roster.count+" 台守衛 · "+roster.hp+" 格耐久";
+    const alert="連發 3 球冷卻 1.5 秒 · "+(mobile?"點反彈擋球":"按 X 反彈");
+    if(id===2&&g.hasOtherRole("alpha")&&!g.hasOtherRole("beta")){
+      return cue("B 東閘 · "+count,alert);
+    }
+    if(id===3&&g.goal()==="entry")return cue("入口充能 "+Math.round(g.charge*100)+"% · "+count,alert,"",g.charge);
+    if(id===4&&!g.hasOtherRole("c")){
+      if(g.time>45)return cue("C 載波 · "+count,"剩餘不足 15 秒 · 暫停可重試本輪","warn");
+      return cue("C 載波 · "+count,"先去 C，預留 15 秒迎戰 · 倒數繼續");
+    }
+    if(id===5){
+      const limit=60-g.level.reserve;
+      if(!g.opener){
+        if(g.flags.a&&!g.active("a"))return cue("A 已退位","留在踏板外，"+record);
+        return cue("C · "+count,g.active("a")?"留時間進艙，再走到「退位」 · 建議 40 秒前換手":"先到 A 開門 · 建議留 20 秒清場及出門",g.time>limit?"warn":"");
+      }
+      const release=g.opener.info.releasedAt;
+      if(!g.supplier){
+        if(g.player.use==="b")return cue("B 已供壓","站穩，"+record+"檢查時間");
+        if(g.time<release)return cue("A 退位倒數 "+(release-g.time).toFixed(1)+" 秒","先等 A 離開，再上 B · 預留 20 秒清場及出門",release>limit?"warn":"");
+        return cue("A 已退位 · 接通 B","現在上 B 供壓 · 建議 00:40 前就位",g.time>limit?"warn":"");
+      }
+      const supply=g.supplier.info.at;
+      if(supply<release-.45)return cue("兩個踏板重疊","暫停可重錄，先讓 A 退位再上 B","warn");
+      const left=60-Math.max(release,supply);
+      if(left<g.level.reserve)return cue(count,"換手後約剩 "+left.toFixed(1)+" 秒 · 暫停可重錄 "+(release>limit?"A":"B"),"warn");
+      return cue("C · "+count,g.phase===1?"留在 C，供壓後迎戰 · 清場後才會進入綠帶":"趁 A 開門進艙，先站 C 等供壓");
+    }
+    if(id===6)return schedule(g,record);
+    if(id===7&&(g.released||g.cargo==="carried"))return cue("上層 · "+count,alert);
+    return null;
+  }
+  function aimText(mobile,perspective,aim){
+    if(mobile)return "輕點守衛，或點「發球」輔助瞄準";
+    if(!perspective)return "游標指向守衛，按左鍵發球";
+    if(aim==="wait")return "金色護盾亮起，先等一下";
+    return aim==="hit"?"中央準星已變紅 · 左鍵或 F 發球":"移動滑鼠，讓中央準星變紅 · 左鍵或 F 發球";
+  }
+  globalThis.EchoLoopUI={manage,review,reviewTitle,guide,approach,aimText,role,stamp};
 })();

@@ -290,6 +290,9 @@
     for(let k=0;k<12;k++)box(-1.38+k*.25,.022,0,.065,.022,2.46,mat(0xc08755),liftBody);
     band(-.10,.036,.60,3.27,.015,.12,13,liftBody); // embedded caution stripe on the roof
     label("LIFT",0,.044,-.27,1.12,.33,{face:"floor",parent:liftBody,color:"#f1d6a9"});
+    const safe=obj(new T.RingGeometry(.94,1.045,48),new T.MeshBasicMaterial({
+      color:0x58ffac,side:T.DoubleSide,depthWrite:false}),0,.072,0,liftBody);
+    safe.rotation.x=-Math.PI/2;safe.castShadow=false;
     const ropePairs=[[-1.48,-.65],[1.28,-.65],[-1.48,1.85],[1.28,1.85]];
     const cables=group(0,0,0,live),ropes=[],cableInk=deep.clone();
     const spoolHead=group(-.12,5.39,.14);
@@ -324,13 +327,18 @@
       cv.push(0,0,0,Math.sin(a)*2.94,0,Math.cos(a)*2.94,Math.sin(b)*2.94,0,Math.cos(b)*2.94);
     }
     coneGeo.setAttribute("position",new T.Float32BufferAttribute(cv,3));coneGeo.computeVertexNormals();
-    const cone=obj(coneGeo,new T.MeshBasicMaterial({color:0xf8a463,transparent:true,opacity:.23,depthWrite:false,side:T.DoubleSide}),0,H+.046,0,live);
+    const cone=obj(coneGeo,new T.MeshBasicMaterial({color:0xff751b,transparent:true,opacity:.49,depthWrite:false,side:T.DoubleSide}),0,H+.046,0,live);
     cone.castShadow=false;
+    const coneEdge=mat(0xffb338,true);
+    for(const a of [-.48,.48])beam(0,.01,0,Math.sin(a)*2.94,.01,Math.cos(a)*2.94,.045,coneEdge,cone).castShadow=false;
+    const arc=obj(new T.RingGeometry(2.89,2.95,24,1,-Math.PI/2-.48,.96),coneEdge,0,.012,0,cone);
+    arc.rotation.x=-Math.PI/2;arc.castShadow=false;
     const V1=new T.Vector3(),V2=new T.Vector3(),up=new T.Vector3(0,1,0);
     function animate(game,clock){
       const ready=game.status==="ready",time=ready?clock:game.time;
       const ly=ready?1.52+.065*Math.sin(clock*.56):game.liftY;
       liftBody.position.y=ly;
+      safe.visible=game.lockStart!=null&&game.doorWait>0&&!game.ventUsed;
       const aboard=game.player.layer==="lift"||game.player.y>H-.2&&game.player.x<2.5;
       if(cableInk.transparent!==aboard){
         cableInk.transparent=aboard;cableInk.opacity=aboard?.14:1;
@@ -346,7 +354,8 @@
       const dr=ready?EchoSim.patrolAt(time*.35):game.drone;
       drone.position.set(dr.x,H+.88+Math.sin(time*3)*.065,dr.z);drone.rotation.y=dr.angle;
       cone.position.set(dr.x,H+.046,dr.z);cone.rotation.y=dr.angle;
-      cone.material.color.setHex(game.exposure>.25?0xff5a46:0xf8a463);
+      cone.material.color.setHex(game.exposure>.04?0xff3023:0xff751b);
+      cone.material.opacity=game.exposure>.04?.72:.49;
       return ly;
     }
     return finish({animate});

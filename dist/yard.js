@@ -17,7 +17,8 @@
   ];
   // Earliest launch, in seconds after the first wave enters. Shared with ranked playback.
   const openingDelay=[0,5,3.5,3,2.5,2,1.8,1.5,1.5];
-  const stages=["","吊車守衛","泵站巡防","入口防線","載波守衛","船塢突圍","星軌防線","核心護送","分身接應"];
+  const stages=["","吊車守衛","泵站巡防","入口防線","載波守衛","天橋突圍","碼頭防線","核心護送","分身接應"];
+  const rosters=formations.map(w=>w&&({waves:w.length,count:w.flat().length,hp:w.flat().reduce((sum,[,hp])=>sum+hp,0)}));
   // Physical fences in world coordinates, shared by the simulation and both renderers.
   // Each site has enough space to dodge while keeping the objective inside the fence.
   const bounds=[
@@ -61,6 +62,8 @@
       this.targets=[];this.nextItem=3;this.serial=0;
     }
     get remaining(){return Math.max(0,(this.total||0)-this.charge);}
+    get defeated(){return this.roster.count-this.enemies.length-this.waves.slice(this.wave+1).reduce((n,w)=>n+w.length,0);}
+    get preparation(){return this.running&&!this.wave?Math.max(0,openingDelay[this.stage]-this.elapsed):0;}
     get ratio(){return this.total?Math.min(1,this.charge/this.total):0;}
     get enemies(){return this.running?this.bots.filter(b=>b.hp>0):[];}
     get running(){return this.active&&!this.done;}
@@ -87,7 +90,7 @@
       if(g.route?.path.some(q=>!this.permits(q.x,q.z)))g.route=null;
       this.stage=g.level.id+(g.released?1:0);this.waves=formations[this.stage];
       this.policy=EchoGuards[this.stage];
-      this.total=this.waves.flat().reduce((sum,[role,hp])=>sum+hp,0);
+      this.roster=rosters[this.stage];this.total=this.roster.hp;
       this.seed=(1231+g.round*3091+Math.round(g.time/STEP)*127)>>>0;
       if(!this.depot){
         const [x,y,z]=g.level.receiver.center;
@@ -115,7 +118,7 @@
         this.confine(b);
         return b;
       });
-      this.tell(g,this.boss?"泡泡王登場 · X 反彈三連泡":wave?"第二波 · 留意金色護盾":g.released?"分身接應，保護核心！":this.depot?"護送核心，點守衛反擊":g.level.receiver.prompt);
+      this.tell(g,this.boss?"泡泡王登場 · 反彈三連泡":wave?"第二波 · 留意金色護盾":this.depot?"護送核心，留意來球":g.level.receiver.prompt);
       if(wave)this.signal("surge");
     }
     confine(b){
@@ -209,6 +212,7 @@
       if(!shot&&!this.allows(g,b))return;
       const loss=Math.min(power,b.hp);
       if(loss<=0)return;
+      if(shot)shot.applied=loss;
       b.hp-=loss;this.charge+=loss;b.flash=.18;
       this.damage.push({x:b.x,y:b.y,z:b.z,at:g.time,loss,defeated:!b.hp,direct:!!shot});
       if(echo)g.stats.echoHits++;
@@ -369,5 +373,5 @@
       });
     }
   }
-  globalThis.EchoYard={Yard,actions,cover,hidden,body,formations,bounds};
+  globalThis.EchoYard={Yard,actions,cover,hidden,body,formations,rosters,bounds};
 })();

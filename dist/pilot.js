@@ -46,7 +46,7 @@
         const north=[go("a"),clock(p.north,"在西北站守住第一拍"),go(p.swap?"d":"c"),rewind];
         const south=[go("b"),clock(p.south,"在西南站守住第一拍"),go(p.swap?"c":"d"),rewind];
         return [...(p.northFirst?[...north,...south]:[...south,...north]),go("goal"),
-          clear("保護觀測台"),wait("等分身同步後送出座標",g=>g.status==="won")];
+          clear("保護調度台"),wait("等分身同步後送出座標",g=>g.status==="won")];
       }
       case 7:return [
         go("a","站穩供電，預備開橋"),hold(p.hold),rewind,

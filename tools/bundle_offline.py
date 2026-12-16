@@ -19,6 +19,7 @@ css = re.sub(r"url\('(assets/[^']+\.woff2)'\)", lambda m: "url('" + data_uri(m[1
 css = re.sub(r"url\('(assets/[^']+\.webp)'\)", lambda m: "url('" + data_uri(m[1], "image/webp") + "')", css)
 html = html.replace('<link rel="stylesheet" href="interface.css">', "<style>" + css + "</style>")
 html = html.replace('href="assets/mark.png"', 'href="' + data_uri("assets/mark.png", "image/png") + '"')
+html = re.sub(r'src="(assets/station-[1-7]\.webp)"', lambda m: 'src="' + data_uri(m[1], "image/webp") + '"', html)
 scripts = re.findall(r'<script defer src="([^"]+)"></script>', html)
 html = re.sub(r' *<script defer src="[^"]+"></script>\n', "", html)
 licenses = "\n".join(path.read_text() for path in (

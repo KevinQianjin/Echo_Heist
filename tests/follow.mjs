@@ -479,3 +479,26 @@ test("the first ride keeps the vent quiet unless the player looks at it, includi
     assert.equal(f.ventVisible(g,true),false);
   }
 });
+
+test("an arrival from a downward view frames an actual guard once, then yields to the player",()=>{
+  for(const level of EchoCampaign.levels)for(const first of [false,true]){
+    const w=1280,h=630,{game:g,follow:f,camera}=createRig(w,h,level.id);
+    const station=level.points[level.receiver?.station||"a"];
+    Object.assign(g.player,station,{y:g.height(station.x,station.z)});
+    if(level.car)Object.assign(g.player,{x:.3,y:2,z:0,layer:"upper",walking:true});
+    f.centered=true;f.reset(first);f.resize(w,h,false);f.update(g,0);
+    f.tilt=.7;
+    const view=Object.assign(Object.create(WarehouseView.prototype),{
+      game:g,mode:first?"first":"follow",camera,follow:f,w,h,point:new THREE.Vector3()
+    });
+    if(level.car)g.route={action:"shelf",path:[level.points.shelf]};
+    g.yard.enter(g);
+    for(let i=1;i<=21;i++){
+      g.time=i/30;g.yard.advance(g,1/30);f.update(g,i/30);
+    }
+    assert.ok(view.shotAt({x:0,y:0})?.aligned,level.title+(first?" first":" chase"));
+    f.look(1,1,.08);const yaw=f.yaw,tilt=f.tilt;
+    f.update(g,.72);
+    assert.equal(f.yaw,yaw);assert.equal(f.tilt,tilt);
+  }
+});

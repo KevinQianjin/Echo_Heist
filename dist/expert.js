@@ -83,12 +83,43 @@
     resetRelay(note){this.phase=0;this.charge=0;this.hold=0;this.timer=0;this.note=note;this.say(note);}
     operate(){if(this.phase===2&&this.active("b")&&this.active("c")&&!this.active("a"))this.finish();else this.say("先完成交接，讓 B 與 C 保持通電。");}
     readout(){
-      if(this.phase===0)return {label:"載波校準",value:Math.round(this.charge*100)+"%",fill:this.charge,detail:this.note||"C 留守，只有 A 發送"};
+      if(this.phase===0)return {label:"載波校準",value:Math.round(this.charge*100)+"%",fill:this.charge,detail:this.note||
+        (this.yard.done?"留在 C 倒帶":!this.hasOtherRole("c")?"先在 C 清場，站穩倒帶":"分身守 C，你在 A 等 1.4 秒")};
       if(this.phase===1)return {label:"交接剩餘",value:this.timer.toFixed(1)+"s",fill:this.timer/4.6,detail:"A 離位，B 接手，C 持續供電"};
       return {label:"訊號已接通",value:"B + C",fill:1,detail:"穿過東閘，取走中繼晶片"};
     }
   }
   class Airlock extends ExpertMission {
+    // The A tape must end OFF the pad. Budget from the release, not the rewind.
+    get opener(){return this.tapes.find(t=>t.info?.releasedAt!=null);}
+    get supplier(){return this.tapes.find(t=>t.info?.role==="b");}
+    get nextStation(){
+      if(!this.opener)return this.flags.a?"clear":"a";
+      if(!this.supplier)return "b";
+      return this.phase===2?"goal":"gauge";
+    }
+    describeRecording(){
+      const info=super.describeRecording();
+      if(info.role==="a")return {...info,issue:"release"};
+      if(info.role!=="b"&&!this.flags.a)return info;
+      const supplying=info.role==="b";
+      let at=info.at;
+      if(!supplying){
+        at=(this.frames.findLastIndex(f=>f.use==="a")+1)*EchoSim.STEP;
+        info.releasedAt=at;info.at=at;
+      }
+      const release=supplying?this.opener?.info.releasedAt:at;
+      const supply=supplying?at:this.supplier?.info.at;
+      info.left=Math.max(0,EchoSim.DURATION-Math.max(release??0,supply??0));
+      if(release!=null&&supply!=null&&release-supply>=.45)info.issue="interlock";
+      else info.late=info.left<this.level.reserve;
+      return info;
+    }
+    rewindHint(){
+      if(!this.opener)return "先錄 A 開門和退位，讓自己有時間進入校壓艙。";
+      if(!this.supplier)return "等 A 退位再上 B，給最後一輪留 20 秒清場和出門。";
+      return "先進艙到 C，B 供壓時迎戰兩波守衛。";
+    }
     onBalloonHit(){this.say("守衛已清除，留在 C 等艙壓進入綠帶。");}
     inChamber(){const p=this.player;return p.x>-1.52&&p.x<3.0&&Math.abs(p.z)<1.68;}
     puzzle(dt){
@@ -108,7 +139,7 @@
       const rate=this.charge<.56?.14:.052;
       this.charge=clamp(this.charge+dt*(sealed?rate:-.30),0,held?.56:1);
       if(sealed&&this.yard.done&&this.near()==="gauge"&&this.charge>=.58&&this.charge<=.76){
-        this.phase=2;this.timer=3.35;this.say("鎖壓成功。外門開放 3.35 秒，立即前往逃生艙。");
+        this.phase=2;this.timer=3.35;this.say("鎖壓成功。外門開放 3.35 秒，立即前往天橋出口。");
       }
       if(this.charge>=.94)this.fail("艙壓超限","壓力升過安全帶。下次清場後站在 C，艙壓達 58% 至 76% 時會自動鎖壓。");
     }
@@ -121,7 +152,7 @@
       }else if(this.crossed)this.finish();else this.say("先從 C 鎖住艙壓，再穿過外門。");
     }
     readout(){
-      if(this.crossed)return {label:"已通過外門",value:"OPEN",fill:1,detail:"進入逃生艇"};
+      if(this.crossed)return {label:"已通過外門",value:"OPEN",fill:1,detail:"前往天橋出口"};
       if(this.phase===2)return {label:"外門剩餘",value:this.timer.toFixed(1)+"s",fill:this.timer/3.35,detail:"立即穿過外門"};
       return {label:"艙內壓力",value:Math.round(this.charge*100)+"%",fill:this.charge,band:[.58,.76],detail:this.phase===0?"A 開內門，先進艙":this.active("a")?"A 必須離開，內門才能密封":!this.active("b")?"等待 B 遠端供壓":!this.yard.done?"先擊退兩波守衛":this.returnStation?"回到 C 鎖壓":"綠帶 58–76% 自動鎖壓"};
     }
@@ -135,7 +166,59 @@
     if(t<orbit.secondEnd)return {id:"second",name:"第二拍",left:orbit.secondEnd-t};
     return {id:"send",name:"發送窗口",left:orbit.period-t};
   }
+  // Rehearse the two contact windows using absolute playback frames. An echo
+  // holds its last frame. One or both recordings can be tested, in either order.
+  function syncPlan(tapes){
+    if(!tapes.length)return null;
+    for(let cycle=0;cycle*orbit.period<EchoSim.DURATION;cycle++){
+      const base=cycle*orbit.period,beats=[];
+      for(const [start,end,pads] of [[orbit.first,orbit.firstEnd,"ab"],[orbit.second,orbit.secondEnd,"cd"]]){
+        let ticks=0,previous="";
+        for(let i=Math.round((base+start)/EchoSim.STEP);i<Math.round((base+end)/EchoSim.STEP);i++){
+          const ids=tapes.map(t=>readTape(t,i*EchoSim.STEP).use);
+          const key=ids.join("");
+          ticks=ids.every(id=>id&&pads.includes(id))&&new Set(ids).size===ids.length?(previous===key?ticks+1:1):0;
+          previous=key;
+          if(ticks*EchoSim.STEP>=.9){
+            beats.push({ids,at:(i+1-ticks)*EchoSim.STEP});break;
+          }
+        }
+        if(!beats.length)break;
+      }
+      if(beats.length===2)return {cycle,first:beats[0],second:beats[1]};
+    }
+    return null;
+  }
   class Observatory extends ExpertMission {
+    newRun(){
+      super.newRun();
+      this.sync=syncPlan(this.tapes);
+      this.recordedBeat=null;this.standing=0;this.secondReached=false;
+      const first=this.sync?.first.ids[0],second=this.sync?.second.ids[0];
+      this.from=first==="a"?"b":"a";this.to=second==="c"?"d":"c";
+    }
+    get targetCycle(){
+      if(this.sync)return this.sync.cycle;
+      if(this.recordedBeat!=null&&(this.time<this.recordedBeat*orbit.period+orbit.secondEnd||
+        this.secondReached))return this.recordedBeat;
+      return Math.floor((this.time+orbit.period-orbit.firstEnd+.9-this.standing)/orbit.period);
+    }
+    get nextStation(){
+      if(this.tapes.length===2)return "goal";
+      return this.recordedBeat===this.targetCycle&&this.time>=this.targetCycle*orbit.period+orbit.firstEnd?this.to:this.from;
+    }
+    describeRecording(){
+      const info=super.describeRecording(),draft={frames:this.frames};
+      if(this.tapes.length>=2)return info;
+      const plan=syncPlan([...this.tapes,draft]);
+      if(!plan)return {...info,issue:this.tapes.length&&syncPlan([draft])?"differentBeat":"incompleteBeat"};
+      return {...info,beat:plan.cycle,route:[plan.first.ids.at(-1),plan.second.ids.at(-1)]};
+    }
+    rewindHint(){
+      if(!this.sync)return "分身未能同步。暫停後可選擇重錄。";
+      return "第 "+(this.sync.cycle+1)+" 圈同步 · "+(this.tapes.length===2?"沿中橋前往 E，站穩兩拍。":
+        "這輪錄 "+this.from.toUpperCase()+" 換 "+this.to.toUpperCase()+"，到站後再倒帶。");
+    }
     // Preserve a valid pair of echoes during combat. Sending still requires the player on E.
     active(id){return super.active(id)||id==="goal"&&this.yard.active;}
     get sending(){
@@ -144,6 +227,12 @@
     }
     onBalloonHit(){this.say("守衛已清除，站在 E 等同步發送。");}
     puzzle(dt){
+      if(this.tapes.length<2){
+        this.standing=beat(this.time).id==="first"&&this.player.use===this.from?this.standing+dt:0;
+        if(this.standing>=.90)this.recordedBeat=Math.floor(this.time/orbit.period);
+        if(this.player.use!==this.to)this.secondReached=false;
+        else if(this.recordedBeat!=null&&this.time<=this.recordedBeat*orbit.period+orbit.secondEnd-.9)this.secondReached=true;
+      }
       if(this.phase===2&&this.active("goal")&&this.active("c")&&this.active("d")&&!this.active("a")&&!this.active("b")){
         if(this.yard.done&&this.near()==="goal"&&this.sending)this.finish();
         return;
@@ -174,9 +263,9 @@
       const b=this.phase!==2?beat(this.time):this.sending?
         {id:"send",name:"發送窗口",left:(t<orbit.first?0:orbit.period)+orbit.first-t}:
         {id:"send",name:"等待發送",left:orbit.secondEnd-t};
-      const details={wait:"先站 A、B、E",first:"A + B + E 同步 0.9 秒",transfer:"A 換到 C，B 換到 D",second:"C + D + E 同步 0.9 秒",send:!this.yard.done?"擊退所有守衛":this.returnStation?"回到 E 發送":"留在 E 自動發送"};
+      const details={wait:"到 E 等兩個分身",first:"A + B + E 同步 0.9 秒",transfer:"留在 E，等分身換位",second:"C + D + E 同步 0.9 秒",send:!this.yard.done?"擊退所有守衛":this.returnStation?"回到 E 發送":"留在 E 自動發送"};
       return {label:"第 "+(cycle+1)+" 圈 · "+b.name,value:b.left.toFixed(1)+"s",fill:(this.time%orbit.period)/orbit.period,
-        detail:this.missed?"本圈失鎖，可重試本輪保留錄影":details[b.id]};
+        detail:this.tapes.length<2?"每圈 15 秒 · 分身按原時間重播":this.missed&&cycle>=(this.sync?.cycle??0)?"錯過同步，重試本輪保留分身":details[b.id]};
     }
   }
   const relay={
@@ -193,9 +282,10 @@
     welcome:"先到 C 擊退三台守衛，留在原地倒帶。接著要在同一段錄影裡從 A 換到 B。",
     rewind:["C 的分身會重播。等載波校準完成，從 A 趕到 B 再倒帶。","確認 B 與 C 同時在線，再穿過東閘。"],
     guide:["C 必須全程有人。在 C 擊退三台守衛，完成後留在 C 倒帶，讓分身維持載波。","A 和 C 同時在線 1.4 秒後開始交接。離開 A，於 4.6 秒內在 B 站穩 0.6 秒。A、B 同時發送會造成衝突。","第二段錄影應包含整段換位，並在 B 收尾。最後一輪讓分身重演交接，自己去取晶片。"],
-    won:"中繼晶片已取得",outcome:"月台訊號已恢復。沿著線索前往中環，在雨中天橋啟動逃生艇。"
+    won:"中繼晶片已取得",outcome:"月台訊號已恢復。沿著線索前往中環，穿越雨夜天橋。"
   };
   const airlock={
+    reserve:20,
     receiver:{station:"gauge",id:"gold",center:[2.06,1.94,.78],
       prompt:"擊退兩波守衛，再站到 C 鎖壓。",success:"艙壓已鎖定。"},
     id:5,missionClass:Airlock,expert:true,title:"中環",english:"Central",district:"雨夜天橋",brief:"在雨中天橋錯開兩個分身的值守時間，在綠帶內鎖壓。",short:"錯開供壓，清場後回到 C 鎖壓。",
@@ -203,31 +293,32 @@
     platforms:[[-10.42,-3.75,-5.32,5.35],[-1.57,2.99,-1.69,1.69],[5.03,10.44,-4.46,4.56]],
     bridges:[[-3.87,-1.46,-.95,.95],[2.87,5.15,-.95,.95]],gates:[{id:"inner",x:-2.12,z:0,half:.95,wait:"等 A 開啟內門，再進入校壓艙。"},{id:"outer",x:3.32,z:0,half:.95,wait:"外門關閉，先到 C 鎖壓。"}],
     blocks:[[-9.90,-8.16,-4.97,-3.30],[6.14,9.84,-3.82,-1.30]],
-    pads:["a","b"],actions:["gauge","goal"],controls:{a:"A 內門踏板",b:"B 供壓踏板"},prompts:{a:"開啟內門",b:"供壓",gauge:"鎖住艙壓",goal:"登上逃生艇"},
+    pads:["a","b"],actions:["gauge","goal"],controls:{a:"A 內門踏板",b:"B 供壓踏板"},prompts:{a:"開啟內門",b:"供壓",gauge:"鎖住艙壓",goal:"前往天橋出口"},
     tasks:[["inside","A","進入校壓艙"],["seal","C","清場後在 C 鎖壓"],["goal","gem","通過外門"]],
-    marks:[pad("a","A","內門",-7.6,1,-2.5),pad("b","B","供壓",-4.12,1,3.23),pad("clear","shield","退位",-5.05,.61,-.71),pad("gauge","C","鎖壓",.58,2.38,-.72),pad("goal","gem","逃生艇",8.24,2.52,.88)],
-    welcome:"先錄 A 開門，再走到「退位」才倒帶。留夠時間讓下一輪的自己進艙。",
+    marks:[pad("a","A","內門",-7.6,1,-2.5),pad("b","B","供壓",-4.12,1,3.23),pad("clear","shield","退位",-5.05,.61,-.71),pad("gauge","C","鎖壓",.58,2.38,-.72),pad("goal","gem","天橋出口",8.24,2.52,.88)],
+    welcome:"先錄 A 開門，再走到「退位」才倒帶。建議留 20 秒應付兩波守衛與出門。",
     rewind:["第二段錄影可先在起點等候，讓 A 有時間退位，再走上 B 供壓。","現在進艙等分身換手。清場後站在 C，綠帶內自動鎖壓。"],
     guide:["A 控制內門。錄影時踏上 A，留出進艙時間，再點退位或自行走開。若錄影停在 A，內門會一直開著。","另錄一段延遲踏上 B 的動作。最後一輪先到 C，人在艙內時 A、B 同時運作會觸發互鎖。","在 C 迎戰兩波守衛。戰鬥期間艙壓最高為 56%。清場後站回 C，艙壓進入 58–76% 綠帶時會自動鎖壓。請在 3.35 秒內穿過外門。"],
-    won:"逃生艇已離塢",outcome:"艇上的星圖少了一組座標。下一站是葵青碼頭的觀測台。"
+    won:"雨夜天橋已通過",outcome:"天橋的訊號指向葵青碼頭。前往調度台補上缺失的座標。"
   };
   const observatory={
     receiver:{station:"goal",id:"blue",center:[5.03,3.94,.09],
-      prompt:"擊退守衛，回到 E 自動發送。",success:"星圖已送出。"},
-    id:6,ramp,missionClass:Observatory,expert:true,highDeck:true,title:"葵青碼頭",english:"Kwai Tsing",district:"貨櫃調度",brief:"在吊機下換位，讓分身同步送出星圖座標。",short:"錄下兩次換位，抓準時機擊退守衛。",
+      prompt:"擊退守衛，回到 E 自動發送。",success:"貨櫃座標已送出。"},
+    id:6,ramp,missionClass:Observatory,expert:true,highDeck:true,title:"葵青碼頭",english:"Kwai Tsing",district:"貨櫃調度",brief:"在吊機下換位，讓分身同步送出貨櫃座標。",short:"錄下兩次換位，抓準時機擊退守衛。",
     spawn:pt(-8.42,.06),points:{a:pt(-6.93,-3.10),b:pt(-7.05,3.33),c:pt(1.22,-3.18),d:pt(1.30,3.20),goal:pt(7.86,.36)},
     platforms:[[-10.40,-4.42,-5.20,5.27],[6.08,10.43,-3.00,3.13]],
     bridges:[[-4.54,2.62,-4.22,-2.11],[-4.54,2.62,2.12,4.25],[-4.54,6.21,-.89,.89]],
     gates:[],blocks:[[-10.04,-8.32,-4.92,-3.62],[8.52,10.06,-2.82,-1.28]],
-    pads:["a","b","c","d","goal"],actions:["goal"],controls:{a:"A 西北站",b:"B 西南站",c:"C 東北站",d:"D 東南站",goal:"E 觀測台"},
+    pads:["a","b","c","d","goal"],actions:["goal"],controls:{a:"A 西北站",b:"B 西南站",c:"C 東北站",d:"D 東南站",goal:"E 調度台"},
     prompts:{a:"校準 A",b:"校準 B",c:"校準 C",d:"校準 D",goal:"發送座標"},
-    tasks:[["first","A","捕捉第一拍"],["second","D","捕捉第二拍"],["goal","E","擊退守衛發送座標"]],
+    tasks:[["first","A","錄下 A 換 C"],["second","B","錄下 B 換 D"],["goal","E","守住 E，清場發送"]],
     marks:[pad("a","A","西北",-6.93,.96,-3.10),pad("b","B","西南",-7.05,.96,3.33),pad("c","C","東北",1.22,.96,-3.18),pad("d","D","東南",1.30,.96,3.20),pad("goal","E","發送台",7.86,4.59,.08)],
     welcome:"每圈 15 秒。錄下 A 換 C、B 換 D 的兩段動作，最後自己守 E。",
-    rewind:["錄第二段換位。用同一個星軌節拍，讓分身準時抵達。","這一輪前往 E 守住兩拍，清場後回到 E 等待發送。"],
+    rewind:["錄第二段換位。用同一個調度節拍，讓分身準時抵達。","這一輪前往 E 守住兩拍，清場後回到 E 等待發送。"],
     guide:["每 15 秒一圈。第一拍是圈內第 5.0 至 7.4 秒，A、B、E 需一起站穩 0.9 秒。你可以單獨錄下自己的部分。","第一拍過後換位。第 10.8 至 13.4 秒改由 C、D、E 同步 0.9 秒，A、B 必須空出。第一拍鎖定後，離開 E 閃避也能維持同步。","用兩段錄影分別完成 A 到 C、B 到 D。最後自己站上 E，第一拍鎖定後迎戰五台守衛。第二拍鎖定後，讓分身留在 C、D。擊退守衛後回到 E，第 13.4 秒至下一圈第 5 秒會自動發送。若錯過，保持同步就能等下一次。"],
-    won:"星圖座標已送出",outcome:"六座站點重新接通。返航訊號指向維港海旁的轉運倉。"
+    won:"貨櫃座標已送出",outcome:"六座站點重新接通。返航訊號指向維港海旁的轉運倉。"
   };
   levels.push(relay,airlock,observatory);
   EchoCampaign.ExpertMission=ExpertMission;EchoCampaign.expertAltitude=alt;EchoCampaign.orbitBeat=beat;
+  EchoCampaign.orbit=orbit;EchoCampaign.syncPlan=syncPlan;
 })();

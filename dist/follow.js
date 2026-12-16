@@ -10,15 +10,15 @@
   const course=(g,first)=>g.released?1.38:g.hasOperator?1.47:first?.48:.32;
   class FollowCamera {
     static objective(game){
-      const {level:l,round,phase,player}=game;
+      const {level:l,phase,player}=game;
       if(game.returnStation)return game.returnStation;
       if(l.id===1){
         if(game.ventUsed)return "core";
         if(game.goal()!=="crane"&&player.layer==="ground")return "lift";
+        if(game.lockStart!=null&&game.doorWait>0&&player.layer==="upper")return "lift";
       }
-      if(l.id===4)return round===1?"c":round===2?(phase?"b":"a"):"goal";
-      if(l.id===5)return round===1?(game.flags.a?"clear":"a"):round===2?"b":phase===2?"goal":"gauge";
-      if(l.id===6)return round===1?(game.flags.a?"c":"a"):round===2?(game.flags.b?"d":"b"):"goal";
+      if(l.id===4)return !game.hasOtherRole("c")?"c":!game.hasOtherRole("b")?(phase?"b":"a"):"goal";
+      if(l.id===5||l.id===6)return game.nextStation;
       return game.goal();
     }
     static heading(id){return bearings[id]??home;}
@@ -73,7 +73,7 @@
       this.tilt=first ? .22 : .31;
       this.drag=null;
       this.orbit=null;this.manualRoute=null;
-      this.relayTarget=null;this.frameRelay=false;this.awaitStop=null;
+      this.relayTarget=null;this.frameRelay=false;this.awaitStop=null;this.entryFocus=null;
       this.clearance=0;
       this.route=null;this.centering=null;
       this.shoulder=0;this.extra=0;this.rise=0;this.escort=0;
@@ -355,6 +355,37 @@
       this.yaw+=wrap(Math.atan2(to.x-p.x,p.z-to.z)-this.yaw)*easing;
       this.tilt+=(.24-this.tilt)*easing;
     }
+    // One short framing move. Resolve the shoulder offset and the lens's shifted
+    // optical centre against a single visible guard, then leave the view alone.
+    frameEntry(g,dt,snap){
+      const y=g.yard,p=g.player;
+      if(!this.centered||!g.shotTarget||y.elapsed>1.25)return;
+      if(this.entryFocus!==y){
+        this.entryFocus=y;
+        this.frameRelay=!this.drag&&!this.orbit&&!this.panX&&!this.panY;
+        this.centering=null;this.subject=null;
+      }
+      if(!this.frameRelay||this.orbit||this.drag||g.shots.length)return;
+      if(p.walking&&!g.route&&!this.subject)return;
+      if(!this.subject){
+        this.subject=y.pick(g);this.focusAt=y.elapsed;
+        if(!this.subject)return;
+      }
+      const b=this.subject;
+      if(!b.hp||y.elapsed-this.focusAt>.72||y.wave){this.frameRelay=false;return;}
+      const dx=b.x-p.x,dz=b.z-p.z,dist=Math.hypot(dx,dz);
+      const side=this.first?0:this.depot&&this.narrow?.57:.84;
+      const yaw=Math.atan2(dx,-dz)-Math.asin(clamp(side/Math.max(.1,dist),0,.74));
+      const k=snap||this.reduced?1:1-Math.exp(-dt*10);
+      this.yaw+=wrap(yaw-this.yaw)*k;
+      const eye=this.camera.position;
+      const offset=Math.atan((2*this.centerY/this.h-1)*Math.tan(this.camera.fov*Math.PI/360));
+      const pitch=this.first?Math.atan2(p.y+1.62-b.y,dist):
+        Math.atan2(eye.y-b.y,Math.hypot(eye.x-b.x,eye.z-b.z))+offset;
+      // Detector gates and overhead structures can raise the boom independently
+      // of the input tilt. Correct the actual lens angle, including that lift.
+      this.pitchBy((pitch+(snap?-this.tilt:this.camera.rotation.x))*k);
+    }
     update(game,clock){
       const p=game.player,camera=this.camera;
       const snap=this.run!==game.frames||this.ventUsed!==game.ventUsed;
@@ -399,13 +430,15 @@
       }
       if(this.depot){
         this.steer(game,dt);
+        this.frameEntry(game,dt,snap);
         if(this.first)this.eyeView(game,dt);
         else this.chase(game,dt,snap);
         return;
       }
       this.steer(game,dt);
       // Frame the receiver once on arrival. Any camera input returns control to the player.
-      const id=game.shotTarget;
+      this.frameEntry(game,dt,snap);
+      const id=this.centered?null:game.shotTarget;
       if(id!==this.relayTarget){
         this.relayTarget=id;this.frameRelay=!!id&&!this.drag&&!this.orbit&&!this.panX&&!this.panY;
         if(id)this.centering=null;
@@ -420,7 +453,7 @@
         if(!id||game.yard!==this.awaitStop||game.yard.elapsed>1.2||this.drag||this.orbit)this.awaitStop=null;
         else if(!p.walking&&!game.route){this.frameRelay=true;this.awaitStop=null;}
       }
-      if(this.frameRelay&&!this.orbit){
+      if(!this.centered&&this.frameRelay&&!this.orbit){
         const focus=game.yard.center,dx=focus.x-p.x,dz=focus.z-p.z;
         // The reactor gate stands immediately to the right of its firing station.
         const offset=this.first?0:this.centered?-Math.asin(Math.min(.6,.84/Math.hypot(dx,dz))):(game.level.receiver?.yawOffset??-.28);
