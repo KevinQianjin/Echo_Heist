@@ -71,7 +71,7 @@
     function finish(){
       show("subtitle","");
       done=true;release();
-      $("finish").hidden=false;show("next",nextName);
+      $("finish").hidden=false;show("next-name",nextName);
       show("result",s.short?"練習完成":"新晉特工");
       const list=$("results");list.replaceChildren();
       for(const [k,title] of A.awards){
@@ -174,7 +174,11 @@
       if(s.orbit)hint=touchOrbit?touch?"再點一下環顧回位":"再按 Q 回到身後":touch?"再點一下環顧回位":"放開右鍵回到身後";
       show("hint",hint);show("keys",guide);
       show("subtitle",now<capEnd?"奶龍　"+caption:"");
-      show("audio",mixer.muted?"聲音關":"聲音開");
+      const audio=$("audio"),enabled=String(!mixer.muted);
+      if(audio.getAttribute("aria-pressed")!==enabled){
+        audio.setAttribute("aria-pressed",enabled);
+        show("audio-state",mixer.muted?"聲音關":"聲音開");
+      }
       show("lock",touch?"":mouse.alt?"放開 Alt 返回訓練":mouse.retry?"點一下場景重新鎖定滑鼠":
         mouse.fallback?"視窗內轉向　J / L 左右　I / K 高低　C 對準":"Esc 暫停　Alt 選單");
       $("unlock").hidden=now>awardEnd;

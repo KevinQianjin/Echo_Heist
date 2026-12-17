@@ -243,15 +243,21 @@ test("first-person and shoulder controls keep all available markers distinct acr
   }
 });
 
-test("station labels clear the live mission, countdown, tools and timeline in both aiming views",()=>{
-  const {game,follow}=createRig(1440,810,1);
-  const buttons=game.level.marks.map(()=>({style:{},classList:{toggle(){}}}));
-  const boxes=[
+for(const [w,h,boxes] of [
+  [1440,810,[
     {left:32,right:392,top:27,bottom:195},
     {left:566,right:874,top:27,bottom:90},
     {left:1090,right:1408,top:27,bottom:91},
     {left:396,right:1044,top:681,bottom:783}
-  ];
+  ]],
+  [390,844,[
+    {left:16,right:83,top:680,bottom:747}, // joystick after turning away from A
+    {left:10,right:380,top:762,bottom:835},
+    {left:257,right:380,top:684,bottom:744}
+  ]]
+])test(`station labels clear the HUD and touch controls in both aiming views at ${w}×${h}`,()=>{
+  const {game,follow}=createRig(w,h,1);
+  const buttons=game.level.marks.map(()=>({style:{},classList:{toggle(){}}}));
   for(const first of [true,false]){
     follow.reset(first);
     for(let i=0;i<16;i++){

@@ -193,9 +193,9 @@
   position:relative;isolation:isolate;flex:auto;border:none;border-radius:28px;min-height:48px;padding:9px 17px;
   color:#f6faff;background:transparent;font-size:15px;font-weight:650;line-height:1.4
 }
-#panel-actions .fh-coat{position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:#273f59}
+.fh-coat{position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;overflow:clip;background:#273f59}
 #panel-actions button:first-child{color:#142034}
-#panel-actions button:first-child .fh-coat{background:#ffcd6f}
+#panel-actions button:first-child .fh-coat,#academy .ac-main .fh-coat{background:#ffcd6f}
 #panel-actions button:focus-visible{outline:2px solid #96fff6;outline-offset:3px}
 #panel :is(.level-option,.cast-list button,.quiz-choice,.quiz-secondary,.quiz-fold,.quiz-switch,.record-tabs button,.tape-list,.late-box,.quiz-feedback,.volume-mix,.guide-list){border-radius:15px}
 #panel :is(input:not([type=checkbox],[type=range]),textarea,select){border-radius:12px;min-height:44px}
@@ -205,7 +205,22 @@
 #panel :is(.cast-list button,.quiz-choice,.quiz-secondary,.level-option,.record-tabs button,.quiz-switch,.quiz-field select,.quiz-field textarea,.quiz-field input,.quiz-fold,.tape-row button){
   background:#001c3b4d;border-color:#a6ddff57;color:#f5fbff
 }
-#panel .quiz-field option{color:#f5fbff;background:#0b2a45}
+#panel .board-filters{display:grid;grid-template-columns:1.16fr .8fr 1.36fr;gap:12px;margin-block:18px}
+#panel .board-filter{font-size:14px;font-weight:600;color:#d4ebff;gap:6px}
+#panel .board-filter :is(select,input){
+  min-height:44px;padding-inline:10px;background:#001c3b55;color:white;
+  border:1px solid #a6ddff66;font-size:15px
+}
+#panel .board-filter select:hover{border-color:#8ffaff}
+#panel .board-filter :focus-visible{outline:2px solid #91f3ee;outline-offset:2px}
+#panel .panel-inner .record-note{font-size:14px;line-height:1.6;color:#d6e8f7}
+#panel .panel-inner .board-empty{padding:12px 0 5px}
+@media(max-width:570px){
+  #panel .board-filters{grid-template-columns:1.28fr 1fr;gap:10px}
+  #panel .board-filter:last-child{grid-column:1/-1}
+  #panel .board-filter :is(select,input){padding-inline:5px;font-size:14px}
+}
+#panel .board-filter option,#panel .quiz-field option{color:#f5fbff;background:#0b2a45}
 #panel .quiz-fold summary{border-radius:inherit;background:transparent}
 #panel :is(.cast-list button,.quiz-choice,.quiz-secondary,.level-option,.record-tabs button,.tape-row button):is(:hover,:focus-visible):enabled{
   background:#70ebff24;border-color:#8ffaff
@@ -226,7 +241,7 @@
 #trailer-player{border:0;border-radius:24px;background:#08192b}
 #trailer-player .trailer-top{position:relative;border-radius:24px 24px 0 0}
 @media(prefers-reduced-motion:reduce){
-  .fh-sheet,.fh-sheet *,.fh-sheet canvas,#field-ui *{transition:none!important;animation:none!important}
+  .fh-sheet,.fh-sheet *,.fh-sheet canvas,#field-ui *,#ac-hud *{transition:none!important;animation:none!important}
 }
 
 /* Keep a dark base while the kit initializes, or when WebGL 2 isn't available. */
@@ -261,6 +276,7 @@
   #field-ui{--fh-side:28vw;--fx:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));--fy:max(10px,env(safe-area-inset-top));--fb:max(10px,env(safe-area-inset-bottom));--fh-bh:78px;font-size:14px}
   #field-ui .fh-tools{padding:3px;gap:0}
   #field-ui .fh-tools button{padding:0;width:44px}
+  #field-ui .fh-tools kbd{display:none}
   #field-ui .fh-tools button>span:not(#fh-speaker),.fh-tools [role=separator],#field-ui .fh-clock>span{display:none}
   #field-ui .fh-clock{min-height:50px;padding:5px 16px;gap:8px}
   #clock{font-size:30px}
@@ -422,12 +438,19 @@
   .fh-vitals>div:last-of-type svg{display:none}
 }
 
-/* The lens alone is translucent, keeping ink and progress indicators opaque.
-   The original engine bends the backdrop. The live game remains visible between its snapshots. */
+/* Keep text and progress indicators opaque on bright scenery. */
 #field-ui :is(button,[data-glass-host]):not(.eh-gold),.fh-sheet,#academy .ac-copy,#port .port-info{text-shadow:0 1px 3px #001122,0 0 6px #001735c0}
-#field-ui [data-glass-ready]>canvas[aria-hidden],.fh-backplate[data-glass-ready]>canvas[aria-hidden]{opacity:.74}
-#field-ui :is(.fh-instruction,.fh-notice,#fh-options)[data-glass-ready]>canvas[aria-hidden]{opacity:.90}
-#field-ui [data-glass-host]:not([data-glass-ready],.eh-gold),.fh-backplate[data-glass-host]:not([data-glass-ready]),.fh-sheet[data-glass-host]:not([data-glass-ready]){background-color:rgb(0 31 63 / var(--glass-card-tint-dark,46%))}
+/* Only the lens gets opacity. Blend with the browser's current frame, even
+   when the renderer is WebGL and there is no readable previous frame. */
+:is(#field-ui,#ac-hud) [data-glass-host]:not(.eh-gold),.fh-backplate[data-glass-host]{
+  --cover:var(--glass-card-tint-dark,42%);
+  background-color:rgb(0 34 70 / var(--cover));
+  -webkit-backdrop-filter:blur(var(--glass-card-blur,3px)) saturate(1.16)!important;
+  backdrop-filter:blur(var(--glass-card-blur,3px)) saturate(1.16)!important
+}
+:is(#field-ui,#ac-hud) [data-glass-ready]:not(.eh-gold)>canvas[aria-hidden],
+.fh-backplate[data-glass-ready]>canvas[aria-hidden]{opacity:var(--cover)}
+.fh-sheet[data-glass-host]:not([data-glass-ready]){background-color:rgb(0 31 63 / var(--glass-card-tint-dark,64%))}
 .fh-sheet :is(button,textarea,input,select),#field-ui .eh-gold{text-shadow:none}
 #field-ui .fh-ammo button{white-space:nowrap}
 #field-ui .fh-vitals{font-variant-numeric:tabular-nums}
@@ -439,4 +462,84 @@
 @media(max-width:680px) and (orientation:portrait){
   #field-ui .fh-ammo{width:47%;font-size:13px}
   #field-ui #relay-fire svg{width:17px}
+}
+
+/* Academy controls are mounted with the same kit as the field HUD. */
+#game-shell:has(+ #academy:not([hidden])) :is(#dispatch,#field-ui){display:none}
+#academy .ac-main{position:relative;isolation:isolate;overflow:clip}
+#academy .ac-copy{background:transparent;padding-top:12px}
+#academy .ac-dialog .fh-backplate{--glass-card-tint-dark:65%}
+#ac-hud{
+  --ax:max(2.5vw,env(safe-area-inset-left),env(safe-area-inset-right),12px);
+  --at:max(3.5dvh,env(safe-area-inset-top),12px);
+  --ab:max(4dvh,env(safe-area-inset-bottom),12px);
+  position:absolute;inset:0;z-index:5;pointer-events:none;color:#f5fbff;
+  text-shadow:0 1px 4px #001426,0 0 7px #00142ad6;font:600 16px/1.4 var(--sans)
+}
+#ac-hud .ac-top{position:absolute;inset:var(--at) var(--ax) auto;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#ac-hud .ac-lesson{padding:13px 20px 17px;border-radius:23px;min-width:0}
+.ac-lesson small{justify-content:flex-start;color:#99f2ec;letter-spacing:.09em}
+.ac-lesson h2{font-size:clamp(20px,2vw,27px);margin:4px 0 12px;line-height:1.28}
+#ac-hud .ac-tools,#ac-hud .ac-touch-tools{padding:4px;pointer-events:auto;gap:1px;color:#f5fbff}
+#ac-hud button{pointer-events:auto;text-shadow:inherit}
+#ac-hud .ac-tools button,#ac-hud #ac-pad button{
+  min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;
+  gap:6px;padding:0 13px;border:none;background:transparent;border-radius:22px;white-space:nowrap
+}
+#ac-hud button:hover{color:#a2fff4}
+#ac-hud button:focus-visible{outline:2px solid #91f3ee;outline-offset:2px}
+#ac-hud .ac-tools svg{width:19px;height:19px}
+#ac-audio[aria-pressed=true] svg:last-of-type,#ac-audio[aria-pressed=false] svg:first-of-type{display:none}
+#ac-hud :is(.ac-lock,.ac-unlock,.ac-guidance){position:absolute;left:50%;transform:translateX(-50%);text-align:center}
+#ac-hud .ac-lock,#ac-hud .ac-unlock{width:max-content;max-width:94%;padding:10px 17px;font-size:14px;line-height:1.4}
+#ac-hud .ac-lock{top:calc(var(--at) + 6px);max-width:calc(100% - 2 * var(--ax) - 570px)}
+#ac-hud .ac-unlock{top:calc(var(--at) + 76px);color:#ffe395}
+.ac-lock:has(#ac-lock:empty),.ac-unlock:has(#ac-unlock[hidden]),.ac-touch-tools:has(#ac-pad:empty){display:none}
+#ac-hud .ac-guidance{bottom:var(--ab);width:min(calc(100% - 340px),600px);text-wrap:balance}
+#ac-subtitle{margin:0 auto 12px;color:#fff4d9;text-shadow:0 1px 5px #000,0 0 12px #000;font-weight:650}
+#ac-hint{display:block;font-size:clamp(18px,1.55vw,22px);color:white}
+#ac-keys{font-size:15px;color:#b6f9fe;line-height:1.5;margin-top:4px}
+#ac-hud .ac-brief{padding:13px 17px 15px;border-radius:24px}
+#ac-hud .ac-touch-tools,#ac-hud #ac-intro-skip{position:absolute;right:var(--ax);bottom:var(--ab)}
+#ac-hud #ac-intro-skip{border:0;border-radius:30px;color:#fff;min-height:46px;padding:0 19px}
+#ac-pad{display:flex}
+@media(max-width:1040px){
+  #ac-hud .ac-tools button{padding-inline:10px}
+  #ac-hud .ac-lesson{padding:11px 15px 13px}
+  #ac-hud .ac-lock{max-width:calc(100% - 2 * var(--ax) - 505px)}
+  #ac-pad{flex-direction:column}
+  #ac-hud .ac-guidance{width:calc(100% - 276px)}
+}
+@media(max-width:940px){
+  #ac-hud .ac-lock{top:calc(var(--at) + 61px);max-width:calc(100% - 2 * var(--ax) - 215px);left:auto;right:var(--ax);transform:none}
+  #ac-hud .ac-unlock{top:calc(var(--at) + 124px)}
+}
+@media(max-width:720px),(max-height:520px){
+  #ac-hud{--at:max(8px,env(safe-area-inset-top));--ab:max(9px,env(safe-area-inset-bottom));--ax:max(9px,env(safe-area-inset-left),env(safe-area-inset-right))}
+  #ac-hud .ac-lesson{padding:8px 12px 10px;border-radius:18px}
+  #ac-hud .ac-lesson h2{font-size:18px;margin:3px 0 6px}
+  #ac-hud .ac-lesson small{font-size:12px;letter-spacing:0}
+  #ac-hud .ac-tools svg{display:none}
+  #ac-hud .ac-tools button{padding:0 7px;font-size:14px}
+  #ac-hud .ac-brief{padding:8px 12px;border-radius:18px}
+  #ac-hint{font-size:16px}
+  #ac-keys,#ac-subtitle{font-size:14px}
+  #ac-subtitle{margin-bottom:6px}
+  #ac-hud .ac-guidance{width:calc(100% - 240px)}
+  #ac-stick{left:max(12px,env(safe-area-inset-left))}
+  #ac-hud #ac-intro-skip{padding-inline:13px;font-size:14px}
+}
+@media(max-width:600px) and (orientation:portrait){
+  #ac-hud .ac-guidance{width:calc(100% - 2 * var(--ax));bottom:calc(var(--ab) + 112px)}
+  #academy[data-lesson="0"] #ac-hud .ac-guidance{bottom:calc(var(--ab) + 65px)}
+  #ac-hud #ac-intro-skip{left:50%;right:auto;transform:translateX(-50%)}
+  #ac-hud .ac-lock{top:calc(var(--at) + 92px);max-width:95%;padding:6px 10px;font-size:13px}
+  #ac-hud .ac-unlock{top:calc(var(--at) + 142px)}
+  #ac-pad{flex-direction:row}
+  #ac-stick{bottom:max(12px,3svh)}
+  #ac-hud #ac-progress{width:100%}
+}
+@media(max-height:520px){
+  #ac-hud .ac-lock{display:none}
+  #ac-hud .ac-unlock{top:var(--at)}
 }

@@ -83,10 +83,10 @@
     const controls=el("div","board-filters");
     const stage=filter("關卡","rank-level",EchoCampaign.levels.map(l=>[l.id,l.id+" · "+l.title]),initialLevel);
     const mode=filter("模式","rank-mode",Object.entries(R.modes),initialMode);
-    controls.append(stage.wrap,mode.wrap);
     const edition=filter("玩法","rank-edition",[["current","守衛行動"],["yard","貨櫃對戰 · 舊版"],["bridge","雙色光橋 · 舊版"],["relay","光球接力 · 舊版"],["legacy","原版紀錄"]],"current");
     const content=el("div","board-content");content.setAttribute("aria-live","polite");
-    body.append(controls,edition.wrap,el("p","record-note","每人每關保留一筆最佳成績。總行動時間越短排名越前，同時則比較重試次數，兩者相同並列。暫停和答題不計時。"),content);
+    controls.append(stage.wrap,mode.wrap,edition.wrap);
+    body.append(controls,el("p","record-note","每人每關保留一筆最佳成績。總行動時間越短排名越前，同時則比較重試次數，兩者相同並列。暫停和答題不計時。"),content);
     let generation=0;
     const hosted=online();
     function personal(best){

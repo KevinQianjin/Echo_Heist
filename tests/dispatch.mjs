@@ -31,10 +31,10 @@ test("single-file play includes the selection screen, field controls, dialogs, c
     const blocks=Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]);
     const dispatch=blocks.find(code=>code.includes("var EchoDispatch="));
     assert.ok(dispatch);
-    for(const id of ["dispatch","field-ui","field-modals","panel"]){
+    for(const id of ["dispatch","field-ui","field-modals","panel","ac-hud","ac-next-name"]){
       assert.ok(html.includes('id="'+id+'"'),id);
     }
-    for(const id of ["fh-details","fh-event","fh-reload","fh-options","fh-sheet"]){
+    for(const id of ["fh-details","fh-event","fh-reload","fh-options","fh-sheet","ac-audio-state","ac-intro-skip","ac-brief","ac-pad","touch-move"]){
       assert.ok(dispatch.includes(id),id);
     }
     for(const name of ["trailer-hero",...Array.from({length:7},(_,i)=>"station-"+(i+1))]){

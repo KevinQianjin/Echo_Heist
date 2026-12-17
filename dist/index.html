@@ -138,23 +138,11 @@
    <div id="ac-stage" hidden>
      <canvas id="ac-sky" aria-hidden="true"></canvas>
      <div id="ac-field" tabindex="-1" aria-label="維港天台，移動滑鼠轉向，按 Esc 暫停"></div>
-     <div class="ac-top">
-       <div><small id="ac-count"></small><h2 id="ac-title"></h2><div id="ac-progress"></div></div>
-       <nav><button id="ac-audio"></button><button id="ac-pause">暫停</button><button id="ac-home">選關</button></nav>
-     </div>
-     <div id="ac-lock"></div>
+     <div id="ac-hud" class="dark"></div>
      <div id="ac-marker"></div>
      <div id="ac-sight" aria-hidden="true"></div>
      <div id="ac-fx"></div>
-     <div id="ac-unlock" role="status" hidden></div>
-     <div class="ac-guidance">
-       <div id="ac-subtitle"></div>
-       <b id="ac-hint" role="status"></b>
-       <div id="ac-keys"></div>
-     </div>
      <div id="ac-stick" aria-label="移動搖桿"><i></i></div>
-     <div id="ac-pad"></div>
-     <button id="ac-intro-skip">略過開場</button>
      <div id="ac-menu" class="ac-overlay" hidden>
        <div class="ac-dialog"><div class="ac-kicker">TRAINING ACADEMY</div><h2>訓練暫停</h2>
        <button class="ac-main" id="ac-resume">繼續訓練</button>
@@ -166,7 +154,7 @@
          <h2 id="ac-result">訓練完成</h2>
          <p id="ac-feedback"></p>
         <div id="ac-results"></div>
-         <button class="ac-main" id="ac-next">前往 01 彩虹邨</button>
+         <button class="ac-main" id="ac-next"><span id="ac-next-name">前往 01 彩虹邨</span></button>
          <button class="ac-link" id="ac-map">返回香港地圖</button>
        </div>
      </div>

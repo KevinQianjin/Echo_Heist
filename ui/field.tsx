@@ -19,7 +19,10 @@ import {GlassDialog, GlassDialogContent} from './liquid-glass/glass-dialog'
 import {GlassLayer} from './liquid-glass/glass-layer'
 
 const optics = {tintColor:'#002348',saturation:1.35}
-const pane = {optics, tint:.46, blur:3}
+// A 3D frame must never be baked into the glass. The kit's tinted material
+// draws only the lens. Browser compositing below it follows the actual scene,
+// including WebGL canvases that discard their drawing buffer after each frame.
+const pane = {material:'tinted' as const, tint:.46, blur:3}
 const glyphs = {
   home:Home03Icon, play:PlayIcon, pause:PauseIcon, rewind:RewindIcon, screen:MaximizeScreenIcon,
   help:HelpCircleIcon, muted:VolumeMute01Icon, sound:VolumeHighIcon, close:Cancel01Icon,
@@ -29,7 +32,7 @@ const glyphs = {
 
 function Controls(){
   return <>
-    <Group material="clear" className="fh-tools" size="lg" tint={.39} aria-label="行動控制">
+    <Group material="tinted" className="fh-tools" size="lg" tint={.39} aria-label="行動控制">
       <Item id="home" aria-label="返回首頁" title="返回首頁，結束本次行動"><Icon icon={Home03Icon}/></Item>
       <Item id="yard-retry" title="暫停並確認重試本輪，保留分身" aria-label="重試本輪" hidden>
         <Icon icon={RefreshCcwIcon}/><span>重試</span><kbd>R</kbd>
@@ -111,14 +114,14 @@ function Explore(){
       </GlassCard>
       <Timeline/>
       <div className="fh-actions">
-        <GlassButton id="relay-cheer" size="lg" tint={.39} pull={false} hidden>賣萌 <kbd>C</kbd></GlassButton>
-        <GlassButton id="primary" size="lg" tint={.44} pull={false} title="記錄並倒帶（R）">
+        <GlassButton material="tinted" id="relay-cheer" size="lg" tint={.39} pull={false} hidden>賣萌 <kbd>C</kbd></GlassButton>
+        <GlassButton material="tinted" id="primary" size="lg" tint={.44} pull={false} title="記錄並倒帶（R）">
           <Icon icon={RewindIcon}/><span><span className="fh-record">記錄並</span>倒帶</span><kbd>R</kbd>
         </GlassButton>
         <GlassButton id="touch-use" material="tinted" className="eh-gold" size="lg" pull={false} hidden>互動</GlassButton>
       </div>
-      <GlassButton id="fast-wait" size="lg" tint={.39} pull={false} hidden><kbd>T</kbd>按住加速等待 <b>×4</b></GlassButton>
-      <GlassButton id="station-return" size="lg" tint={.39} pull={false} hidden>返回機關 <kbd>E</kbd></GlassButton>
+      <GlassButton material="tinted" id="fast-wait" size="lg" tint={.39} pull={false} hidden><kbd>T</kbd>按住加速等待 <b>×4</b></GlassButton>
+      <GlassButton material="tinted" id="station-return" size="lg" tint={.39} pull={false} hidden>返回機關 <kbd>E</kbd></GlassButton>
     </div>
   </>
 }
@@ -140,7 +143,7 @@ function Battle(){
       <div id="yard-aim"/><div id="yard-opening" hidden/><div id="yard-alert" aria-live="polite"/>
     </GlassCard>
     <div id="yard-bearing" hidden><i aria-hidden/>後方來球</div>
-    <Group material="clear" className="fh-skills" size="lg" tint={.4} aria-label="戰鬥招式">
+    <Group material="tinted" className="fh-skills" size="lg" tint={.4} aria-label="戰鬥招式">
       <Item data-yard="jump"><kbd>Space</kbd>跳躍</Item>
       <Item data-yard="roll"><kbd>Z</kbd>翻滾</Item>
       <Item data-yard="reflect"><kbd>X</kbd>反彈</Item>
@@ -153,6 +156,34 @@ function Battle(){
       <div id="yard-heat"/>
     </GlassCard>
   </section>
+}
+
+// Keep the academy's stable DOM targets for its camera, speech and touch handlers.
+function AcademyHUD(){
+  return <>
+    <div className="ac-top">
+      <GlassCard {...pane} className="ac-lesson">
+        <small id="ac-count"/><h2 id="ac-title"/><div id="ac-progress"/>
+      </GlassCard>
+      <Group className="ac-tools" material="tinted" size="lg" aria-label="訓練控制">
+        <Item id="ac-audio" aria-label="訓練音效"><Icon icon={VolumeHighIcon}/><Icon icon={VolumeMute01Icon}/><span id="ac-audio-state"/></Item>
+        <Split/>
+        <Item id="ac-pause"><Icon icon={PauseIcon}/>暫停</Item>
+        <Split/>
+        <Item id="ac-home"><Icon icon={Home03Icon}/>選關</Item>
+      </Group>
+    </div>
+    <GlassCard {...pane} className="ac-lock rounded-full"><span id="ac-lock"/></GlassCard>
+    <GlassCard {...pane} className="ac-unlock rounded-full"><span id="ac-unlock" role="status" hidden/></GlassCard>
+    <div className="ac-guidance">
+      <div id="ac-subtitle"/>
+      <GlassCard {...pane} tint={.54} className="ac-brief">
+        <b id="ac-hint" role="status"/><div id="ac-keys"/>
+      </GlassCard>
+    </div>
+    <GlassCard {...pane} className="ac-touch-tools"><div id="ac-pad"/></GlassCard>
+    <GlassButton id="ac-intro-skip" material="tinted" size="lg" pull={false}>略過開場</GlassButton>
+  </>
 }
 
 function Field(){
@@ -170,7 +201,7 @@ function Field(){
       <div id="fh-caption" hidden/><div id="fh-tip" role="status" hidden/>
       <div id="fh-mouse" hidden/>
     </GlassCard>
-    <Group material="clear" id="bot-controls" size="lg" tint={.4} aria-label="示範播放控制" hidden>
+    <Group material="tinted" id="bot-controls" size="lg" tint={.4} aria-label="示範播放控制" hidden>
       <Item id="bot-pause" aria-pressed="false"><span id="fh-bot-state">暫停</span></Item>
       <Item id="bot-speed"><span id="fh-bot-rate">1×</span></Item>
       <Item id="bot-exit">返回遊戲</Item>
@@ -193,7 +224,20 @@ function Field(){
 // separate slot so updates to a control's text never overwrite React's canvas.
 function LayerSlots({targets}: {targets: HTMLElement[]}){
   return targets.map((node,i)=>createPortal(
-    <GlassLayer material="tinted" trigger="button" pull={false}/>,node,String(i)))
+    // The engine melts adjacent buttons by screen coordinates, even between
+    // stacked dialogs and the map. A stationary lens opts out of that pool.
+    <GlassLayer material="tinted" swell={false}/>,node,String(i)))
+}
+
+function coat(button:HTMLElement){
+  const slot=button.querySelector<HTMLElement>(':scope > .fh-coat')
+  if(slot)return slot
+  const el=document.createElement('span')
+  el.className='fh-coat'
+  el.setAttribute('data-glass-host','')
+  el.setAttribute('aria-hidden','true')
+  button.prepend(el)
+  return el
 }
 
 function PanelButtons({active}: {active:boolean}){
@@ -201,19 +245,7 @@ function PanelButtons({active}: {active:boolean}){
   useLayoutEffect(()=>{
     if(!active){setNodes([]);return}
     const actions=document.getElementById('panel-actions')!
-    const update=()=>{
-      const targets=Array.from(actions.querySelectorAll('button'),button=>{
-        const own=button.querySelector<HTMLElement>(':scope > .fh-coat')
-        if(own)return own
-        const el=document.createElement('span')
-        el.className='fh-coat'
-        el.setAttribute('data-glass-host','')
-        el.setAttribute('aria-hidden','true')
-        button.prepend(el)
-        return el
-      })
-      setNodes(targets)
-    }
+    const update=()=>setNodes(Array.from(actions.querySelectorAll('button'),coat))
     update()
     const observer=new MutationObserver(update)
     observer.observe(actions,{childList:true})
@@ -228,16 +260,22 @@ export function mountField(host:HTMLElement){
   const cards=Array.from(document.querySelectorAll<HTMLElement>(
     '.ac-ticket,.ac-dialog,#port-card,.port-board,.port-tools,.port-power,.trailer-top'
   ))
+  const academyActions=Array.from(document.querySelectorAll<HTMLElement>('#academy .ac-main'),coat)
   flushSync(()=>root.render(<>
     <Field/>
+    <LayerSlots targets={academyActions}/>
+    {createPortal(<AcademyHUD/>,document.getElementById("ac-hud")!)}
     <div id="fh-glyphs" hidden>{Object.entries(glyphs).map(([name,icon])=>
       <span key={name} data-symbol={name}><Icon icon={icon} size={22}/></span>)}</div>
     {cards.map((host,i)=>createPortal(<GlassCard {...pane} className="fh-backplate dark"/>,host,i))}
   </>))
   // Only measure when the actual layout changes, never read geometry per frame.
-  const panels=host.querySelectorAll<HTMLElement>(
+  const panels=Array.from(host.querySelectorAll<HTMLElement>(
     '.fh-mission,.fh-clock,.fh-tools,.fh-timeline,.fh-actions,.fh-instruction,.fh-keys,#station-return,#fast-wait'
-  )
+  ))
+  // The touch joystick lives beside the React mount, but also blocks taps.
+  const stick=document.getElementById('touch-move')
+  if(stick)panels.push(stick)
   let bounds:DOMRect[]=[]
   const observer=new ResizeObserver(()=>{
     bounds=Array.from(panels,node=>node.getBoundingClientRect()).filter(r=>r.width&&r.height)
