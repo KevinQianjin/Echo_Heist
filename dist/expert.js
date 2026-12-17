@@ -60,6 +60,28 @@
   }
   class Relay extends ExpertMission {
     active(id){return super.active(id)&&(id!=="c"||this.lit.violet!=null);}
+    get carrierAt(){
+      const tape=this.tapes.find(t=>t.info?.role==="c");
+      return tape?.linkAt==null?null:Math.max(tape.info.at,tape.linkAt);
+    }
+    describeRecording(){
+      const info=super.describeRecording();
+      if(this.legacyReplay||this.tapes.length!==1||
+        !(info.role==="b"&&this.hasOtherRole("c")||info.role==="c"&&this.hasOtherRole("b")))return info;
+      // Rehearse just the two operators with the player at spawn. Crossing B,
+      // completing the handoff and being able to walk through the gate differ.
+      const preview=new Relay(this.level);
+      preview.start();
+      preview.tapes=[...this.tapes,{frames:this.frames,linkAt:this.yard.clearedAt}];
+      while(preview.status==="playing"&&preview.gateOpen[0]<.77)preview.tick(EchoSim.STEP);
+      if(preview.gateOpen[0]<.77)return {...info,issue:"handoff"};
+      const left=EchoSim.DURATION-preview.time;
+      return {...info,gateAt:preview.time,left,late:left<10-1e-7};
+    }
+    rewindHint(){
+      if(this.hasOtherRole("b")&&this.hasOtherRole("c"))return "現在點晶片，角色會在東閘前等候，開閘後自動取件。";
+      return this.hasOtherRole("c")?"前往 A，等 C 接通再校準。校準完成後換到 B。":"前往 C，清場後留守並倒帶。";
+    }
     interact(wanted){
       super.interact(wanted);
       if(this.status==="playing")this.promptShot();
@@ -83,13 +105,32 @@
     resetRelay(note){this.phase=0;this.charge=0;this.hold=0;this.timer=0;this.note=note;this.say(note);}
     operate(){if(this.phase===2&&this.active("b")&&this.active("c")&&!this.active("a"))this.finish();else this.say("先完成交接，讓 B 與 C 保持通電。");}
     readout(){
+      if(this.hasOtherRole("b")&&this.hasOtherRole("c")){
+        const at=this.tapes.find(t=>t.info?.gateAt!=null)?.info.gateAt;
+        if(this.gateOpen[0]>=.77)return {label:"東閘已開",value:"B + C",fill:1,detail:"穿過東閘，取走中繼晶片"};
+        if(at>this.time)return {label:"東閘開啟倒數",value:(at-this.time).toFixed(1)+"s",fill:this.time/at,detail:"先點晶片，到閘前等候"};
+      }
+      if(this.phase===0&&this.carrierAt!=null&&!this.active("c")&&this.time<this.carrierAt){
+        return {label:"C 接通倒數",value:(this.carrierAt-this.time).toFixed(1)+"s",fill:this.time/this.carrierAt,
+          detail:this.active("a")?"留在 A，C 接通後才開始校準":"先到 A 等分身接通 C"};
+      }
       if(this.phase===0)return {label:"載波校準",value:Math.round(this.charge*100)+"%",fill:this.charge,detail:this.note||
-        (this.yard.done?"留在 C 倒帶":!this.hasOtherRole("c")?"先在 C 清場，站穩倒帶":"分身守 C，你在 A 等 1.4 秒")};
+        (this.yard.done?"留在 C 倒帶":!this.hasOtherRole("c")?"先在 C 清場，站穩倒帶":
+        !this.active("c")?"等待 C 接通":!this.active("a")?"到 A 開始校準":"留在 A，再等 "+(1.4*(1-this.charge)).toFixed(1)+" 秒")};
       if(this.phase===1)return {label:"交接剩餘",value:this.timer.toFixed(1)+"s",fill:this.timer/4.6,detail:"A 離位，B 接手，C 持續供電"};
-      return {label:"訊號已接通",value:"B + C",fill:1,detail:"穿過東閘，取走中繼晶片"};
+      return {label:"訊號已接通",value:"B + C",fill:1,detail:this.hasOtherRole("b")?"等待東閘打開":"留在 B，記錄並倒帶"};
     }
   }
   class Airlock extends ExpertMission {
+    get exitWindow(){return this.legacyReplay?3.35:5;}
+    useNearest(){
+      if(!this.legacyReplay&&this.phase===2&&this.near()!=="goal"){
+        // A second E must never stop the trip or send the player back to C.
+        if(this.route?.action!=="goal")this.target("goal");
+        return;
+      }
+      super.useNearest();
+    }
     // The A tape must end OFF the pad. Budget from the release, not the rewind.
     get opener(){return this.tapes.find(t=>t.info?.releasedAt!=null);}
     get supplier(){return this.tapes.find(t=>t.info?.role==="b");}
@@ -120,14 +161,18 @@
       if(!this.supplier)return "等 A 退位再上 B，給最後一輪留 20 秒清場和出門。";
       return "先進艙到 C，B 供壓時迎戰兩波守衛。";
     }
-    onBalloonHit(){this.say("守衛已清除，留在 C 等艙壓進入綠帶。");}
+    onBalloonHit(){this.say("守衛已清除，站在 C 等候自動鎖壓。");}
     inChamber(){const p=this.player;return p.x>-1.52&&p.x<3.0&&Math.abs(p.z)<1.68;}
     puzzle(dt){
       const a=this.active("a"),b=this.active("b");
       if(this.crossed)return;
       if(this.phase===2){
         this.timer=Math.max(0,this.timer-dt);
-        if(this.timer===0&&this.player.x<3.10){this.fail("錯過出艙時間","外門已封閉。鎖壓後立即動身，重試會保留兩個分身。");}return;
+        if(this.timer<1e-7)this.timer=0;
+        if(this.timer===0&&this.player.x<(this.legacyReplay?3.10:this.level.gates[1].x)){
+          this.fail("錯過出艙時間","鎖壓後點天橋出口或按 E，5 秒內穿過外門。重試會保留兩個分身。");
+        }
+        return;
       }
       this.phase=this.inChamber()?1:0;
       if(this.phase===1 && a && b){
@@ -139,12 +184,16 @@
       const rate=this.charge<.56?.14:.052;
       this.charge=clamp(this.charge+dt*(sealed?rate:-.30),0,held?.56:1);
       if(sealed&&this.yard.done&&this.near()==="gauge"&&this.charge>=.58&&this.charge<=.76){
-        this.phase=2;this.timer=3.35;this.say("鎖壓成功。外門開放 3.35 秒，立即前往天橋出口。");
+        this.phase=2;this.timer=this.exitWindow;this.say("已自動鎖壓，立即點天橋出口。");
       }
       if(this.charge>=.94)this.fail("艙壓超限","壓力升過安全帶。下次清場後站在 C，艙壓達 58% 至 76% 時會自動鎖壓。");
     }
     gatePowered(i){return i===0?this.active("a")&&!this.active("b")&&this.phase!==2:this.phase===2&&this.timer>0;}
-    updatePatrol(){if(this.phase===2&&this.player.x>=3.57)this.crossed=true;}
+    updatePatrol(){
+      if(this.phase===2&&!this.crossed&&this.player.x>=(this.legacyReplay?3.57:this.level.gates[1].x)){
+        this.crossed=true;this.say("已通過外門，繼續前往天橋出口。");
+      }
+    }
     operate(id){
       if(id==="gauge"){
         if(this.phase===2){this.say("已鎖壓，趁外門開啟時通過。");return;}
@@ -153,7 +202,7 @@
     }
     readout(){
       if(this.crossed)return {label:"已通過外門",value:"OPEN",fill:1,detail:"前往天橋出口"};
-      if(this.phase===2)return {label:"外門剩餘",value:this.timer.toFixed(1)+"s",fill:this.timer/3.35,detail:"立即穿過外門"};
+      if(this.phase===2)return {label:"外門剩餘",value:this.timer.toFixed(1)+"s",fill:this.timer/this.exitWindow,detail:"已自動鎖壓，立即穿過外門"};
       return {label:"艙內壓力",value:Math.round(this.charge*100)+"%",fill:this.charge,band:[.58,.76],detail:this.phase===0?"A 開內門，先進艙":this.active("a")?"A 必須離開，內門才能密封":!this.active("b")?"等待 B 遠端供壓":!this.yard.done?"先擊退兩波守衛":this.returnStation?"回到 C 鎖壓":"綠帶 58–76% 自動鎖壓"};
     }
   }
@@ -193,9 +242,22 @@
     newRun(){
       super.newRun();
       this.sync=syncPlan(this.tapes);
+      if(this.pairedCycle!=null)this.cycle=this.pairedCycle;
       this.recordedBeat=null;this.standing=0;this.secondReached=false;
       const first=this.sync?.first.ids[0],second=this.sync?.second.ids[0];
       this.from=first==="a"?"b":"a";this.to=second==="c"?"d":"c";
+    }
+    // Rehearsing one tape is still free-form. With two tapes, only the
+    // complete pair of recorded beats can arm E, even if A/B arrived early.
+    get pairedCycle(){return !this.legacyReplay&&this.tapes.length===2?this.sync?.cycle:null;}
+    get canEngage(){
+      return this.status==="playing"&&this.pairedCycle===3&&!this.yard.active&&
+        this.time>=40-1e-7&&this.time<50-1e-7&&!this.route&&this.near()==="goal";
+    }
+    engage(){
+      if(!this.canEngage)return;
+      this.yard.enter(this);
+      this.say("提早迎戰 · 第 50 秒同步，清場後回到 E。");
     }
     get targetCycle(){
       if(this.sync)return this.sync.cycle;
@@ -220,13 +282,17 @@
         "這輪錄 "+this.from.toUpperCase()+" 換 "+this.to.toUpperCase()+"，到站後再倒帶。");
     }
     // Preserve a valid pair of echoes during combat. Sending still requires the player on E.
-    active(id){return super.active(id)||id==="goal"&&this.yard.active;}
+    active(id){
+      return super.active(id)||id==="goal"&&this.yard.active&&
+        (this.legacyReplay||this.yard.running||this.phase>0);
+    }
     get sending(){
       return this.phase===2&&this.time>=this.cycle*orbit.period+orbit.secondEnd&&
         (this.time%orbit.period>=orbit.secondEnd||this.time%orbit.period<orbit.first);
     }
     onBalloonHit(){this.say("守衛已清除，站在 E 等同步發送。");}
     puzzle(dt){
+      if(this.pairedCycle!=null&&this.time<this.pairedCycle*orbit.period)return;
       if(this.tapes.length<2){
         this.standing=beat(this.time).id==="first"&&this.player.use===this.from?this.standing+dt:0;
         if(this.standing>=.90)this.recordedBeat=Math.floor(this.time/orbit.period);
@@ -238,10 +304,11 @@
         return;
       }
       if(this.yard.active&&(this.missed||Math.floor(this.time/orbit.period)!==this.cycle)){
-        if(this.yard.done)this.fail("分身未能同步","請重試本輪，確保兩個分身在第二拍站上 C 和 D。");
+        if(this.yard.done)this.fail("分身未能同步",this.phase===0?"第一拍未能同步。重試本輪，提早清場後回到 E 站穩。":"請重試本輪，確保兩個分身在第二拍站上 C 和 D。");
         return;
       }
       const cycle=Math.floor(this.time/orbit.period);
+      if(this.pairedCycle!=null&&cycle!==this.pairedCycle)return;
       if(cycle!==this.cycle){this.cycle=cycle;this.phase=0;this.charge=0;this.missed=false;}
       const b=beat(this.time),a=this.active("a"),north=this.active("b"),c=this.active("c"),d=this.active("d"),e=this.active("goal");
       if(this.phase>0&&!e){this.phase=0;this.charge=0;this.missed=true;}
@@ -257,9 +324,19 @@
         }else if(b.id==="send")this.missed=true;
       }else if(!c||!d||a||north){this.phase=0;this.charge=0;this.missed=true;}
     }
-    operate(){this.say(this.yard.done?"留在 E，等發送窗口開啟。":this.level.receiver.prompt);}
+    operate(){
+      if(this.pairedCycle!=null&&this.phase===0&&!this.missed&&!this.yard.running){
+        this.say("已到 E，留在這裡等第 "+(this.pairedCycle+1)+" 圈同步。");return;
+      }
+      this.say(this.yard.done?"留在 E，等發送窗口開啟。":this.level.receiver.prompt);
+    }
     readout(){
       const cycle=Math.floor(this.time/orbit.period),t=this.time%orbit.period;
+      if(this.pairedCycle!=null&&this.phase===0&&!this.missed&&this.time<this.sync.first.at){
+        const seconds=this.sync.first.at-this.time;
+        return {label:"第 "+(this.pairedCycle+1)+" 圈同步",value:seconds.toFixed(1)+"s",fill:this.time/this.sync.first.at,
+          detail:this.yard.done?"已清場，回 E 等同步":this.near()==="goal"?"留在 E 等第一拍":"沿中橋到 E 調度台"};
+      }
       const b=this.phase!==2?beat(this.time):this.sending?
         {id:"send",name:"發送窗口",left:(t<orbit.first?0:orbit.period)+orbit.first-t}:
         {id:"send",name:"等待發送",left:orbit.secondEnd-t};
@@ -281,7 +358,7 @@
     marks:[pad("a","A","發送",-7.70,1,-2.73),pad("b","B","接收",-3.71,1,2.62),pad("c","C","載波",2.02,1,-1.75),pad("goal","gem","晶片",8.15,2.45,.86)],
     welcome:"先到 C 擊退三台守衛，留在原地倒帶。接著要在同一段錄影裡從 A 換到 B。",
     rewind:["C 的分身會重播。等載波校準完成，從 A 趕到 B 再倒帶。","確認 B 與 C 同時在線，再穿過東閘。"],
-    guide:["C 必須全程有人。在 C 擊退三台守衛，完成後留在 C 倒帶，讓分身維持載波。","A 和 C 同時在線 1.4 秒後開始交接。離開 A，於 4.6 秒內在 B 站穩 0.6 秒。A、B 同時發送會造成衝突。","第二段錄影應包含整段換位，並在 B 收尾。最後一輪讓分身重演交接，自己去取晶片。"],
+    guide:["在 C 擊退三台守衛，留在 C 倒帶。下一輪先去 A，等分身完成清場、接通 C。","A 和 C 同時在線 1.4 秒後開始交接。離開 A，於 4.6 秒內在 B 站穩 0.6 秒。A、B 同時發送會造成衝突。","留在 B 倒帶，保留完整換位。最後一輪可立刻點晶片，角色會在東閘前等候，開閘後自動前進。"],
     won:"中繼晶片已取得",outcome:"月台訊號已恢復。沿著線索前往中環，穿越雨夜天橋。"
   };
   const airlock={
@@ -293,12 +370,12 @@
     platforms:[[-10.42,-3.75,-5.32,5.35],[-1.57,2.99,-1.69,1.69],[5.03,10.44,-4.46,4.56]],
     bridges:[[-3.87,-1.46,-.95,.95],[2.87,5.15,-.95,.95]],gates:[{id:"inner",x:-2.12,z:0,half:.95,wait:"等 A 開啟內門，再進入校壓艙。"},{id:"outer",x:3.32,z:0,half:.95,wait:"外門關閉，先到 C 鎖壓。"}],
     blocks:[[-9.90,-8.16,-4.97,-3.30],[6.14,9.84,-3.82,-1.30]],
-    pads:["a","b"],actions:["gauge","goal"],controls:{a:"A 內門踏板",b:"B 供壓踏板"},prompts:{a:"開啟內門",b:"供壓",gauge:"鎖住艙壓",goal:"前往天橋出口"},
+    pads:["a","b"],actions:["gauge","goal"],controls:{a:"A 內門踏板",b:"B 供壓踏板"},prompts:{a:"開啟內門",b:"供壓",gauge:"查看艙壓",goal:"前往天橋出口"},
     tasks:[["inside","A","進入校壓艙"],["seal","C","清場後在 C 鎖壓"],["goal","gem","通過外門"]],
     marks:[pad("a","A","內門",-7.6,1,-2.5),pad("b","B","供壓",-4.12,1,3.23),pad("clear","shield","退位",-5.05,.61,-.71),pad("gauge","C","鎖壓",.58,2.38,-.72),pad("goal","gem","天橋出口",8.24,2.52,.88)],
     welcome:"先錄 A 開門，再走到「退位」才倒帶。建議留 20 秒應付兩波守衛與出門。",
     rewind:["第二段錄影可先在起點等候，讓 A 有時間退位，再走上 B 供壓。","現在進艙等分身換手。清場後站在 C，綠帶內自動鎖壓。"],
-    guide:["A 控制內門。錄影時踏上 A，留出進艙時間，再點退位或自行走開。若錄影停在 A，內門會一直開著。","另錄一段延遲踏上 B 的動作。最後一輪先到 C，人在艙內時 A、B 同時運作會觸發互鎖。","在 C 迎戰兩波守衛。戰鬥期間艙壓最高為 56%。清場後站回 C，艙壓進入 58–76% 綠帶時會自動鎖壓。請在 3.35 秒內穿過外門。"],
+    guide:["A 控制內門。錄影時踏上 A，留出進艙時間，再點退位或自行走開。若錄影停在 A，內門會一直開著。","另錄一段延遲踏上 B 的動作。最後一輪先到 C，人在艙內時 A、B 同時運作會觸發互鎖。","在 C 迎戰兩波守衛。戰鬥時艙壓最高為 56%。清場後站回 C，進入 58–76% 綠帶會自動鎖壓。立即點天橋出口或按 E，在 5 秒內穿過外門。"],
     won:"雨夜天橋已通過",outcome:"天橋的訊號指向葵青碼頭。前往調度台補上缺失的座標。"
   };
   const observatory={
@@ -318,6 +395,7 @@
     guide:["每 15 秒一圈。第一拍是圈內第 5.0 至 7.4 秒，A、B、E 需一起站穩 0.9 秒。你可以單獨錄下自己的部分。","第一拍過後換位。第 10.8 至 13.4 秒改由 C、D、E 同步 0.9 秒，A、B 必須空出。第一拍鎖定後，離開 E 閃避也能維持同步。","用兩段錄影分別完成 A 到 C、B 到 D。最後自己站上 E，第一拍鎖定後迎戰五台守衛。第二拍鎖定後，讓分身留在 C、D。擊退守衛後回到 E，第 13.4 秒至下一圈第 5 秒會自動發送。若錯過，保持同步就能等下一次。"],
     won:"貨櫃座標已送出",outcome:"六座站點重新接通。返航訊號指向維港海旁的轉運倉。"
   };
+  observatory.guide.push("兩個分身會按錄好的圈次同步。若是第 4 圈，可在時間軸 00:40 至 00:50 站在 E，按 E 或點「提早迎戰」。也可等第一拍鎖定再開戰。清場後回 E 等同步發送。");
   levels.push(relay,airlock,observatory);
   EchoCampaign.ExpertMission=ExpertMission;EchoCampaign.expertAltitude=alt;EchoCampaign.orbitBeat=beat;
   EchoCampaign.orbit=orbit;EchoCampaign.syncPlan=syncPlan;

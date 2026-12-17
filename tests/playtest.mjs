@@ -37,6 +37,151 @@ function tower(){
   mark("lift");until(()=>g.liftY===EchoSim.H);
   return s;
 }
+
+function clearField({g,until,act,run}){
+  until(()=>g.yard.running);
+  while(g.status==="playing"&&g.yard.running){
+    if(!g.charging&&g.yard.allows(g,g.yard.pick(g)))act("pulse");
+    run.step(0,0);
+  }
+  assert.ok(g.yard.done,g.message);
+}
+test("01 shows the B route at arrival and diagnoses a missed transfer without losing A",()=>{
+  const {g,act,at}=tower();
+  const tape=g.tapes[0];
+  assert.equal(g.deckAt,g.time);
+  assert.match(EchoLoopUI.guide(g,false).note,/立即點 B/);
+  at(59.8);act("mark","lock");
+  assert.match(EchoLoopUI.guide(g,false).note,/自動接通/);
+  at(60);
+  assert.match(dialog(g),/A 接通.*貨櫃到站.*前往 B.*保留 A/);
+  act("retry");assert.equal(g.tapes[0],tape);assert.equal(g.lockTripAt,null);
+});
+test("02 gate count only becomes a percentage when the two valves supply pressure",()=>{
+  const s=session(2),{g,mark,rewind,until,at}=s;
+  mark("alpha");rewind();at(5);mark("beta");clearField(s);rewind();
+  until(()=>g.active("alpha"));
+  assert.deepEqual(EchoLoopUI.pressure(g),{label:"等候東閘",value:"1 / 2",fill:.5});
+  assert.equal(g.charge,0);until(()=>g.charge>.4);
+  assert.equal(EchoLoopUI.pressure(g).label,"雙閘壓力");
+  until(()=>g.pressurized);assert.equal(EchoLoopUI.pressure(g).value,"100%");
+});
+test("03 counts down the next actual pad before the entrance charges",()=>{
+  const {g,mark,rewind,until,at}=session(3);
+  at(8);mark("alpha");rewind();at(16);mark("beta");rewind();mark("entry");
+  assert.match(EchoLoopUI.approach(g).title,/北踏板.*就位/);
+  until(()=>g.active("alpha"));
+  assert.match(EchoLoopUI.approach(g).title,/南踏板.*就位/);
+  until(()=>g.charge>0);assert.match(EchoLoopUI.approach(g).note,/第一球/);
+});
+function handoff(delay){
+  const s=session(4),{g,mark,at,until,rewind}=s;
+  at(delay);mark("c");clearField(s);rewind();mark("a");
+  assert.ok(g.carrierAt>g.tapes[0].info.at);
+  assert.equal(g.readout().label,"C 接通倒數");
+  until(()=>g.active("c"));assert.match(g.readout().detail,/留在 A/);
+  until(()=>g.phase===1);mark("b");until(()=>g.phase===2);
+  return s;
+}
+test("04 offers a late handoff choice and accurately predicts the passable gate",()=>{
+  const {g,act,save,until,run}=handoff(41);
+  act("rewind");assert.ok(g.review.late);
+  assert.equal(EchoLoopUI.reviewTitle(g),"東閘開啟時間較晚");
+  assert.match(dialog(g),/開閘後約餘 8.5 秒.*重錄 A.*保留錄影/);
+  const open=g.review.gateAt;save();
+  assert.match(EchoLoopUI.approach(g).note,/現在點晶片/);
+  act("mark","goal");until(()=>g.gateOpen[0]>=.77);assert.equal(g.time,open);
+  until(()=>g.status==="won");assert.ok(g.time<53);
+  assert.deepEqual(EchoRecords.verify(run.proof()),run.result());
+});
+test("04 retaking a late handoff keeps C and an early handoff skips the warning",()=>{
+  const late=handoff(41),carrier=late.g.tapes[0];
+  late.act("rewind");late.act("retry");assert.equal(late.g.tapes[0],carrier);
+  const early=handoff(0);early.rewind();assert.equal(early.g.tapes.length,2);
+});
+function airlock(){
+  const s=session(5),{g,mark,at,rewind,until}=s;
+  mark("a");at(18.8);mark("clear");rewind();at(21.4);mark("b");rewind();
+  mark("gauge");clearField(s);until(()=>g.phase===2);
+  assert.equal(g.timer,5);assert.match(EchoLoopUI.approach(g).note,/自動鎖壓/);
+  return s;
+}
+test("05 repeated E confirms the exit both close to C and after leaving the console",()=>{
+  for(const wait of [0,4]){
+    const {g,act,at,run,until}=airlock(),locked=g.time;
+    at(locked+wait);act("mark","goal");
+    for(const delay of [.2,.5]){
+      at(locked+wait+delay);act("use");assert.equal(g.route?.action,"goal");
+    }
+    until(()=>g.crossed);assert.ok(g.time-locked<5);
+    assert.match(EchoLoopUI.approach(g).title,/已通過/);
+    until(()=>g.status==="won");
+    assert.deepEqual(EchoRecords.verify(run.proof()),run.result());
+  }
+});
+test("05 a player can take over manually but still has to cross before closure",()=>{
+  const {g,run,until,act}=airlock(),tapes=g.tapes.slice();
+  act("use");assert.equal(g.route.action,"goal");
+  run.step(0,-1);assert.equal(g.route,null);
+  until(()=>g.status==="caught");assert.equal(g.failureTitle,"錯過出艙時間");
+  act("retry");assert.deepEqual(g.tapes,tapes);
+});
+function dockPair(cycle){
+  const s=session(6),{g,mark,at,rewind}=s,swap=(cycle-1)*15+7.5;
+  mark("a");at(swap);mark("c");rewind();
+  mark("b");at(swap);mark("d");rewind();
+  assert.equal(g.sync.cycle+1,cycle);
+  return s;
+}
+test("06 waiting on E with both A and B already occupied only locks on the recorded cycle",()=>{
+  for(let cycle=1;cycle<=4;cycle++){
+    const s=dockPair(cycle),{g,mark,until,run}=s;
+    mark("goal");assert.match(EchoLoopUI.approach(g).title,new RegExp("第 "+cycle+" 圈"));
+    until(()=>g.yard.running);
+    assert.ok(Math.abs(g.time-((cycle-1)*15+5.9))<.05);
+    clearField(s);until(()=>g.status==="won");
+    assert.equal(g.shots.length,10);assert.equal(g.misses,0);
+    assert.deepEqual(EchoRecords.verify(run.proof()),run.result());
+  }
+});
+test("06 arriving at E during the optional window does not start combat on its own",()=>{
+  const {g,at,mark,act,until}=dockPair(4);
+  at(40);assert.equal(g.canEngage,false);
+  mark("goal");assert.ok(g.canEngage);act("use");act("mark","goal");
+  assert.equal(g.yard.active,false);
+  at(50);assert.equal(g.canEngage,false);
+  until(()=>g.yard.running);assert.ok(g.time>50.8);
+});
+test("06 the optional encounter is a separate recorded action, with both beats still required",()=>{
+  const s=dockPair(4),{g,at,mark,act,until,run}=s;
+  mark("goal");at(39.9);assert.equal(g.canEngage,false);
+  at(40);assert.ok(g.canEngage);act("engage");assert.equal(g.canEngage,false);
+  at(43);clearField(s);assert.equal(g.phase,0);
+  until(()=>g.phase===1);until(()=>g.phase===2);until(()=>g.status==="won");
+  assert.ok(g.time>58.4&&g.time<58.5);
+  const proof=run.proof();assert.deepEqual(EchoRecords.verify(proof),run.result());
+  assert.throws(()=>EchoRecords.verify({...proof,version:5}),/invalid-run/);
+  assert.throws(()=>EchoRecords.verify({...proof,events:[["engage"],...proof.events]}),/invalid-run/);
+});
+test("06 after an early clear, leaving E requires a return before the first beat",()=>{
+  for(const back of [false,true]){
+    const s=dockPair(4),{g,at,mark,act,until,run}=s;
+    mark("goal");at(40);act("engage");clearField(s);
+    for(let n=0;n<10;n++)run.step(-1,0);
+    assert.equal(g.returnStation,"goal");
+    if(back){mark("goal");until(()=>g.status==="won");}
+    else{until(()=>g.status==="caught");assert.match(g.failureBody,/第一拍/);}
+  }
+});
+test("07 an intentional retry restores the operator and records one local reason",()=>{
+  const {g,run,act,until,at,mark,rewind}=session(7);
+  mark("a");rewind();const carrier=g.tapes[0];at(18);mark("source");
+  until(()=>g.bridgeOpen);act("mark","shelf");until(()=>g.yard.health===2);
+  const t=g.time;assert.equal(run.retries,0);act("retry");
+  assert.deepEqual(run.lastRetry,{time:t,health:2,reason:"主動重試戰鬥"});
+  assert.equal(run.retries,1);assert.equal(g.tapes[0],carrier);
+  assert.equal(g.round,2);assert.equal(g.time,0);assert.equal(g.yard.active,false);
+});
 test("01 late B at 53s on timeout shows the playable budget and a safe wait until the door passes",()=>{
   const {g,run,act,at,mark,until,save}=tower();
   at(52);mark("lock");at(60);

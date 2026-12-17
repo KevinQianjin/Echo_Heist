@@ -179,13 +179,14 @@
       if(this.near()==="a")this.say("留在 A 按 R 倒帶，讓分身接通光橋。");
     }
     rewindHint(){
-      if(this.released)return "點出口，與搬運分身一起通過對戰區，從 B 領回核心。";
+      if(this.released)return "點出口，自動經 B 領回核心。途中由你與分身迎戰。";
       if(!this.hasOperator)return this.level.welcome;
       if(!this.guarded)return "分身沒有留在 A。回到 A，站在踏板上倒帶。";
       return "點貨架取核心，等分身接通光橋，點 B 開始護送。";
     }
     goal(){
       if(this.storedRound&&!this.released)return "shelf";
+      if(this.released&&this.cargo==="shelf"&&this.trip!=="shelf")return "goal";
       if(this.gatePowered()||this.status==="won")return "goal";
       if(!this.guarded&&this.cargo==="source")return "a";
       if(this.cargo==="source")return "source";
@@ -215,10 +216,14 @@
       if(this.cargo==="shelf"&&!this.released)return {label:"核心位置",value:"B · 已固定",fill:.66,detail:"按 R 倒帶，核心留在 B"};
       if(this.gatePowered())return {label:"出庫門",value:this.boost?"加速中":"已開啟",fill:.94,detail:"點出口，把核心送出倉庫"};
       if(this.cargo==="source")return {label:"核心位置",value:"西側貨架",fill:.33,detail:"點貨架拿取核心"};
-      const verb=this.released?"領回":"固定";
+      if(this.released&&this.cargo==="shelf"){
+        const detail=this.trip==="shelf"?"前往 B 領回核心，之後再點出口":
+          this.trip==="goal"?"經 B 領回核心後自動前往出口":"點出口，自動經 B 領回核心，途中迎戰";
+        return {label:"接應分身",value:"B · 出口",fill:.82,detail};
+      }
       if(this.guarded&&!this.released&&!this.bridgeOpen&&!this.riding&&!this.onTop)
         return {label:"光橋",value:"等待 A",fill:.41,detail:"等待分身供電，過橋後由你反擊"};
-      if(this.bridgeOpen||this.onTop)return {label:this.bridgeOpen?"光橋":"核心位置",value:this.bridgeOpen?"已展開":"上層",fill:this.released ? .82 : .58,detail:"點 B "+verb+"核心"};
+      if(this.bridgeOpen||this.onTop)return {label:this.bridgeOpen?"光橋":"核心位置",value:this.bridgeOpen?"已展開":"上層",fill:.58,detail:"點 B 固定核心"};
       const detail=this.riding?this.powerGap?"A 斷電，升降台暫停":this.powered?"正在上升":"等待分身踏上 A":"搭升降台前往 B";
       return {label:"升降台",value:this.powered?this.lit.gold!=null?"加速中":"已通電":"等待 A",fill:(this.released ? .68 : .41)+this.liftY*.075,detail};
     }
@@ -239,7 +244,7 @@
     welcome:"點 A 出發，站定按 R 倒帶，讓分身供電。",
     guide:["點 A 走到踏板，站定後按 R。下一輪點貨架取核心，分身接通光橋後點 B 自動帶路，也可改搭升降台。進入貨櫃區後由你反擊，擊退守衛才能繼續護送。",
       "上層有三台守衛。背後或第一人稱視角用中央準星對準，變紅時按左鍵或 F。連發三球後冷卻 1.5 秒。擊退三台後在 B 交接，按 R 錄下護送路線。生命耗盡可重試本輪，保留已錄好的分身。",
-      "第三輪點出口，與分身接應。先擊退三台守衛，再挑戰泡泡王。它的生命降到五格時會加速。擊退後在 B 領回核心，沿加速帶前往出口。",
+      "第三輪點出口，角色會經 B 領回核心並自動前往出口。途中由你與分身擊退三台守衛，再挑戰泡泡王。它的生命降到五格時會加速。只點 B 會停在交接台，領取後再點出口。",
       "Shift 奔跑、空白鍵跳躍、Z 翻滾、X 反彈。Q 消耗三格能量震暈，G 消耗六格變大。收集愛心、盾牌或閃電補給。",
       "按住右鍵拖動環顧，鬆手鏡頭回位。右鍵輕點地面移動。手機左手搖桿、右手滑動轉向，輕點守衛發球。C 回正，V 切換視角，奶龍按 T 賣萌。"],
     won:"核心已完成交接",outcome:"你與兩個分身合力把核心送出了雨港。"

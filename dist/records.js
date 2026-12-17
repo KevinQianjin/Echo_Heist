@@ -62,6 +62,7 @@
         case "mark": g.target(args[0]);break;
         case "point": g.navigate(args[0],args[1]);break;
         case "use": g.useNearest();break;
+        case "engage": if(g.canEngage)g.engage();break;
         case "save": g.chooseRecording(args[0]);break;
         case "cancel": g.cancelReview();break;
         case "retake": this.retries++;g.retake(args[0]);break;
@@ -69,7 +70,10 @@
         case "pulse": g.pulse(...args);break;
         case "ability": g.ability(...args);break;
         case "rewind": g.rewind();break;
-        case "retry": this.retries++;g.retry();break;
+        case "retry":
+          this.lastRetry={time:g.time,health:g.yard.health,reason:g.failureTitle||
+            (g.review?.timeout?"時間耗盡":g.yard.running?"主動重試戰鬥":"主動重試")};
+          this.retries++;g.retry();break;
         case "mode": g.quizEnabled=args[0];break;
         case "answer": g.quizAttempts++;if(args[0])g.quizCorrect++;this.answerReady=args[0];break;
         case "advance": this.answerReady=false;g.completeQuiz();break;
@@ -84,13 +88,16 @@
         misses:g.misses,paired:!!g.paired,
         ...(g.level.car?{hits:g.hits,combo:g.maxCombo,points:g.stylePoints,...g.stats}:{})};
     }
-    proof(){return {version:5,level:this.game.level.id,quiz:this.initialQuiz,events:this.events};}
+    proof(){return {version:6,level:this.game.level.id,quiz:this.initialQuiz,events:this.events};}
   }
   function verify(proof){
     const reject=()=>{throw new Error("invalid-run");};
-    if(!proof||proof.version!==5||!validLevel(proof.level)||typeof proof.quiz!=="boolean"||
+    if(!proof||![5,6].includes(proof.version)||!validLevel(proof.level)||typeof proof.quiz!=="boolean"||
       !Array.isArray(proof.events)||proof.events.length>12000)reject();
-    const g=EchoCampaign.createMission(proof.level);g.quizEnabled=proof.quiz;g.start();
+    const g=EchoCampaign.createMission(proof.level);
+    // Existing 1.4 proofs use the old airlock, relay review and dock timings.
+    g.legacyReplay=proof.version===5;
+    g.quizEnabled=proof.quiz;g.start();
     const run=new Attempt(g);
     let remainingTicks=108000,paths=0;
     for(const event of proof.events){
@@ -115,6 +122,8 @@
             if(!playing||args.length!==2||!args.every(n=>Number.isFinite(n)&&Math.abs(n)<=100)||++paths>250)reject();break;
           case "rewind": case "use":
             if(!playing||args.length)reject();break;
+          case "engage":
+            if(!playing||args.length||proof.version!==6||!g.canEngage)reject();break;
           case "ability":
             if(!playing||!EchoYard.actions.includes(args[0]))reject();
             if(args.length!==1&&!(args.length===2&&args[0]==="roll"&&Number.isInteger(args[1])&&Math.abs(args[1])<=3142))reject();

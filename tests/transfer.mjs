@@ -158,7 +158,10 @@ test("requesting B or the exit continues across the lift, while steering cancels
 test("the express route can collect and dispatch with one destination, even after a missed shot",()=>{
   const {g,run,mark,rewind,act,until,operator}=player();
   operator();rewind();mark("source");until(()=>g.bridgeOpen);
-  mark("shelf");rewind();act("mark","goal");
+  mark("shelf");rewind();
+  assert.equal(g.goal(),"goal");assert.match(g.rewindHint(),/點出口.*經 B/);
+  assert.match(g.readout().detail,/點出口.*經 B/);
+  act("mark","goal");assert.match(g.readout().detail,/經 B.*出口/);
   until(()=>g.yard.running);act("pulse",99000,99000,99000);
   until(()=>g.gatePowered());assert.ok(g.route);until(()=>g.status==="won");
   assert.equal(EchoRecords.verify(run.proof()).misses,1);

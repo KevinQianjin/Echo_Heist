@@ -195,7 +195,7 @@
     <div id="guard-labels" aria-hidden="true"><i id="guard-lock" hidden></i></div>
     <section id="yard-hud" aria-label="守衛戰狀態" hidden>
       <div class="yard-meter">
-        <div class="yard-lock"><span>區域封鎖</span><button type="button" id="yard-return" hidden>返回機關</button></div>
+        <div class="yard-lock"><span>區域封鎖</span><button type="button" id="yard-return" hidden>返回機關</button><button type="button" id="yard-retry" title="暫停並確認重試本輪，保留分身">重試 <kbd>R</kbd></button></div>
         <div class="yard-line"><b id="yard-phase">B ／ 護送</b><strong id="yard-clock"></strong></div>
         <div class="yard-line"><span id="yard-count"></span><span id="yard-ready"></span></div>
         <div class="yard-track"><i></i></div>
@@ -227,7 +227,7 @@
       </div>
     </div>
     <div class="rewind-fx"></div>
-    <div id="loop-cue" hidden><small></small><strong></strong><i hidden></i></div>
+    <div id="loop-cue" hidden><small></small><strong></strong><i hidden></i><button type="button" id="early-fight" hidden>提早迎戰 <kbd>E</kbd></button></div>
     <button id="fast-wait" type="button" hidden>按住加速等待 ×4 <kbd>T</kbd></button>
     <div id="field-caption" hidden></div>
     <div id="coach-tip" hidden role="status"></div>

@@ -134,6 +134,29 @@ test("02–06 overlapping guards keep separate selectable bars at desktop, scale
     }
   }
 });
+test("06 both waves accept manual clicks on moving guards and offset health bars",()=>{
+  for(const mode of ["overhead","isometric"]){
+    const {g,run,tick,until}=fight(6),{view,pointer}=lens(g,mode),log=new EchoInput.Shots();
+    const waves=new Set();
+    for(let i=0;i<450&&g.yard.running;i++){
+      const boxes=view.layoutGuardBars(),target=view.assistTarget();
+      if(!g.charging&&target){
+        waves.add(g.yard.wave);
+        const bar=boxes.find(b=>b.bot===target);
+        const p=view.project(target.x,target.y,target.z);
+        const down=g.shots.length%2?pointer(bar.x+bar.w*.4,bar.y):pointer(p.x,p.y);
+        const selected=view.shotAt(down).target;
+        assert.equal(selected,target);
+        tick();
+        log.fire(run,view,pointer(p.x+7,p.y+2),selected);
+      }
+      tick();
+    }
+    until(()=>g.status==="won");
+    assert.deepEqual([...waves],[0,1]);assert.equal(g.misses,0);
+    assert.deepEqual(EchoRecords.verify(run.proof()),run.result());
+  }
+});
 test("06 assisted shots ignore stale cursors and use the same cooldown and ranked proof",()=>{
   const {g,run,until,tick}=fight(6),{view}=lens(g),log=new EchoInput.Shots();
   view.mouse={x:30,y:84};

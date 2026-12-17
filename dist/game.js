@@ -98,7 +98,7 @@
   let attempt=new EchoRecords.Attempt(sim);
   const replayHistory=new EchoReplay.History();let stopReplay=null,duel=null,port=null;
   let watch=null,parked=null,cardRevision=-1,controlState="",demoRequest=null;
-  const pausingPanels=new Set(["guide","pause","levels","settings","awards","ranks","demo","replay","cast","duel"]);
+  const pausingPanels=new Set(["guide","pause","confirmRetry","levels","settings","awards","ranks","demo","replay","cast","duel"]);
   let boardLevel=opening,boardMode=sim.quizEnabled?"polyu":"classic";
   function writeHash(){
     try{window.history.replaceState(null,"","#op-"+String(sim.level.id).padStart(2,"0")+(sim.quizEnabled?"-polyu":""));}catch{}
@@ -111,7 +111,8 @@
   }
   const shell=$("#game-shell"),panel=$("#panel"),keys=new Set(),stick={x:0,y:0};
   const resultGuard=new EchoInput.ResultGuard();
-  const resultOpen=()=>panel.open&&["caught","review","won"].includes(panelMode);
+  const guardedPanels=new Set(["caught","review","won","confirmRetry"]);
+  const resultOpen=()=>panel.open&&guardedPanels.has(panelMode);
   for(const event of ["keydown","keyup"])document.addEventListener(event,e=>{
     if(resultGuard.key(e.code,event==="keydown",e.repeat,resultOpen(),performance.now())){
       e.preventDefault();e.stopImmediatePropagation();
@@ -399,8 +400,10 @@
       for(const badge of $("#contacts").children)badge.classList.toggle("on",sim.active(badge.dataset.pad));
       return;
     }
-    const percent=Math.round(sim.charge*100);$("#pressure strong").textContent=percent+"%";
-    $("#pressure i b").style.width=percent+"%";
+    const r=EchoLoopUI.pressure(sim);
+    $("#pressure span").textContent=r.label;
+    $("#pressure strong").textContent=r.value;
+    $("#pressure i b").style.width=Math.round(r.fill*100)+"%";
     if(sim.level.id!==3)return;
     $$("#pulses .pulse").forEach((row,i)=>{
       const p=pulse(sim.time,sim.level.beams[i].offset);
@@ -430,7 +433,18 @@
     box.onchange=()=>{fieldVoice=box.checked;book.write("field-voice",fieldVoice);if(!fieldVoice)stopCoach();};
     label.append(box,element("span",null,"奶龍闖關提示及配音"));group.append(label);body.append(group);
   }
-  function primary(){if(!watch&&!panel.open&&sim.status==="playing"){attempt.act("rewind");hud(true);}}
+  function primary(){
+    if(watch||panel.open||sim.status!=="playing")return;
+    if(sim.yard.running){dialog("confirmRetry");return;}
+    attempt.act("rewind");hud(true);
+  }
+  $("#yard-retry").onclick=primary;
+  function engage(){
+    if(watch||panel.open||!sim.canEngage)return;
+    attempt.act("engage");hud(true);
+    $("#stage").focus({preventScroll:true});
+  }
+  $("#early-fight").onclick=engage;
   function restart(){changeLevel(sim.level.id);}
   function action(){
     if(watch||sim.status!=="playing"||panel.open)return;
@@ -637,6 +651,7 @@
       review:[sim.review?.timeout?"TIME LOOP ENDED":"ECHO RECORDING",
         EchoLoopUI.reviewTitle(sim)],
       cast:["CREW","選擇角色"],
+      confirmRetry:["TIME SUSPENDED","重試本輪？"],
       duel:["OPERATION 0"+sim.level.id+"  /  "+sim.level.title,"光球對戰"],
       replay:["LOOP REPLAY","失敗前的行動"],guide:["FIELD MANUAL","操作指南"],pause:["TIME SUSPENDED","行動暫停"],
       demo:["機器人示範",demoQuiz?"解鎖 PolyU 示範":"解鎖普通模式示範"],
@@ -710,7 +725,7 @@
       para("俯視及等角視角，左鍵點守衛或血條。按 F 或點「輔助發球」會追擊上次命中的守衛，或選最近的可攻擊目標。每次按一下發一球。");
       para("背後及第一人稱視角用中央準星，瞄準後按左鍵或 F。按住 Alt 可點選機關或「輔助發球」，Esc 暫停。每球間隔 0.5 秒，連發三球後冷卻 1.5 秒，停一秒可重置連發。");
       para("按住右鍵拖動可環顧，放開後鏡頭回位。戰鬥中空白鍵跳躍、Z 翻滾、X 反彈。紅框表示已瞄準，綠色閃光表示命中，發球按鈕的藍條顯示冷卻。準星變黃時，可等待護盾倒數或換目標。紫色泡泡會短暫減速。");
-      para("每輪有 60 秒。移動滑鼠或滑動場景即可轉身和調整視角，鏡頭跟在身後。W 前進，S 後退，A、D 側移。方向鍵和手機搖桿也可移動。戰鬥中滑鼠轉向會放慢，方便瞄準。");
+      para("每輪有 60 秒。W 前進，S 後退，A、D 側移。方向鍵和手機搖桿也可移動。探索時按 R 倒帶，戰鬥中按 R 或點「重試」會先暫停確認，保留分身。");
       if((sim.status==="ready"?previewId:sim.level.id)===7){
         para("按住 Shift 奔跑。J、L 左右轉向，I、K 調整高低。手機左手搖桿移動，右手滑動轉向、輕點發球。");
         para("C 回正至前進方向，V 切換背後與第一人稱。下方也可選俯視或等角。橙色箭頭提示後方來球，鏡頭由你控制。");
@@ -718,13 +733,20 @@
       const steps=element("ol","guide-list");for(const step of (sim.status==="ready"?levels[previewId-1]:sim.level).guide)steps.append(element("li",null,step));b.append(steps);
       para(EchoRecordsUI.target(sim.status==="ready"?previewId:sim.level.id));
       para("黃色屏障升起後，擊退全部守衛才能離開。區內任何位置都可以擊退守衛。清場後若需回到機關，按 E 或點「返回機關」。");
-      para("探索時按 R 倒帶，最多保留兩個分身。時間耗盡會暫停，讓你選擇重試或儲存。暫停可重錄分身。封鎖期間按 R 則會重試本輪，保留原有分身，重置這一輪的守衛。");
+      para("探索時按 R 倒帶，最多保留兩個分身。時間耗盡會暫停，讓你選擇重試或儲存。暫停可重錄分身。封鎖期間只有確認重試後才會重置本輪守衛，原有分身會保留。");
       a.append(btn("明白了",closePanel));
+    }else if(mode==="confirmRetry"){
+      para("戰鬥已暫停。重試會回到本輪起點，守衛重新出現，保留已錄好的 "+sim.tapes.length+" 個分身。");
+      const resume=btn("繼續戰鬥",()=>{closePanel();$("#stage").focus({preventScroll:true});});
+      resume.autofocus=true;
+      a.append(resume,btn("確認重試本輪",()=>perform("retry")));
     }else if(mode==="pause"){
       para(sim.yard.running?"封鎖區內的時間與分身已暫停。重試本輪會重置守衛並保留先前的分身。":"時間與分身同步暫停。");volumeControls(b);
+      const prev=attempt.lastRetry;
+      if(prev)para("上次重試 · "+prev.reason+" · 時間軸 "+format(prev.time)+" · 剩 "+prev.health+" 心");
       EchoLoopUI.manage(sim,b,element,btn,perform);
       if(replayHistory.lastFailure)a.append(btn("回看最近一次失敗",()=>dialog("replay")));
-      a.append(btn("繼續行動",closePanel),btn("重試本輪",()=>{closePanel(false);attempt.act("retry");hud(true);}),btn("重玩本關",restart));
+      a.append(btn("繼續行動",closePanel),btn("重試本輪",()=>sim.yard.running?dialog("confirmRetry"):perform("retry")),btn("重玩本關",restart));
     }else if(mode==="caught"){
       EchoLoopUI.manage(sim,b,element,btn,perform);
       if(lastFailure!==sim.yard){
@@ -769,7 +791,7 @@
       a.append(btn("查看排名",()=>openRecords("ranks")),btn("重玩本關",restart));
     }
     if(mode==="pause"||mode==="caught")a.append(btn("返回首頁",goHome));
-    if(["caught","review","won"].includes(mode))resultGuard.open(performance.now());
+    if(guardedPanels.has(mode))resultGuard.open(performance.now());
     panel.showModal();
     if(resultOpen())(a.querySelector("[autofocus]")||a.querySelector("button"))?.focus({preventScroll:true});
     if(mode==="demo")$("#demo-password").focus();hud(true);
@@ -869,8 +891,9 @@
     write("#yard-energy","能量 "+y.energy+"/6");
     const away=!sim.level.car&&sim.near()!==sim.level.receiver.station;
     $("#yard-return").hidden=!away||!!watch;
+    $("#yard-retry").hidden=!!watch;
     const status=sim.level.id===5?"艙壓 "+Math.round(sim.charge*100)+"% · 清場後回 C":
-      sim.level.id===6?(sim.phase===2?"同步完成 · 清場後回 E":"等待分身同步"):"";
+      sim.level.id===6?(sim.phase===2?"同步完成 · 清場後回 E":sim.phase===1?"第一拍已鎖定":"第 4 圈同步 · 清場後回 E"):"";
     write("#yard-aim",watch?"機器人示範":EchoLoopUI.aimText(coarse.matches,view.perspective,reticle.dataset.aim));
     const incoming=y.enemies.some(b=>b.tele&&!b.echo)||y.orbs.some(o=>!o.reflected&&!o.echo&&Math.hypot(o.x-sim.player.x,o.z-sim.player.z)<2.3);
     const warning=y.until.reflect>t?"反彈護罩生效":coarse.matches?"來球！跳躍或反彈":
@@ -879,7 +902,7 @@
     write("#yard-alert",t<y.until.blocked?"擊退全部守衛才能離開":
       y.preparation>0?"":incoming?warning:t-y.hurt<.7&&y.absorbed?"護盾已擋下來球":y.stolen>0?"反擊紫色機器人！":
       t<y.untilNotice&&y.notice!==sim.level.receiver?.prompt?y.notice:sim.player.giant?"超級形態  "+Math.ceil(y.until.super-t)+" s":
-      sim.hot&&status?status:"");
+      status&&(sim.hot||sim.level.id===6&&sim.phase===0)?status:"");
     for(const b of yardButtons){
       const key=b.dataset.yard,cost=key==="roar"?3:key==="super"?6:0;
       b.hidden=key==="super"&&y.total<6||key==="roar"&&y.total<3;
@@ -956,6 +979,7 @@
     const on=playing&&!watch&&!panel.open&&!port&&!duel&&!sim.yard.running;
     const first=on&&sim.level.id===1;
     const hint=first?EchoLoopUI.guide(sim,coarse.matches):on?EchoLoopUI.approach(sim,coarse.matches):null;
+    $("#early-fight").hidden=!(on&&sim.canEngage);
     cue.hidden=!hint;plan.hidden=!first;$("#objectives").hidden=first;
     speedButton.hidden=!first||!sim.waitSteps;
     if(speedButton.hidden)holdingWait=false;
@@ -976,7 +1000,7 @@
     const heading=steps?title+"　"+(index+1)+" / "+steps.length:title+shortcut;
     if(cue.firstElementChild.textContent!==heading)cue.firstElementChild.textContent=heading;
     const text=cue.children[1];if(text.textContent!==note)text.textContent=note;
-    cue.lastElementChild.hidden=progress==null;
+    cue.querySelector("i").hidden=progress==null;
     if(progress!=null)cue.style.setProperty("--lift",100*progress+"%");
     if(voice)coachLine(voice);
     $("#coach-tip").hidden=true;
@@ -996,7 +1020,7 @@
       text=mobile?"站穩後按倒帶，讓分身留守":"站穩後按 R 倒帶，讓分身留守";
     }else if(sim.time>5&&sim.time<12&&!sim.route&&!sim.tapes.length&&!sim.player.walking&&
        Math.hypot(sim.player.x-sim.frames[0].x,sim.player.z-sim.frames[0].z)<.2)
-      text=mobile?"推動左側搖桿移動":"WASD 或方向鍵移動　按住 Alt 點選機關";
+      text=mobile?"推動左側搖桿移動":mouse.locked?"WASD 或方向鍵移動　按住 Alt 點選機關":"WASD 或方向鍵移動　直接點標記前往";
     if(text&&!mouse.alt&&!mouse.retry){tip.hidden=false;if(tip.textContent!==text)tip.textContent=text;}
     if(!fieldVoice||avatar!=="nailong"||sim.level.id!==1||!view.perspective||mobile)return;
     if(y.running&&!y.introduced&&!offered.has("aim")){
@@ -1033,7 +1057,7 @@
     const usedStation=near==="entry"||sim.level.car&&(near==="source"&&sim.cargo!=="source"||near==="car"&&sim.riding||near==="shelf"&&sim.gatePowered());
     const returning=playing&&!watch&&!here&&!!sim.returnStation&&!sim.route;
     $("#station-return").hidden=!returning;
-    const guidedPad=!$("#loop-cue").hidden&&!!near&&(dock||sim.level.id===5||sim.level.id===4&&near==="c");
+    const guidedPad=sim.level.id===5&&near==="gauge"||!$("#loop-cue").hidden&&!!near&&(dock||sim.level.id===5||sim.level.id===4);
     ctx.hidden=returning||guidedPad||!!watch||!playing||sim.level.id===1&&held||(!near&&!assist)||sim.ventTime>0||!!sim.route||!!usedStation||!!sim.shotTarget&&!sim.level.car;
     if(!ctx.hidden){
       const plate=sim.level.id===3&&!!sim.level.controls[near]||sim.level.expert&&sim.level.pads.includes(near)&&!sim.level.actions.includes(near);
@@ -1256,6 +1280,7 @@
     if(e.code==="KeyH"){dialog("guide");return;}
     if(e.code==="Escape"){e.preventDefault();togglePause();return;}if(e.code==="KeyM"){mixer.toggle();return;}
     if(sim.status!=="playing")return;
+    if(e.code==="KeyE"&&sim.canEngage){e.preventDefault();engage();return;}
     if(e.code==="KeyN"&&sim.level.id===6&&!sim.yard.running){
       const next=view.markerEls.find(el=>el.dataset.place===sim.nextStation);
       if(next){selectMarker(next);hud(true);}

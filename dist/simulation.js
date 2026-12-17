@@ -44,6 +44,7 @@
     }
     newRun() {
       this.time=0; this.player=initialActor(); this.liftY=0; this.windup=0; this.door=0;
+      this.deckAt=null;this.lockTripAt=null;
       this.review=null;this.swapId=undefined;
       this.failureTitle="";this.failureBody="";
       this.route=null; this.exposure=0; this.ventTime=0; this.ventUsed=false;
@@ -398,6 +399,7 @@
       const s=(this.level?.points || spots)[name];if(!s)return;
       if(this.near()===name){this.useNearest();return;}
       this.navigate(s.x,s.z,name);
+      if(name==="lock"&&this.route?.action==="lock")this.lockTripAt??=this.time;
     }
     follow(dt) {
       const r=this.route,a=this.player;
@@ -436,6 +438,7 @@
       const power=this.signal("crane");
       this.windup=power?this.windup+dt:0;
       if(this.windup>WINDUP)this.liftY=Math.min(H,this.liftY+dt*LIFT_SPEED);
+      if(this.liftY===H)this.deckAt??=this.time;
       this.door=clamp(this.door+(this.signal("lock")?1:-1)*dt*DOOR_SPEED,0,1);
       if(this.player.layer==="lift")this.player.y=this.liftY;
     }
