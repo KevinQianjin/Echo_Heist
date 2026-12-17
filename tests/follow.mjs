@@ -243,6 +243,32 @@ test("first-person and shoulder controls keep all available markers distinct acr
   }
 });
 
+test("station labels clear the live mission, countdown, tools and timeline in both aiming views",()=>{
+  const {game,follow}=createRig(1440,810,1);
+  const buttons=game.level.marks.map(()=>({style:{},classList:{toggle(){}}}));
+  const boxes=[
+    {left:32,right:392,top:27,bottom:195},
+    {left:566,right:874,top:27,bottom:90},
+    {left:1090,right:1408,top:27,bottom:91},
+    {left:396,right:1044,top:681,bottom:783}
+  ];
+  for(const first of [true,false]){
+    follow.reset(first);
+    for(let i=0;i<16;i++){
+      follow.yaw=i*Math.PI/8;
+      follow.update(game,i/16);
+      follow.markers(game,buttons,boxes);
+      for(const label of buttons.filter(b=>!b.hidden)){
+        const x=parseFloat(label.style.left),y=parseFloat(label.style.top);
+        for(const box of boxes){
+          assert.ok(x+37<=box.left||x-37>=box.right||y+14<=box.top||y-14>=box.bottom,
+            "label behind a field control at "+x+", "+y);
+        }
+      }
+    }
+  }
+});
+
 test("first-person taps intersect the actual reactor and observatory slopes",()=>{
   for(const id of [3,6]){
     const w=1080,h=600,{game,follow,camera}=createRig(w,h,id);

@@ -18,17 +18,19 @@ css = (dist / "interface.css").read_text()
 css = re.sub(r"url\('(assets/[^']+\.woff2)'\)", lambda m: "url('" + data_uri(m[1], "font/woff2") + "')", css)
 css = re.sub(r"url\('(assets/[^']+\.webp)'\)", lambda m: "url('" + data_uri(m[1], "image/webp") + "')", css)
 html = html.replace('<link rel="stylesheet" href="interface.css">', "<style>" + css + "</style>")
+html = html.replace('<link rel="stylesheet" href="dispatch.css">', "<style>" + (dist / "dispatch.css").read_text() + "</style>")
 html = html.replace('href="assets/mark.png"', 'href="' + data_uri("assets/mark.png", "image/png") + '"')
-html = re.sub(r'src="(assets/station-[1-7]\.webp)"', lambda m: 'src="' + data_uri(m[1], "image/webp") + '"', html)
 scripts = re.findall(r'<script defer src="([^"]+)"></script>', html)
 html = re.sub(r' *<script defer src="[^"]+"></script>\n', "", html)
 licenses = "\n".join(path.read_text() for path in (
     dist.parent / "LICENSE", dist.parent / "THIRD_PARTY_NOTICES.md",
-    dist / "vendor/three.LICENSE.txt", dist / "assets/barlow-license.txt",
+    dist / "vendor/dispatch.LICENSE.txt", dist / "vendor/three.LICENSE.txt", dist / "assets/barlow-license.txt",
 ))
 blocks = ['<script type="text/plain" id="licenses">' + licenses + "</script>"]
 for path in scripts:
     code = (dist / path).read_text()
+    if path == "dispatch.js":
+        code = re.sub(r'"(assets/(?:station-[1-7]|trailer-hero)\.webp)"', lambda m: '"' + data_uri(m[1], "image/webp") + '"', code)
     if path in ("audio.js", "academy.js"):
         code = re.sub(r'"(assets/music/[^"]+\.mp3)"', lambda m: '"' + data_uri(m[1], "audio/mpeg") + '"', code)
     code = re.sub(r"</script", lambda _: "<\\/script", code, flags=re.I)

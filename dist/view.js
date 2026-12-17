@@ -382,10 +382,10 @@
       else this.soft.draw(this.camera);
       if(this.arena)return;
       this.drawRoute();
-      const reserve=null;
+      const panels=this.fieldBounds?.()||[];
       if(this.perspective){
         this.you.hidden=true;
-        this.follow.markers(g,this.markerEls,reserve,!!this.ventUnlocked);
+        this.follow.markers(g,this.markerEls,panels,!!this.ventUnlocked);
         return;
       }
       for(const [i,e] of (this.markerEls||[]).entries()){
@@ -399,14 +399,14 @@
         }else{
           const [x,y,z]=mark.at;this.place(e,x,y+(id==="lift"||mark.onLift?lh:0),z);
         }
-        if(reserve){
-          const x=parseFloat(e.style.left),y=parseFloat(e.style.top);
-          const head=this.mode==="overhead"?20:13;
-          if(Math.abs(x-reserve.x)<reserve.r+48&&Math.abs(y-head-reserve.y)<reserve.r+17){
-            const above=reserve.y-reserve.r-18+head,below=reserve.y+reserve.r+18+head;
-            e.style.top=(above>35&&y-head<reserve.y||below>this.h-10?above:below)+"px";
-          }
+        const x=parseFloat(e.style.left),head=this.mode==="overhead"?20:13;
+        let y=parseFloat(e.style.top)-head;
+        for(const box of panels){
+          if(x<box.left-43||x>box.right+43||y<box.top-16||y>box.bottom+16)continue;
+          const above=box.top-19,below=box.bottom+19;
+          y=above>22&&(y-above<below-y||below>this.h-22)?above:below;
         }
+        e.style.top=(y+head).toFixed(1)+"px";
       }
       const p=g.player;this.you.hidden=g.status==="won"||g.ventTime>0;
       if(!this.you.hidden)this.place(this.you,p.x,p.y+.05,p.z);

@@ -8,6 +8,7 @@
   <title>迴聲劫案：香港行動 · Echo Heist</title>
   <link rel="icon" href="assets/mark.png">
   <link rel="stylesheet" href="interface.css">
+  <link rel="stylesheet" href="dispatch.css">
   <script defer src="vendor/three.min.js"></script>
   <script defer src="simulation.js"></script>
   <script defer src="operations.js"></script>
@@ -51,75 +52,12 @@
   <script defer src="academy-scene.js"></script>
   <script defer src="academy-ui.js"></script>
   <script defer src="loop-ui.js"></script>
+  <script defer src="dispatch.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
  <div id="game-shell" class="selecting">
-  <header class="topbar">
-    <div class="brand">
-      <button id="home" class="level-picker" type="button" aria-label="返回首頁" title="返回首頁，結束本次行動" hidden><span data-icon="home"></span><span>首頁</span></button>
-      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="wordmark">ECHO HEIST</span><span class="brand-divider"></span><span class="brand-zh">迴聲劫案</span></div>
-    <div class="header-actions">
-      <button id="duel" class="level-picker" aria-label="光球對戰" title="光球對戰" hidden><span>光球</span>對戰</button>
-      <button id="cast" class="level-picker" aria-label="選擇角色" title="選擇角色"><span data-icon="person"></span><span>角色</span></button>
-      <button id="polyu" class="level-picker polyu-picker" aria-label="PolyU 模式與題庫" aria-pressed="false" title="PolyU 模式與題庫">PolyU</button>
-      <button id="levels" class="level-picker" aria-label="選關" title="選關"><span data-icon="layers"></span><span>選關</span></button>
-      <button id="sound" class="icon-button" title="開啟音樂與音效（M）" aria-label="開啟音樂與音效" aria-pressed="false"><span data-icon="muted"></span></button>
-      <button id="help" class="icon-button" title="操作指南（H）" aria-label="操作指南"><span data-icon="help"></span></button>
-      <button id="screen" class="icon-button" title="全螢幕" aria-label="全螢幕"><span data-icon="screen"></span></button>
-      <i class="actions-divider"></i>
-      <button id="pause" class="pause-button" disabled><span data-icon="pause"></span><span>暫停</span></button>
-    </div>
-  </header>
-  <section id="dispatch" aria-labelledby="dispatch-title">
-    <div class="dispatch-inner">
-      <div class="dispatch-heading">
-        <div><span class="dispatch-kicker">HONG KONG　 /　 22°19′ N　 114°10′ E</span><h1 id="dispatch-title">香港行動 <small>選擇關卡</small></h1></div>
-        <button id="dispatch-trailer" type="button" aria-haspopup="dialog" aria-controls="trailer-player" aria-label="觀看預告片，奶龍香港大作戰，60 秒">
-          <span class="trailer-art" aria-hidden="true"></span>
-          <span class="trailer-copy"><b><span data-icon="play" aria-hidden="true"></span>觀看預告片</b><small><span>奶龍香港大作戰 · </span>60 秒</small></span>
-        </button>
-        <div class="dispatch-progress"><span id="dispatch-mode">普通模式</span><b id="dispatch-count"></b><div id="dispatch-track" aria-hidden="true"></div></div>
-      </div>
-      <div class="map-board">
-        <div class="city-chart" role="group" aria-label="香港行動立體示意圖，選擇地點預覽關卡">
-          <canvas id="city-islands" width="1600" height="1024" aria-hidden="true"></canvas>
-          <svg class="city-routes" viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true">
-            <path id="city-line"></path><path id="city-dash"></path>
-          </svg>
-          <div id="missions"></div>
-          <span class="map-key">香港　／　行動路線圖</span>
-        </div>
-        <article class="dispatch-card" aria-labelledby="area-name">
-          <div class="mission-art" aria-hidden="true">
-            <img src="assets/station-1.webp" width="680" height="396" alt="" hidden>
-            <img src="assets/station-2.webp" width="680" height="396" alt="" hidden>
-            <img src="assets/station-3.webp" width="680" height="396" alt="" hidden>
-            <img src="assets/station-4.webp" width="680" height="396" alt="" hidden>
-            <img src="assets/station-5.webp" width="680" height="396" alt="" hidden>
-            <img src="assets/station-6.webp" width="680" height="396" alt="" hidden>
-            <img src="assets/station-7.webp" width="680" height="396" alt="" hidden>
-          </div>
-          <div class="district-copy" aria-live="polite">
-            <div class="dispatch-codes"><b id="area-number"></b><span id="area-status"></span></div>
-            <h2 id="area-name"></h2>
-            <div class="mission-rating" id="area-rating"></div>
-            <p id="area-task"></p>
-          </div>
-          <div class="dispatch-action">
-            <button id="launch" type="button"></button>
-          </div>
-        </article>
-      </div>
-      <nav class="dispatch-bar" aria-label="遊戲選項">
-        <button id="dispatch-academy"><b>00</b> 新手訓練</button>
-        <button id="dispatch-cast"><span data-icon="person"></span><span></span></button>
-        <button id="dispatch-demo">機器人示範</button>
-        <button id="dispatch-medals">獎章與成就</button>
-        <button id="dispatch-ranks">排行榜</button>
-      </nav>
-    </div>
-  </section>
+  <section id="dispatch" aria-labelledby="dispatch-title"></section>
   <main id="stage" tabindex="-1" aria-label="彩虹邨立體遊戲場景">
     <div class="map-grain"></div><div class="map-grid"></div><div class="island-shadow"></div>
     <div id="scene">
@@ -169,110 +107,19 @@
     <div id="markers" aria-label="地圖互動點">
       <div id="you" aria-hidden="true"><span>你</span></div>
     </div>
-    <section class="brief" aria-labelledby="level-name">
-      <div class="mission-kicker"><i></i><span>OPERATION</span><strong>/ 01</strong></div>
-      <h1 id="level-name">彩虹邨</h1>
-      <p class="premise">與過去的自己合作，奪取時間核心。</p>
-      <ol id="objectives"></ol>
-      <div id="loop-steps" hidden><strong></strong><ol></ol></div>
-      <button id="primary" class="primary recording"><span id="primary-icon" data-icon="rewind"></span><strong id="primary-label">記錄並倒帶</strong><kbd id="primary-key">R</kbd></button>
-    </section>
-    <aside id="machines" aria-label="關卡機關狀態" hidden>
-      <div id="pressure"><span>雙閘壓力</span><strong>0%</strong><i><b></b></i></div>
-      <div id="expert-state" hidden><div id="contacts"></div><span id="expert-cue"></span></div>
-      <div id="pulses" hidden><div class="pulse"><span>雷射 1</span><b></b></div><div class="pulse"><span>雷射 2</span><b></b></div></div>
-    </aside>
-    <div class="orientation" aria-label="北向指示"><span>N</span><i></i></div>
+    <div id="field-ui" class="dark"></div>
     <div id="bot-caption" class="bot-caption" role="status" hidden></div>
     <section id="bot-card" class="bot-card" aria-label="機器人示範" aria-live="polite" hidden></section>
-    <div id="message" class="message" role="status" aria-live="polite" hidden></div>
-    <div id="risk" class="risk" hidden><span data-icon="alert"></span> 巡邏機發現你了，快離開橙色扇形！<i></i></div>
-    <div id="context" class="context" hidden><kbd>E</kbd><span></span></div>
     <div id="touch-move" class="touch-move" aria-label="虛擬搖桿" hidden><i></i><b></b></div>
-    <button id="touch-use" class="touch-use" hidden>互動</button>
-    <div id="mouse-hint" hidden></div>
-    <button type="button" id="station-return" hidden>返回機關 <kbd>E</kbd></button>
     <div id="guard-labels" aria-hidden="true"><i id="guard-lock" hidden></i></div>
-    <section id="yard-hud" aria-label="守衛戰狀態" hidden>
-      <div class="yard-meter">
-        <div class="yard-lock"><span>區域封鎖</span><button type="button" id="yard-return" hidden>返回機關</button><button type="button" id="yard-retry" title="暫停並確認重試本輪，保留分身">重試 <kbd>R</kbd></button></div>
-        <div class="yard-line"><b id="yard-phase">B ／ 護送</b><strong id="yard-clock"></strong></div>
-        <div class="yard-line"><span id="yard-count"></span><span id="yard-ready"></span></div>
-        <div class="yard-track"><i></i></div>
-        <div class="yard-line"><span id="yard-health"></span><span id="yard-shield"></span><span id="yard-energy"></span></div>
-        <div id="yard-heat"></div>
-      </div>
-      <div id="yard-notices">
-        <div id="yard-aim"></div>
-        <div id="yard-opening" hidden></div>
-        <div id="yard-alert" aria-live="polite"></div>
-      </div>
-      <div id="yard-bearing" hidden><i aria-hidden="true"></i>後方來球</div>
-      <div class="yard-actions">
-        <button data-yard="jump"><kbd>Space</kbd>跳躍</button>
-        <button data-yard="roll"><kbd>Z</kbd>翻滾</button>
-        <button data-yard="reflect"><kbd>X</kbd>反彈</button>
-        <button data-yard="roar"><kbd>Q</kbd>怒吼 <small>3</small></button>
-        <button data-yard="super"><kbd>G</kbd>變大 <small>6</small></button>
-      </div>
-    </section>
     <div id="relay-controls" hidden>
       <span id="flow-points" aria-hidden="true" hidden></span>
       <div id="aim-cursor" aria-hidden="true" hidden><i></i></div>
       <output id="shot-feedback" hidden></output>
-      <div class="relay-tools">
-        <output id="flow-chain" hidden></output>
-        <button id="relay-cheer" title="奶龍扭扭舞" hidden>賣萌 <kbd>C</kbd></button>
-        <button id="relay-fire" hidden><span>發射</span> <kbd>F</kbd></button>
-      </div>
+      <output id="flow-chain" hidden></output>
     </div>
     <div class="rewind-fx"></div>
-    <div id="loop-cue" hidden><small></small><strong></strong><i hidden></i><button type="button" id="early-fight" hidden>提早迎戰 <kbd>E</kbd></button></div>
-    <button id="fast-wait" type="button" hidden>按住加速等待 ×4 <kbd>T</kbd></button>
-    <div id="field-caption" hidden></div>
-    <div id="coach-tip" hidden role="status"></div>
-    <div id="launch-countdown" role="status" aria-atomic="true" hidden>
-      <div class="launch-dial">
-        <span>行動倒數</span>
-        <strong id="launch-seconds"></strong>
-        <small id="launch-mouse" hidden>
-          <span><kbd data-move="KeyW">W</kbd><kbd data-move="KeyA">A</kbd><kbd data-move="KeyS">S</kbd><kbd data-move="KeyD">D</kbd> 移動　滑鼠轉向</span>
-          <span id="launch-lock"></span>
-        </small>
-      </div>
-    </div>
   </main>
-  <section class="telemetry" aria-label="迴圈狀態">
-    <div class="clock-block"><div class="hud-label"><span class="time-icon" data-icon="timer"></span>迴圈倒數</div><div class="clock-row"><span id="clock" class="clock">01:00</span><span id="round" class="round">LOOP 01</span></div></div>
-    <div class="timeline-block"><div class="track-heading"><span class="hud-label"><i class="tiny-light"></i>時間軌跡</span><span class="track-state" id="track-state">錄製中</span></div>
-      <div class="track"><div class="track-ticks"></div><div id="recorded" class="recorded"></div><div id="progress"></div><i id="head"></i></div>
-      <div class="ticks"><span>00s</span><span>15s</span><span>30s</span><span>45s</span><span>60s</span></div>
-    </div>
-    <div class="echo-block"><div class="track-heading"><span class="hud-label"><span data-icon="layers"></span>迴聲分身</span><span class="echo-count" id="echo-count">0 / 2</span></div>
-      <div id="slots"><div class="slot" id="slot0"><span data-icon="person"></span><span>空槽 01</span></div><div class="slot" id="slot1"><span data-icon="person"></span><span>空槽 02</span></div></div>
-    </div>
-  </section>
-  <footer>
-    <div class="keys"><span><kbd>WASD</kbd><em>/</em><kbd>↑↓←→</kbd> 移動</span><span><kbd>E</kbd> 互動</span><span><kbd>R</kbd> 倒帶</span><span><kbd>ESC</kbd> 暫停</span></div>
-    <span class="click-hint"><span data-icon="pointer"></span> 點地面移動，點標記操作</span>
-    <div class="play-menus">
-      <button id="watch-bot" class="record-button" type="button" title="選擇要觀看的關卡">機器人示範</button>
-      <button id="records" class="record-button" type="button" aria-label="查看獎章、成就與排行榜">獎章與排名</button>
-    </div>
-    <div id="bot-controls" role="group" aria-label="示範播放控制" hidden>
-      <button id="bot-pause" type="button" aria-pressed="false">暫停</button>
-      <button id="bot-speed" type="button" aria-label="播放速度 1 倍">1×</button>
-      <button id="bot-exit" type="button">返回遊戲</button>
-    </div>
-    <div class="camera-controls" role="group" aria-label="遊戲視角">
-      <span aria-hidden="true">視角</span>
-      <button id="recenter" type="button" title="鏡頭回正（C）" hidden>回正</button>
-      <button type="button" data-camera-mode="follow" aria-pressed="false" title="第三人稱跟隨，拖動畫面轉向（V 切換）" hidden>跟隨</button>
-      <button type="button" data-camera-mode="first" aria-pressed="false" title="第一人稱，拖動畫面環顧四周（V 切換）" hidden>第一人稱</button>
-      <button type="button" data-camera-mode="overhead" aria-pressed="true" title="北向俯視（V 切換）">俯視</button>
-      <button type="button" data-camera-mode="isometric" aria-pressed="false" title="等角視角（V 切換）">等角</button>
-    </div>
-  </footer>
  </div>
  <section id="academy" aria-label="特工學院" role="dialog" aria-modal="true" hidden>
    <div id="ac-invite" class="ac-overlay">
@@ -337,7 +184,8 @@
      <div class="panel-actions"><button type="submit">開始觀看</button><button type="button" data-cancel>返回遊戲</button></div>
    </form>
  </template>
- <dialog id="panel" aria-labelledby="panel-title"><div class="panel-inner"><div class="panel-top"><span class="dialog-kicker" id="panel-kicker"></span><button id="close-panel" class="icon-button" aria-label="關閉"><span data-icon="close"></span></button></div><h2 id="panel-title"></h2><div id="panel-body"></div><div class="panel-actions" id="panel-actions"></div></div></dialog>
+ <div id="field-modals"></div>
+ <div id="panel" hidden><div class="panel-inner"><div class="panel-top"><span class="dialog-kicker" id="panel-kicker"></span><button id="close-panel" class="icon-button" aria-label="關閉"><span data-icon="close"></span></button></div><h2 id="panel-title"></h2><div id="panel-body"></div><div class="panel-actions" id="panel-actions"></div></div></div>
  <noscript>請開啟 JavaScript 以遊玩《迴聲劫案》。</noscript>
  <dialog id="trailer-player" aria-labelledby="trailer-title">
    <div class="trailer-top">

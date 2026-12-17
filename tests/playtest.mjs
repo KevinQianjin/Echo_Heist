@@ -292,14 +292,17 @@ test("all seven covers and every script embedded in the web release can be serve
   const entry=await get("");
   assert.equal(entry.headers.get("Cache-Control"),"no-store");
   const page=await entry.text();
-  const covers=Array.from(page.matchAll(/<img src="(assets\/station-\d\.webp)"/g),m=>m[1]);
+  const [,sheet,release]=page.match(/href="(interface\.([0-9a-f]{16})\.css)"/);
+  assert.ok(page.includes('href="dispatch.'+release+'.css"'));
+  assert.equal(await (await get("dispatch."+release+".css")).text(),readFileSync("dist/dispatch.css","utf8"));
+  const selection=await (await get("dispatch."+release+".js")).text();
+  const covers=Array.from(selection.matchAll(/"(assets\/station-[1-7]\.webp)"/g),m=>m[1]);
   assert.equal(new Set(covers).size,7);
   for(const cover of covers){
     const asset=await get(cover);
     assert.equal(asset.status,200);assert.equal(asset.headers.get("Content-Type"),"image/webp");
     assert.equal((await asset.arrayBuffer()).byteLength,readFileSync("dist/"+cover).length);
   }
-  const [,sheet,release]=page.match(/href="(interface\.([0-9a-f]{16})\.css)"/);
   assert.equal(await (await get(sheet)).text(),readFileSync("dist/interface.css","utf8"));
   for(const [,file] of page.matchAll(/<script defer src="([^"]+)"/g)){
     assert.ok(file.endsWith("."+release+".js"),file);

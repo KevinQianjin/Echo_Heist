@@ -1,0 +1,442 @@
+/* Layout and game signals. Glass materials and motion come from the kit. */
+@layer base {
+  :where(#field-ui,.fh-sheet) :where(button,[data-glass-host]){
+    appearance:none; padding:0; margin:0; border:0 solid transparent; background:transparent
+  }
+}
+#game-shell:not(.selecting,.in-port){display:block;min-height:0;height:100dvh}
+#game-shell #stage{width:100%;height:100%}
+#game-shell #stage::after{display:none}
+.selecting #field-ui,.selecting .fh-backplate{display:none}
+#field-ui{
+  --fx:max(clamp(16px,2.25vw,44px),env(safe-area-inset-left),env(safe-area-inset-right));
+  --fy:max(clamp(15px,3.3dvh,40px),env(safe-area-inset-top));
+  --fb:max(clamp(14px,3.3dvh,40px),env(safe-area-inset-bottom));
+  --fh-side:min(25vw,364px);
+  --fh-bh:102px;
+  --fh-mint:#91f3ee;
+  --glass-tint:#002246;
+  position:absolute;inset:0;z-index:7;pointer-events:none;
+  font:550 16px/1.4 var(--sans);color:#f3f9ff;
+  font-variant-numeric:tabular-nums;user-select:none;
+}
+#field-ui :where(button,[role=toolbar],#fh-route,#fh-options){pointer-events:auto;touch-action:manipulation}
+#field-ui :where([data-glass-host]){color:#f4f9ff}
+#field-ui :where(button:not([data-glass-host])){border:0;background:none}
+#field-ui button:focus-visible,.fh-sheet :focus-visible{outline:3px solid #94f4fa;outline-offset:2px}
+#field-ui button:not(:disabled):hover{color:var(--fh-mint)}
+#field-ui button:disabled{opacity:.58}
+#field-ui svg,.ico svg{width:21px;height:21px;display:block;flex:none}
+#field-ui kbd{font:600 14px/1.35 var(--mono);padding:3px 6px;background:#e4f5ff18;color:#eaf7ff;border-color:#d8edff3b;border-radius:7px}
+#field-ui progress{display:block;accent-color:#83e8e3;width:100%;height:7px;border:0;overflow:hidden;border-radius:7px;background:#56718c75}
+#field-ui progress::-webkit-progress-bar{background:transparent}
+#field-ui progress::-webkit-progress-value{background:var(--level-color,#83e8e3)}
+#field-ui progress::-moz-progress-bar{background:var(--level-color,#83e8e3)}
+#field-ui .fh-tools,#field-ui .fh-clock,#field-ui .fh-mission,#field-ui #fh-options{position:absolute;top:var(--fy)}
+#field-ui .fh-tools{right:var(--fx);padding:6px;gap:1px;z-index:10}
+#field-ui .fh-tools button{height:44px;min-width:44px;gap:8px;padding:0 10px;font-size:15px;font-weight:650}
+#field-ui #home{margin:0;color:#fff;background:none;border:0}
+#field-ui .fh-tools #yard-retry[hidden]{display:none}
+#field-ui #fh-options{
+  right:var(--fx);top:calc(var(--fy) + 65px);width:min(345px,92vw);padding:14px;
+  max-height:calc(100% - var(--fy) - 75px);overflow:auto;z-index:11;pointer-events:auto;touch-action:pan-y;
+}
+.fh-views,.fh-menu{display:grid;grid-template-columns:repeat(2,1fr);gap:3px}
+.fh-views{padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #c2e3fa33}
+#fh-options button{display:flex;align-items:center;gap:10px;min-height:44px;padding-inline:12px;border-radius:18px;font-size:15px;text-align:left}
+#fh-options button:is([aria-pressed=true],:hover){background:#9de7ff21;color:var(--fh-mint)}
+#fh-options svg{color:var(--fh-mint)}
+#field-ui .fh-clock{left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:11px;min-height:64px;white-space:nowrap;padding:6px 23px}
+.fh-clock>svg{color:var(--fh-mint)}
+#clock{font:600 39px/1 BarlowCond,sans-serif;letter-spacing:.035em;min-width:2.1em}
+#clock.urgent{color:#ffac88}
+#round{color:var(--fh-mint);font:600 20px/1.3 BarlowCond,sans-serif;letter-spacing:.08em;border-left:1px solid #c7dafa4a;padding-left:18px;margin-left:6px}
+.fh-mission{left:var(--fx);width:var(--fh-side)}
+.fh-brief{padding:7px 21px 18px}
+#fh-details{display:flex;align-items:center;width:100%;gap:8px;min-height:44px;padding:0;color:var(--fh-mint)}
+#fh-details .mission-kicker{display:flex;gap:6px;margin:0;color:inherit;font:650 15px var(--sans);letter-spacing:.03em}
+#fh-details .mission-kicker span{display:none}
+#fh-details .mission-kicker strong{color:inherit}
+#field-ui #level-name{font:700 16px var(--sans);letter-spacing:.03em;margin:0}
+#fh-step{margin-left:auto;color:#cfe1f4;font:600 17px BarlowCond,sans-serif;letter-spacing:.06em}
+#fh-details[aria-expanded=true] svg{transform:rotate(.5turn)}
+#fh-directive{font-size:clamp(19px,1.78vw,27px);line-height:1.38;font-weight:740;text-wrap:balance}
+#fh-detail{color:#e3dcff;margin-top:8px;text-wrap:pretty;font-size:clamp(14px,1.08vw,17px)}
+#fh-detail:empty{display:none}
+[data-tone=warn] #fh-detail{color:#ffbf87}
+[data-tone=safe] #fh-detail{color:#98ffd0}
+#fh-lift{margin-top:10px}
+#fh-route{padding-top:10px;overflow:auto;max-height:36dvh;touch-action:pan-y}
+#field-ui .premise{font-size:14px;margin:0 0 10px;color:#d5e3f4}
+#field-ui #objectives,#field-ui #loop-steps ol{display:grid;list-style:none;margin:0;padding:0;gap:6px}
+#field-ui #objectives::before{display:none}
+#field-ui :is(#objectives,#loop-steps) li{display:flex;align-items:center;gap:7px;opacity:1;font-size:14px;color:#d4def0;margin:0}
+#field-ui :is(#objectives,#loop-steps) li.current{color:#ffda97}
+#field-ui :is(#objectives,#loop-steps) li.done{color:#88eedb}
+#field-ui #loop-steps{margin:0;padding:0}
+#field-ui #loop-steps strong{display:block;margin-bottom:8px;font-size:14px}
+#field-ui #machines{position:static;display:grid;width:auto;max-width:none;border:0;background:none;padding:10px 0 0;margin-top:12px;border-top:1px solid #c7dafa33;gap:8px;box-shadow:none;border-radius:0}
+#field-ui #expert-state{display:grid;gap:4px}
+#field-ui #expert-cue{white-space:normal;font-size:14px}
+#field-ui :is(#early-fight,#yard-return){margin-top:8px;min-height:44px;background:none;border:none;color:#9af6ee;font-size:15px;text-align:left;padding:0}
+#field-ui .fh-actions,#field-ui .fh-keys,#field-ui .fh-timeline,#field-ui #bot-controls{
+  position:absolute;bottom:var(--fb);display:flex;align-items:center;gap:10px
+}
+#field-ui .fh-keys{left:var(--fx);font-size:14px;align-items:stretch;flex-direction:column;gap:8px;padding:14px 18px;min-height:var(--fh-bh);justify-content:center}
+.fh-keys>div{display:flex;align-items:center;gap:7px}
+.fh-keys>div+div{border-top:1px solid #dbedff2e;padding-top:8px}
+#field-ui .fh-keys kbd:not(:first-child){margin-left:5px}
+#field-ui .click-hint{display:inline;color:#e0edfa;margin:0;font:550 14px/1.3 var(--sans)}
+#field-ui .fh-timeline{left:50%;transform:translateX(-50%);width:min(45vw,700px);height:var(--fh-bh);flex-direction:column;justify-content:center;align-items:stretch;padding:11px 26px;gap:9px}
+.fh-tapes,.fh-ticks,#field-ui #slots,#fh-protected{display:flex;align-items:center;gap:9px;white-space:nowrap}
+.fh-tapes{font-size:15px;line-height:1.35}
+.fh-tapes svg,#field-ui #slots{color:#d4c0ff}
+#field-ui #slots{flex:1;justify-content:center;margin:0;gap:15px;min-width:0;font-size:15px;overflow:hidden}
+#field-ui #slots>div{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#slots>div:not(.filled),.fh-tapes:not(:has(.filled)) #fh-protected,.fh-tapes:has(.filled) #track-state{display:none}
+#track-state,#fh-protected{font-size:14px;font-weight:600}
+#fh-protected svg{width:16px;height:16px;color:#cbdeee}
+.fh-ticks{justify-content:space-between;color:#c5d9eb;font:600 15px/1 BarlowCond,sans-serif;letter-spacing:.06em}
+.fh-track{position:relative;height:5px;background:#bedaff42;border-radius:5px;margin-top:4px}
+#field-ui .fh-track :is(#progress,#recorded){height:100%;position:absolute;inset:0 auto auto 0;border-radius:inherit}
+#field-ui #progress{background:#89f0e8}
+#field-ui #recorded{background:#caa9fc55}
+#field-ui .fh-track #head,#field-ui .fh-track span{position:absolute;top:50%;transform:translate(-50%,-50%);height:12px;width:12px;border-radius:50%;border:2px solid #132b45;background:#d6bcff;box-shadow:none}
+#field-ui .fh-track #head{background:#94fff9;width:15px;height:15px;z-index:1}
+#head::before,#head::after{display:none}
+#field-ui .fh-actions{right:var(--fx);bottom:calc(var(--fb) + 12px)}
+#field-ui .fh-actions button{min-height:55px;padding-inline:22px;gap:10px;font-size:17px}
+#field-ui #primary svg,#field-ui #fast-wait b{color:#ffce77}
+#field-ui #relay-cheer{min-height:44px;font-size:14px;padding-inline:14px}
+#field-ui :is(#fast-wait,#station-return){position:absolute;bottom:calc(var(--fb) + var(--fh-bh) + 14px);left:50%;transform:translateX(-50%);right:auto;gap:10px;min-height:46px;padding-inline:18px}
+#field-ui #fast-wait{touch-action:none}
+#field-ui #fast-wait.running{color:var(--fh-mint)}
+
+/* An incoming shot takes precedence over the aim tutorial. */
+#field-ui :is(.fh-opponents,.fh-ammo,.fh-notice,.fh-skills,.fh-vitals,.fh-instruction){position:absolute}
+.in-yard #field-ui :is(.fh-mission,#fh-explore),.watching #field-ui :is(.fh-skills,.fh-ammo,.fh-actions,.fh-keys,#pause,#watch-bot,#cast,#polyu,#levels,#records,#help){display:none}
+.fh-opponents{top:var(--fy);left:var(--fx);width:var(--fh-side);padding:16px 20px}
+.fh-opponents>div,.fh-vitals>div,.fh-ammo button{display:flex;align-items:center;gap:8px}
+.fh-opponents>div:first-of-type{color:#ff9f98}
+#fh-location,#yard-clock{margin-left:auto;color:#d2e2f3;font-size:14px}
+#yard-count{font-size:15px}
+#yard-phase{display:block;font-size:clamp(17px,1.48vw,23px);line-height:1.36;margin:10px 0}
+#fh-armor{--level-color:#ffac8e;margin-top:8px}
+.fh-vitals,.fh-ammo{bottom:var(--fb);width:min(21vw,302px);padding:15px 21px}
+.fh-vitals{left:var(--fx);display:grid;gap:10px}
+#yard-health{font:700 21px/1.3 var(--sans);color:#ff999a;letter-spacing:.08em;margin-right:auto}
+#yard-energy{white-space:nowrap;color:#ffdc98;font-size:14px}
+#yard-shield,.fh-vitals>div:first-of-type svg{color:var(--fh-mint)}
+#fh-power{--level-color:#ffce73}
+.fh-vitals>div:last-of-type svg{color:#ffdc98}
+.fh-skills{bottom:var(--fb);left:50%;transform:translateX(-50%);padding:7px;max-width:53%}
+#field-ui .fh-skills button{min-width:44px;height:48px;gap:7px;padding:0 clamp(8px,1vw,17px);font-size:16px}
+#field-ui .fh-skills button[data-lit=true]{color:#a4ffe8}
+.fh-skills small{color:#ffdb8f}
+.fh-ammo{right:var(--fx);padding:9px 18px 13px;--level-color:#7cd4ff}
+.fh-ammo button{width:100%;min-height:44px;justify-content:center;padding:0;font-weight:700;color:#91ffe9}
+[data-heat=red] .fh-ammo button,[data-heat=amber] .fh-ammo button{color:#ffdc8d}
+#field-ui #relay-fire:disabled{opacity:1}
+#yard-heat{margin-top:7px;font-size:14px;color:#cfdef2;text-align:center}
+.fh-notice,.fh-instruction{left:50%;transform:translateX(-50%);text-align:center;padding:10px 20px;max-width:min(52%,590px);width:max-content;font-weight:650;line-height:1.5;bottom:calc(var(--fb) + var(--fh-bh) + 22px)}
+#yard-opening,#yard-alert{color:var(--fh-mint)}
+#yard-hud[data-danger=true][data-ready=false] #yard-alert{color:#ffd08a;font-size:18px}
+.fh-notice:has(#yard-alert:not(:empty)) #yard-aim,
+.fh-notice:has(#yard-alert:not(:empty)) #yard-opening,
+.fh-instruction:not(:has(>div:not([hidden]))),
+.fh-instruction>div:not([hidden])~div,.in-yard .fh-instruction:not(:has(#fh-warning:not([hidden]))),
+#fh-explore:has(#fast-wait:not([hidden]),#station-return:not([hidden]))~.fh-instruction:not(:has(#fh-warning:not([hidden]))){display:none}
+#field-ui #yard-bearing{bottom:37%;color:#ffe3ae}
+#fh-context,#fh-warning{display:flex;align-items:center;justify-content:center;gap:10px}
+#fh-warning{color:#ffbd83;flex-wrap:wrap;--level-color:#ff9360}
+#fh-warning progress{flex-basis:100%}
+#stage:has(#fh-warning:not([hidden])){box-shadow:inset 0 0 42px 6px #fa4f2788}
+#fh-context kbd,#fh-caption{color:#ffe0a2}
+#fh-mouse{font-size:14px;color:#def0ff}
+.fh-instruction:has(#fh-mouse[data-passive=true]:not([hidden])):not(:has(>div:not(#fh-mouse,[hidden]))){bottom:calc(var(--fb) + var(--fh-bh) + 12px);font-weight:500}
+#shot-feedback{bottom:calc(145px + 3dvh);right:2.25vw}
+#field-ui #bot-controls{left:var(--fx);bottom:var(--fb)}
+#field-ui #bot-controls button{min-height:44px;padding-inline:14px}
+#bot-caption{bottom:calc(120px + 4dvh);left:50%}
+#bot-card{z-index:10;left:50%}
+.counting #field-ui>:is(.fh-clock,.fh-mission,#fh-explore,.fh-instruction){display:none}
+#launch-countdown{position:absolute;inset:0;display:grid;place-items:center}
+.fh-count{text-align:center;display:grid;gap:9px;justify-items:center;padding:22px 32px;max-width:min(92%,470px)}
+.fh-count>b{color:#9df6ec;font-size:16px;letter-spacing:.18em}
+#launch-seconds{font:600 clamp(58px,11dvh,94px)/1 BarlowCond,sans-serif;color:#ffd581}
+#fh-count-progress{max-width:150px;--level-color:#ffce73}
+#launch-mouse{display:grid;gap:9px;font-size:15px;margin-top:6px}
+#launch-mouse kbd{margin-inline:2px}
+#launch-mouse.is-touch span:first-child{display:none}
+#launch-lock{font-size:14px;color:#c8deef}
+
+/* The dialog itself and its transition are GlassDialogContent. Only its
+   contents scroll, so the kit can render the glass outside its edge. */
+.fh-sheet[data-glass-host]{
+  --glass-tint:#002348;
+  width:min(540px,calc(100vw - 28px));max-height:calc(100dvh - 32px);padding:0;gap:0;
+  font:500 16px/1.5 var(--sans);color:#f5faff
+}
+.fh-sheet:has(#panel:is([data-mode=awards],[data-mode=ranks],[data-mode=levels],[data-mode=settings],[data-mode=quiz],[data-mode=guide])){width:min(620px,calc(100vw - 28px))}
+.fh-sheet:has(#panel[data-mode=duel]){width:min(800px,calc(100vw - 20px))}
+.fh-scroll{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a3c8dd88 transparent;border-radius:inherit;touch-action:pan-y}
+.fh-scroll #panel[data-mode]{width:100%;max-width:none;color:inherit;line-height:1.5}
+.fh-scroll .panel-inner{padding:20px 25px 24px}
+#panel .panel-top{display:flex;align-items:center;justify-content:space-between;min-height:36px}
+#panel .dialog-kicker{font:600 16px BarlowCond,var(--sans);color:#9af3ed;letter-spacing:.15em}
+#panel .panel-inner h2{margin:3px 0 15px;font-size:clamp(24px,2vw,32px)}
+#panel .panel-inner p{color:#dfebf7;font-size:16px}
+#panel .panel-inner .cast-credit{font-size:13px}
+#close-panel{display:grid;place-items:center;padding:0;min-width:44px;height:44px;border-radius:50%;border:0;background:#b8e0ff18}
+#panel #panel-actions{gap:10px}
+#panel-actions button{
+  position:relative;isolation:isolate;flex:auto;border:none;border-radius:28px;min-height:48px;padding:9px 17px;
+  color:#f6faff;background:transparent;font-size:15px;font-weight:650;line-height:1.4
+}
+#panel-actions .fh-coat{position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:#273f59}
+#panel-actions button:first-child{color:#142034}
+#panel-actions button:first-child .fh-coat{background:#ffcd6f}
+#panel-actions button:focus-visible{outline:2px solid #96fff6;outline-offset:3px}
+#panel :is(.level-option,.cast-list button,.quiz-choice,.quiz-secondary,.quiz-fold,.quiz-switch,.record-tabs button,.tape-list,.late-box,.quiz-feedback,.volume-mix,.guide-list){border-radius:15px}
+#panel :is(input:not([type=checkbox],[type=range]),textarea,select){border-radius:12px;min-height:44px}
+#panel :is(.quiz-options button,.quiz-secondary,.level-option,.record-tabs button,.tape-row button){min-height:44px}
+#panel .quiz-prompt{font-size:18px;line-height:1.65}
+/* Keep the sheet visible through the choices and form fields. */
+#panel :is(.cast-list button,.quiz-choice,.quiz-secondary,.level-option,.record-tabs button,.quiz-switch,.quiz-field select,.quiz-field textarea,.quiz-field input,.quiz-fold,.tape-row button){
+  background:#001c3b4d;border-color:#a6ddff57;color:#f5fbff
+}
+#panel .quiz-field option{color:#f5fbff;background:#0b2a45}
+#panel .quiz-fold summary{border-radius:inherit;background:transparent}
+#panel :is(.cast-list button,.quiz-choice,.quiz-secondary,.level-option,.record-tabs button,.tape-row button):is(:hover,:focus-visible):enabled{
+  background:#70ebff24;border-color:#8ffaff
+}
+#panel :is(.cast-list button[aria-pressed=true],.record-tabs button[aria-current=page]){
+  background:#ffc66626;border-color:#ffce72;color:#ffdd99
+}
+#panel .quiz-choice[data-result=right],#panel .quiz-feedback{background:#00643970;border-color:#8affcd}
+#panel :is(.quiz-choice,.quiz-feedback)[data-result=wrong]{background:#9b193f68;border-color:#ffa0ae}
+#panel :is(.quiz-switch small,.quiz-note,.quiz-paused,.guide-list,.quiz-choice b){color:#deefff}
+#panel[data-mode=confirmRetry] #panel-title{color:#ffda95}
+#panel #panel-actions button:disabled{opacity:.6}
+.fh-backplate[data-glass-host]{position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit}
+#academy :is(.ac-ticket,.ac-dialog),#port :is(#port-card,.port-board,.port-tools,.port-power),#trailer-player .trailer-top{
+  isolation:isolate;border:0;background:transparent;border-radius:28px;box-shadow:none
+}
+#academy :is(.ac-main,.ac-link),#port :is(.port-tools,.port-actions) button{border-radius:24px;min-height:44px}
+#trailer-player{border:0;border-radius:24px;background:#08192b}
+#trailer-player .trailer-top{position:relative;border-radius:24px 24px 0 0}
+@media(prefers-reduced-motion:reduce){
+  .fh-sheet,.fh-sheet *,.fh-sheet canvas,#field-ui *{transition:none!important;animation:none!important}
+}
+
+/* Keep a dark base while the kit initializes, or when WebGL 2 isn't available. */
+#field-ui :is([role=toolbar],button[data-glass-host]):not(.eh-gold){background-color:#0025497a;color:#f3f9ff}
+#field-ui button.eh-gold{color:#102536}
+#field-ui #touch-use{min-width:64px}
+#field-ui [role=toolbar] button{background:none;border:0}
+#field-ui .fh-tools :is(#home,#sound,#fh-more){width:44px;padding:0}
+#field-ui #yard-retry,#field-ui #pause{min-width:44px}
+#field-ui #fh-options{overscroll-behavior:contain}
+#fh-warning{max-width:330px}
+.fh-instruction:has(#fh-warning:not([hidden])){z-index:12}
+@media(max-width:1260px){
+  #field-ui{--fh-side:26vw;--fx:18px;--fy:18px;--fb:18px;--fh-bh:88px}
+  .fh-tools kbd,#field-ui .fh-actions kbd{display:none}
+  #field-ui .fh-keys{font-size:13px;padding:12px;gap:6px}
+  #field-ui .fh-keys>div{gap:4px}
+  #field-ui .fh-keys kbd{font-size:12px}
+  #field-ui .click-hint{font-size:13px}
+  #field-ui .fh-timeline{padding:10px 20px;gap:7px}
+  #field-ui .fh-actions button{padding-inline:16px;font-size:16px}
+  #field-ui .fh-skills button{font-size:15px;gap:5px;padding-inline:10px}
+  #field-ui .fh-clock{min-height:56px;padding:5px 18px}
+  #clock{font-size:34px}
+  .fh-vitals,.fh-ammo{font-size:14px;padding:10px 15px}
+  .fh-vitals{gap:6px}
+  #yard-health{font-size:19px}
+  .fh-opponents,.fh-brief{padding-inline:16px}
+  .fh-opponents{padding-block:12px}
+}
+@media(max-width:1040px),(max-height:640px){
+  #field-ui{--fh-side:28vw;--fx:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));--fy:max(10px,env(safe-area-inset-top));--fb:max(10px,env(safe-area-inset-bottom));--fh-bh:78px;font-size:14px}
+  #field-ui .fh-tools{padding:3px;gap:0}
+  #field-ui .fh-tools button{padding:0;width:44px}
+  #field-ui .fh-tools button>span:not(#fh-speaker),.fh-tools [role=separator],#field-ui .fh-clock>span{display:none}
+  #field-ui .fh-clock{min-height:50px;padding:5px 16px;gap:8px}
+  #clock{font-size:30px}
+  #round{font-size:17px;padding-left:11px;margin-left:1px}
+  .fh-brief{padding:2px 14px 12px}
+  #fh-details{gap:6px}
+  #fh-details .mission-kicker,#field-ui #level-name,#fh-step{font-size:14px}
+  #fh-directive{font-size:17px}
+  #fh-detail{margin-top:4px;font-size:13px}
+  #field-ui #machines{font-size:12px;padding-top:6px;margin-top:7px;gap:3px}
+  #field-ui #expert-cue{font-size:12px}
+  #field-ui .fh-timeline{padding:10px 16px;gap:6px;width:46%}
+  .fh-tapes,#field-ui #slots,#fh-protected,#track-state{font-size:13px;gap:6px}
+  #field-ui #slots{gap:10px}
+  #field-ui #fh-protected{font-size:0;gap:0}
+  #field-ui .fh-keys{padding:10px 12px;gap:5px}
+  #field-ui .fh-keys kbd{padding:1px 3px}
+  #field-ui .fh-actions{gap:6px}
+  #field-ui .fh-actions button,#field-ui #relay-cheer{font-size:14px;padding-inline:12px;min-height:46px;gap:5px}
+  #field-ui .fh-skills{padding:4px}
+  #field-ui .fh-skills button{font-size:14px;gap:4px;padding-inline:6px;height:44px}
+  #field-ui .fh-skills kbd{font-size:12px;padding:2px 3px}
+  .fh-opponents{padding:10px 14px}
+  #yard-phase{font-size:16px;margin:5px 0}
+  #fh-location,#yard-count,#yard-clock{font-size:12px}
+  #yard-health{font-size:16px;letter-spacing:0}
+  .fh-vitals,.fh-ammo{width:22%;font-size:13px;padding:9px 12px}
+  .fh-ammo{padding-top:3px}
+  #yard-heat,#yard-energy{font-size:12px}
+  .fh-notice,.fh-instruction{padding:8px 15px;bottom:calc(var(--fb) + var(--fh-bh) + 10px)}
+}
+@media(max-width:870px),(pointer:coarse){
+  #field-ui .fh-keys,#field-ui kbd{display:none}
+  #field-ui .fh-timeline{width:43%;left:44%}
+  #field-ui .fh-actions{flex-direction:column;align-items:end;bottom:var(--fb)}
+  #field-ui .fh-actions #touch-use{min-height:52px}
+  #field-ui .fh-skills button{min-width:clamp(48px,8vw,82px);padding-inline:9px;justify-content:center}
+  #field-ui #fh-options{top:calc(var(--fy) + 56px)}
+  #field-ui #fh-route{max-height:26dvh}
+  #field-ui #fh-details{min-height:44px}
+  #field-ui .fh-tools #pause span,#field-ui .fh-tools #yard-retry span{display:none}
+  #academy button,#panel .panel-actions button{min-height:44px}
+  #stage #touch-move{bottom:max(18px,env(safe-area-inset-bottom));left:max(20px,env(safe-area-inset-left));width:96px;height:96px}
+  #stage #touch-move i{width:68px;height:68px}
+  #stage #touch-move b{width:38px;height:38px}
+  #field-ui .fh-vitals{bottom:auto;top:calc(var(--fy) + 148px);left:var(--fx);width:var(--fh-side)}
+  #field-ui .fh-opponents{min-height:86px}
+  #field-ui .fh-ammo{min-width:140px;max-width:193px}
+  #field-ui .fh-notice{max-width:50%;bottom:calc(var(--fb) + 73px)}
+  #field-ui #yard-bearing{bottom:39%}
+  .fh-ammo button{padding:0;min-height:48px}
+  .fh-ammo button kbd,#field-ui .fh-tapes>strong{display:none}
+}
+@media(max-width:940px) and (orientation:landscape),(max-height:540px){
+  #field-ui{--fh-side:min(27vw,238px);--fx:max(8px,env(safe-area-inset-left),env(safe-area-inset-right));--fy:max(7px,env(safe-area-inset-top));--fb:max(7px,env(safe-area-inset-bottom));--fh-bh:64px}
+  #field-ui .fh-clock{min-height:45px;padding:4px 13px}
+  #clock{font-size:26px}
+  #round{font-size:15px;letter-spacing:.03em}
+  #field-ui .fh-clock svg,#fh-location,#field-ui .fh-keys,#field-ui kbd,#track-state,#fh-protected,#yard-heat,.fh-tapes>strong{display:none}
+  #field-ui .fh-tools{padding:2px}
+  #field-ui .fh-tools button{width:44px}
+  #field-ui .fh-timeline{padding:8px 14px;width:45%;left:45%;gap:4px}
+  #field-ui .fh-tapes,#field-ui #slots,.fh-ticks{font-size:12px;gap:6px}
+  #field-ui .fh-tools #yard-retry{color:#ffc47c}
+  #field-ui .fh-brief{padding:0 12px 10px;border-radius:21px}
+  #field-ui #fh-details{gap:4px}
+  #field-ui #fh-directive,#yard-phase{font-size:15px}
+  #fh-detail,#field-ui #expert-cue{font-size:12px}
+  #field-ui #machines{margin:5px 0 0;padding-top:4px}
+  #field-ui #pressure{gap:3px}
+  #field-ui #contacts,#field-ui #expert-cue{display:none}
+  #field-ui .fh-brief:has([aria-expanded=true]) #expert-cue{display:block}
+  #field-ui .fh-opponents{padding:10px 14px;min-height:0;border-radius:20px}
+  .fh-opponents>div:first-of-type{display:none}
+  #yard-phase{margin:0 0 4px}
+  #fh-armor{height:4px;margin-top:4px}
+  #field-ui .fh-vitals{top:calc(var(--fy) + 85px);padding:6px 13px;gap:3px;bottom:auto;left:var(--fx);width:var(--fh-side);border-radius:20px}
+  #field-ui .fh-opponents:has(#yard-return:not([hidden]))~.fh-vitals{top:calc(var(--fy) + 139px)}
+  #field-ui .fh-vitals svg{width:16px;height:16px}
+  #field-ui .fh-skills{padding:3px;bottom:var(--fb);max-width:none}
+  #field-ui .fh-skills button{min-width:48px;padding:0 8px;font-size:13px}
+  #field-ui .fh-ammo{width:20%;min-width:134px;font-size:13px;padding:1px 10px 10px}
+  .fh-ammo button{gap:3px}
+  #field-ui #relay-fire svg{width:17px}
+  #field-ui .fh-instruction,#field-ui .fh-notice{font-size:13px;max-width:49%;padding:6px 11px;bottom:calc(var(--fb) + var(--fh-bh) + 5px)}
+  #field-ui .fh-notice{bottom:calc(var(--fb) + 56px)}
+  #field-ui #yard-hud[data-danger=true] #yard-alert{font-size:14px}
+  #field-ui .fh-actions{bottom:var(--fb);flex-wrap:wrap;flex-direction:row;justify-content:end;max-width:28vw}
+  #field-ui #primary svg,#field-ui #relay-cheer{display:none}
+  #field-ui #primary .fh-record{display:none}
+  #field-ui #fh-options #fh-cheer:not([hidden]){display:flex}
+  #field-ui #fast-wait,#field-ui #station-return{bottom:calc(var(--fb) + var(--fh-bh) + 6px)}
+  #field-ui #bot-controls{left:50%;transform:translateX(-50%)}
+  .watching #field-ui .fh-timeline{display:none}
+  #field-ui #fh-route{max-height:32dvh}
+  #field-ui .fh-mission{max-height:calc(100% - 80px);overflow:auto;scrollbar-width:none;touch-action:pan-y}
+  #shot-feedback{bottom:calc(var(--fb,8px) + 80px)}
+}
+@media(max-width:680px) and (orientation:portrait){
+  #field-ui{--fx:10px;--fy:max(10px,env(safe-area-inset-top));--fb:max(10px,env(safe-area-inset-bottom));--fh-bh:71px;--fh-side:calc(100% - 2 * var(--fx))}
+  #field-ui .fh-clock{left:var(--fx);transform:none;padding:0 12px;min-height:48px;gap:0}
+  #field-ui .fh-clock svg,.fh-tools [role=separator],#field-ui #sound{display:none}
+  #round{font-size:15px;margin-left:7px;padding-left:8px;letter-spacing:.04em}
+  #clock{font-size:26px}
+  #field-ui .fh-tools{padding:2px}
+  #field-ui .fh-tools button{width:44px;padding:0}
+  #field-ui .fh-mission,#field-ui .fh-opponents{top:calc(var(--fy) + 58px)}
+  #field-ui .fh-brief{padding:0 14px 12px;border-radius:22px}
+  #field-ui #fh-details{font-size:14px}
+  #fh-directive{font-size:18px}
+  #fh-detail{margin-top:3px}
+  #field-ui .fh-mission{max-height:38dvh;overflow:auto;touch-action:pan-y;scrollbar-width:none}
+  #field-ui .fh-timeline{left:var(--fx);right:var(--fx);transform:none;width:auto;padding:9px 15px;border-radius:20px}
+  #field-ui .fh-tapes,#field-ui #slots{font-size:12px;gap:6px}
+  #field-ui #touch-use{min-width:68px}
+  #field-ui .fh-actions{bottom:calc(var(--fb) + var(--fh-bh) + 11px);gap:7px}
+  #field-ui #relay-cheer{display:none}
+  #game-shell #stage #touch-move{bottom:calc(97px + env(safe-area-inset-bottom));left:16px}
+  #field-ui #fast-wait,#field-ui #station-return{bottom:calc(var(--fb) + 198px);padding-inline:12px;font-size:13px}
+  #field-ui .fh-instruction{bottom:calc(var(--fb) + 196px);padding:7px 11px;max-width:91%;font-size:13px}
+  #field-ui .fh-opponents{padding:9px 14px 12px;min-height:0;border-radius:23px}
+  .fh-opponents>div:first-of-type{display:none}
+  #yard-phase{margin:0 0 4px}
+  #field-ui .fh-opponents:has(#yard-return:not([hidden])){padding-right:109px}
+  #field-ui #yard-return{position:absolute;right:12px;top:5px}
+  #field-ui .fh-vitals{top:calc(var(--fy) + 144px);display:flex;align-items:center;justify-content:space-between;padding:7px 14px}
+  #field-ui .fh-vitals>div{gap:6px}
+  .fh-vitals>div:last-of-type{flex:1;margin-left:14px}
+  #field-ui .fh-vitals svg{width:16px}
+  #field-ui .fh-skills{max-width:98%;padding:4px;bottom:var(--fb)}
+  #field-ui .fh-skills button{padding-inline:8px;min-width:50px;gap:3px;font-size:13px}
+  #field-ui .fh-ammo{bottom:calc(var(--fb) + 75px);width:42%;min-width:142px;font-size:13px;max-width:none}
+  #field-ui .fh-notice{bottom:calc(var(--fb) + 193px);max-width:94%;font-size:13px}
+  #shot-feedback{bottom:165px}
+  #field-ui .fh-count{padding-inline:16px}
+  #field-ui #bot-controls{bottom:calc(93px + env(safe-area-inset-bottom))}
+  #bot-caption{bottom:160px;width:92%;text-align:center}
+  #fh-options{width:min(340px,94vw)}
+  .fh-scroll .panel-inner{padding:12px 17px 20px}
+  #panel .panel-inner p{font-size:15px}
+  #panel-actions button{padding-inline:13px}
+}
+@media(max-width:720px) and (orientation:landscape){
+  #field-ui .fh-tools #sound{display:none}
+  #field-ui .fh-skills button{min-width:44px;font-size:12px;padding:0 5px;gap:3px}
+  #field-ui .fh-skills small{font-size:11px}
+  #field-ui .fh-opponents{padding-inline:10px}
+  #field-ui .fh-ammo{min-width:122px;font-size:12px;padding:0 5px 8px}
+  #field-ui .fh-tapes svg,#field-ui #relay-fire svg{display:none}
+  #field-ui .fh-timeline{padding-inline:10px}
+  #field-ui .fh-actions button{padding:0 9px}
+  #field-ui #touch-use{min-width:52px}
+  #field-ui .fh-notice{max-width:48%;line-height:1.28;font-size:12px}
+}
+@media(max-width:360px){
+  #field-ui{--fx:6px}
+  #field-ui .fh-tools #home{display:none}
+  #field-ui .fh-skills button{padding-inline:6px}
+  .fh-vitals>div:last-of-type svg{display:none}
+}
+
+/* The lens alone is translucent, keeping ink and progress indicators opaque.
+   The original engine bends the backdrop. The live game remains visible between its snapshots. */
+#field-ui :is(button,[data-glass-host]):not(.eh-gold),.fh-sheet,#academy .ac-copy,#port .port-info{text-shadow:0 1px 3px #001122,0 0 6px #001735c0}
+#field-ui [data-glass-ready]>canvas[aria-hidden],.fh-backplate[data-glass-ready]>canvas[aria-hidden]{opacity:.74}
+#field-ui :is(.fh-instruction,.fh-notice,#fh-options)[data-glass-ready]>canvas[aria-hidden]{opacity:.90}
+#field-ui [data-glass-host]:not([data-glass-ready],.eh-gold),.fh-backplate[data-glass-host]:not([data-glass-ready]),.fh-sheet[data-glass-host]:not([data-glass-ready]){background-color:rgb(0 31 63 / var(--glass-card-tint-dark,46%))}
+.fh-sheet :is(button,textarea,input,select),#field-ui .eh-gold{text-shadow:none}
+#field-ui .fh-ammo button{white-space:nowrap}
+#field-ui .fh-vitals{font-variant-numeric:tabular-nums}
+#field-ui #fh-audio,#field-ui #fh-return,#field-ui #fh-cheer{display:none}
+#game-shell #stage #flow-chain{right:var(--fx,2.5vw);bottom:calc(150px + 5dvh)}
+#game-shell #stage .fh-ammo:has(#relay-fire[hidden]){display:none}
+@media(max-width:720px){#field-ui #fh-audio,#field-ui #fh-cheer:not([hidden]){display:flex}}
+@media(max-width:360px){#field-ui #fh-return{display:flex}}
+@media(max-width:680px) and (orientation:portrait){
+  #field-ui .fh-ammo{width:47%;font-size:13px}
+  #field-ui #relay-fire svg{width:17px}
+}

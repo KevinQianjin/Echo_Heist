@@ -21,6 +21,16 @@
 
 第 00 關粵語教學、七個正式關卡、角色選擇、音樂、PolyU 問答與獎章均可離線使用。建議固定檔案位置並使用同一個瀏覽器保存進度。跨裝置排行榜、機器人示範驗證和預告片請使用[網頁版](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/)。
 
+## 1.6 · Liquid Glass 介面
+
+[![新版選關地圖與彩虹邨行動簡介](docs/liquid-glass.png)](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/)
+
+七個香港地點均可直接選擇。按地圖上的站點預覽場景、難度與個人紀錄，再按「開始行動」。上方可切換普通與 PolyU 模式、設定題庫、更換角色及調整音訊。下方保留教學、機器人示範、獎章、排行榜與網頁版預告片入口。
+
+行動時，左上角可展開任務提示，中央顯示倒數，底部時間軸標出分身就位的時刻。進入守衛戰後，時間軸讓位給體力、技能和發球冷卻。按住 `Alt` 可用滑鼠點按右上角「⋯」選擇視角或開啟操作指南。觸控裝置可直接點按。
+
+選關、行動介面與彈窗直接使用 [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) 的 GlassButton、GlassButtonGroup、GlassTabs、GlassCard、GlassDialog 和 GlassActionButton。支援 WebGL 2 的瀏覽器會顯示原版折射效果，其他環境會保留半透明底色與文字。開始遊戲時會卸載選關元件。
+
 ## 1.5 · 分身同步與出門時機
 
 - **葵青碼頭**　玩家可以先到 E 等候。兩個分身完整換位的那一圈才會觸發守衛戰。若錄在第 4 圈，時間軸到 00:40 後、00:50 前可在 E 按 `E` 或點「提早迎戰」。打完回 E，兩拍同步後自動發送。
@@ -149,11 +159,14 @@ npm run dev
 | --- | --- |
 | `npm test` | 建置後測試分身保護、超時重試、教學、移動、視角、關卡、機器人、排行榜、示範權限與影片串流 |
 | `npm run train:bot` | 重新訓練守衛與示範機器人，驗證通關及答題結果 |
+| `npm ci` 後執行 `npm run build:ui` | 重新編譯介面、樣式及授權清單 |
 | `npm run build` | 將遊戲與 API 打包到 `dist/server/index.js` |
 | `python3 tools/bundle_offline.py build/Echo-Heist.html` | 製作可直接開啟的單檔遊戲，預告片另存於 `media/` |
 | `npm ci` 後執行 `npm run db:generate` | 修改資料表定義後，用 Drizzle 產生遷移檔 |
 
-前端原始碼放在 [dist/](dist/)，只有其中的 `server/` 是建置產物。從 [simulation.js](dist/simulation.js) 可追蹤迴圈和錄影，從 [pilot.js](dist/pilot.js) 可查看示範機器人如何操作。伺服器會用同一套模擬規則驗證排行榜成績。
+選關及行動介面的原始碼位於 [ui/](ui/)，[上游版本記錄](ui/upstream.json) 包含每個原版檔案的 Git 識別碼。修改介面元件後請先執行 `npm run build:ui`，並一併保留產生的 `dist/dispatch.js`、`dist/dispatch.css` 及 `dist/vendor/dispatch.LICENSE.txt`，方便玩家直接啟動遊戲。
+
+其餘前端原始碼放在 [dist/](dist/)。從 [simulation.js](dist/simulation.js) 可追蹤迴圈和錄影，從 [pilot.js](dist/pilot.js) 可查看示範機器人如何操作。伺服器會用同一套模擬規則驗證排行榜成績。
 
 ### 自行部署
 

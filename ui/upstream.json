@@ -1,0 +1,23 @@
+{
+  "repository": "https://github.com/bilalgursen/liquid-glass",
+  "commit": "eb79ea775ff7f099145a2731c4468dc756337fbf",
+  "directory": "src/components/liquid-glass",
+  "blobs": {
+    "LICENSE": "5ebf61bea63c5331eace3da26f68300aedfcf5bf",
+    "dom-snapshot.ts": "4821d201158fb105777c220c40dabd21c7c75215",
+    "engine.ts": "c2ce33a4d0cd8c2f3ffbc2048888c16dba810118",
+    "glass-action-button.tsx": "69229e42938065e7ce781dfffa28137796dab9cb",
+    "glass-button-group.tsx": "30de0e1799c832fcda630e1c70fee263412b2f54",
+    "glass-button.tsx": "fbb769ff2b45a0cc9979b184bfcb273ece5b84c6",
+    "glass-card.tsx": "bba543f616c83c5b87cd221e4b141b61980e7dd8",
+    "glass-dialog.tsx": "780c645a3927e1dea8e238b539fa3fc9a76c2f20",
+    "glass-gather.ts": "ac5262baa676141dae9207599987ce58ecc2354b",
+    "glass-layer.tsx": "649c118763c2e0986718508c9b0995f684431dca",
+    "glass-lens.tsx": "ea9d2562a94ba309a80366dcbdfa9003d447a6a8",
+    "glass-popup.tsx": "488dabdf5bb33149e1e3562b7c7e618e9086d7c4",
+    "glass-sweep.ts": "769c2fdb4e28a5406e9e3ac345b199f4104b8b00",
+    "glass-tabs.tsx": "ce0964e240d2553673faf419871c6e0a1517bf69",
+    "glass-wave-model.ts": "c67260b61fd45da787ac2f9bda894f0f5496272a",
+    "glass-wave-renderer.ts": "5a1dbbc68f630413d73aea8fad21950a5ceda2bc"
+  }
+}

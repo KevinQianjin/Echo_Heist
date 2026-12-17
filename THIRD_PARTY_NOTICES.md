@@ -2,6 +2,12 @@
 
 Echo Heist 的[程式碼授權](LICENSE)適用於 CHEN Qianjin 的原創程式碼與文件。以下程式庫、字型、角色及影音素材各有其權利歸屬。MIT 授權不會授予第三方角色或其他素材的使用權。
 
+## Liquid Glass UI
+
+選關、行動介面與彈窗使用 Bilal Abdullah Gürşen 的 [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass/tree/eb79ea775ff7f099145a2731c4468dc756337fbf/src/components/liquid-glass)，採用 [MIT 授權](ui/liquid-glass/LICENSE)。[ui/liquid-glass/](ui/liquid-glass/) 保留所需上游檔案的原始內容，遊戲銜接和排版位於該目錄之外。
+
+選關、行動介面與彈窗使用上游所採用的 Hugeicons Free 圖示。Liquid Glass、React、React DOM、Scheduler、UI SDK、Hugeicons 和 Tailwind CSS 的授權文字均收錄於 [dispatch.LICENSE.txt](dist/vendor/dispatch.LICENSE.txt) 及單檔離線版。
+
 ## 奶龍 / Nailoong
 
 - 模型作者為 **WeDai**，原始作品見 [bigdiu/naiwa-nailoong-blender-model](https://github.com/bigdiu/naiwa-nailoong-blender-model)。

@@ -9,7 +9,10 @@ const request = (path, init, env={})=>worker.fetch(new Request(base+path,init),e
 
 test("map includes the trailer with lazy video loading and a playable download", async()=>{
   const html=await (await request("")).text();
-  assert.match(html,/<button id="dispatch-trailer".*aria-controls="trailer-player"/);
+  const script=html.match(/<script defer src="(dispatch\.[a-f0-9]{16}\.js)"/);
+  assert.ok(script, "loads the versioned selection screen");
+  const dispatch=await (await request(script[1])).text();
+  assert.ok(dispatch.includes('id:"dispatch-trailer","aria-controls":"trailer-player"'));
   assert.match(html,/<dialog id="trailer-player"/);
   const tag=html.match(/<video id="trailer-video"[^>]+>/)[0];
   assert.match(tag,/controls playsinline preload="none"/);

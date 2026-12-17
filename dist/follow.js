@@ -506,7 +506,7 @@
       const p=game.player;
       return Math.abs(wrap(Math.atan2(1.4-p.x,p.z-.67)-this.yaw))<.26&&Math.abs(this.tilt-.27)<.40;
     }
-    markers(game,buttons,reserve=null,ventUnlocked=true){
+    markers(game,buttons,panels=[],ventUnlocked=true){
       const compact=this.h<350&&!this.narrow;
       const left=this.narrow?8:Math.min(this.w*.29,285);
       const right=this.w-8,top=this.narrow?Math.min(138,this.h*.34):10;
@@ -530,7 +530,7 @@
         const desiredY=behind?bottom:(1-v.y)*this.h/2-18;
         let x=clamp(desiredX,left+width/2,right-width/2);
         let y=clamp(desiredY,top+height/2,bottom-height/2);
-        const blocked=(x,y)=>reserve&&Math.abs(reserve.x-x)<reserve.r+width*.57&&Math.abs(reserve.y-y)<reserve.r+height*.56
+        const blocked=(x,y)=>panels.some(box=>x+width*.55>box.left&&x-width*.55<box.right&&y+height*.64>box.top&&y-height*.64<box.bottom)
           ||occupied.some(box=>Math.abs(box.x-x)<width&&Math.abs(box.y-y)<height)
           ||this.first&&game.cargo==="carried"&&Math.abs(x-this.centerX)<this.h*.15+width/2&&y>this.h*.60;
         // The silhouette and other controls stay clear, even when several stations line up.
