@@ -111,6 +111,7 @@
     }
     setCamera(mode){
       if(mode===this.mode)return;
+      this.guardBoxes=[];
       const yaw=this.perspective?this.follow.travelYaw:null;
       this.mode=mode;
       this.camera=this.perspective?this.follow.camera:this.overview;
@@ -198,24 +199,92 @@
       const u=(clientX-r.left)/r.width,v=(clientY-r.top)/r.height;
       return u<0||u>1||v<0||v>1?null:{x:2*u-1,y:1-2*v};
     }
+    canSeeGuard(b){
+      const g=this.game;
+      if(!g.yard.running||!b?.hp||!g.yard.bots.includes(b))return false;
+      if(g.yard.depot&&EchoYard.hidden(EchoYard.body(g.player),b))return false;
+      const p=this.point.set(b.x,b.y,b.z).project(this.camera);
+      return Math.abs(p.x)<=1&&Math.abs(p.y)<=1&&Math.abs(p.z)<=1;
+    }
+    guardShot(b,cursor){
+      return {cursor,point:b,target:b,aligned:true,available:this.game.yard.allows(this.game,b),
+        coords:[b.x,b.y,b.z].map(n=>Math.round(n*1000))};
+    }
+    assistTarget(){
+      const g=this.game,y=g.yard;
+      const last=g.shots.at(-1);
+      const previous=last?.hit&&last.wave===y.wave?y.bots[last.foe]:null;
+      // Button and F use the same selection. Pointer travel across the HUD
+      // must never redirect an assisted shot. Respect shields and physical cover.
+      const usable=b=>y.allows(g,b)&&this.canSeeGuard(b);
+      if(usable(previous))return previous;
+      const dist=b=>Math.hypot(b.x-g.player.x,b.z-g.player.z);
+      return y.enemies.filter(usable).sort((a,b)=>dist(a)-dist(b))[0];
+    }
+    // A bar is also a target on map cameras. Lay it out once for both rendering
+    // and hit testing, without covering a neighbouring robot's centre.
+    layoutGuardBars(){
+      const bars=this.guardBoxes=[];
+      const w=this.w<=740?66:84,h=this.w<=740?20:22;
+      const positions=this.game.yard.enemies.filter(b=>this.canSeeGuard(b)).map(bot=>{
+        const {x,y}=this.project(bot.x,bot.y,bot.z);
+        const head=this.project(bot.x,bot.y+(bot.role===5?1.53:.84),bot.z).y;
+        const gap=this.perspective?0:Math.max(18,(bot.role===5?1.2:.76)*this.w/(this.camera.right-this.camera.left));
+        return {x,y,bot,top:Math.min(head,y-gap)-h/2-3};
+      });
+      for(const p of positions.sort((a,b)=>a.y-b.y)){
+        const x=EchoSim.clamp(p.x,w/2+2,this.w-w/2-2);
+        let y=EchoSim.clamp(p.top,h/2+4,this.h-h/2-4);
+        if(!this.perspective){
+          for(let i=0;i<8;i++){
+            if(!bars.some(q=>Math.abs(q.x-x)<w+3&&Math.abs(q.y-y)<h+2)&&
+               !positions.some(q=>Math.abs(q.x-x)<w/2+10&&Math.abs(q.y-y)<h/2+13))break;
+            y-=h+3;
+            if(y<h/2+4)y=p.y+30+h/2;
+          }
+        }
+        bars.push({bot:p.bot,x,y,w,h});
+      }
+      return bars;
+    }
+    mapTarget(cursor){
+      const x=(1+cursor.x)*this.w/2,y=(1-cursor.y)*this.h/2;
+      // Check the actual painted bars, including layout offsets on narrow screens.
+      for(const box of this.guardBoxes||[]){
+        if(Math.abs(box.x-x)<=box.w/2&&Math.abs(box.y-y)<=box.h/2&&this.canSeeGuard(box.bot))return box.bot;
+      }
+      const scale=this.w/(this.camera.right-this.camera.left);
+      let best=null,score=Infinity;
+      for(const b of this.game.yard.enemies){
+        if(!this.canSeeGuard(b))continue;
+        const p=this.project(b.x,b.y,b.z),d=Math.hypot(x-p.x,y-p.y);
+        const radius=b.role===5?1.26:.77+[0,.29,.20,.13,.09,.07,.04,.015][this.game.level.id];
+        if(d<score&&d<=Math.max(this.w<=680?19:15,scale*radius)){score=d;best=b;}
+      }
+      return best;
+    }
     shotAt(cursor){
       const g=this.game,id=g.shotTarget;
       if(!cursor||!id)return null;
       const pointAt=z=>new T.Vector3(cursor.x,cursor.y,z).unproject(this.camera);
       const result=(point,aligned)=>({cursor,point,aligned,coords:[point.x,point.y,point.z].map(v=>Math.round(EchoSim.clamp(v,-100,100)*1000))});
+      if(!this.perspective){
+        const bot=this.mapTarget(cursor);
+        if(bot)return this.guardShot(bot,cursor);
+        return result(pointAt(this.point.set(5,3.2,0).project(this.camera).z),false);
+      }
       let front=2,match=null;
       for(const b of g.yard.enemies){
         const depth=this.point.set(b.x,b.y,b.z).project(this.camera).z;
         if(depth< -1||depth>1||depth>=front)continue;
         const pt=pointAt(depth);
         // Send the selected centre so simulation rounding and overlapping guards cannot change the target.
-        if(g.yard.pick(g,pt,[0,.29,.20,.13,.09,.07,.04,.015][g.level.id])===b){front=depth;match={...result(b,true),point:pt,available:g.yard.allows(g,b)};}
+        if(g.yard.pick(g,pt,[0,.29,.20,.13,.09,.07,.04,.015][g.level.id])===b){front=depth;match={...this.guardShot(b,cursor),point:pt};}
       }
       if(match)return match;
-      const z=this.perspective?this.point.set(0,0,-10).applyMatrix4(this.camera.projectionMatrix).z:
-        this.point.set(5,3.2,0).project(this.camera).z;
+      const z=this.point.set(0,0,-10).applyMatrix4(this.camera.projectionMatrix).z;
       const point=pointAt(z),b=g.yard.pick(g,point);
-      return b?{...result(b,true),point,available:g.yard.allows(g,b)}:result(point,false);
+      return b?{...this.guardShot(b,cursor),point}:result(point,false);
     }
     floorAt(clientX,clientY){
       const rect=this.stage.getBoundingClientRect();

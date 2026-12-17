@@ -634,7 +634,8 @@ dialog[data-mode="replay"]{width:530px;max-width:min(530px,calc(100% - 26px));bo
 .yard-track i{display:block;height:100%;width:var(--charged);background:linear-gradient(90deg,#20bcdb,#92ffcc)}
 #yard-health{letter-spacing:.04em;color:#ff837f;font:700 18px/1 var(--sans)}
 #yard-shield{color:#83dfff}#yard-energy{color:#ffda83}
-#yard-alert{position:absolute;top:16px;left:55%;transform:translateX(-50%);font-weight:700;font-size:14px;line-height:1.35;
+#yard-notices{position:absolute;top:16px;left:55%;transform:translateX(-50%);display:grid;justify-items:center;gap:5px;font-size:14px;font-weight:700;line-height:1.35;text-align:center}
+#yard-alert,#yard-aim,#yard-opening{
   text-align:center;border-radius:16px;background:var(--hud);padding:7px 14px;color:#ffe7a3}
 #yard-alert:empty{display:none}
 #game-shell[data-level="7"] .camera-controls>span{display:none}
@@ -667,7 +668,7 @@ dialog[data-mode="replay"]{width:530px;max-width:min(530px,calc(100% - 26px));bo
  .yard-line{gap:8px;font-size:11px}
  .yard-track{margin:5px 0;height:4px}
  #yard-clock,#yard-health{font-size:14px}
- #yard-alert{left:auto;right:9px;top:8px;max-width:calc(100% - 211px);transform:none;font-size:12px;padding:6px 9px;border-radius:8px}
+ #yard-notices{left:auto;right:9px;top:8px;transform:none;font-size:13px;justify-items:end;gap:3px}
  .yard-actions{left:auto;right:12px;bottom:71px;gap:5px}
  .yard-actions kbd{display:none}
  .yard-actions button{font-size:13px;padding:4px 9px;gap:3px;min-height:39px}
@@ -908,9 +909,8 @@ dialog[data-mode="replay"]{width:530px;max-width:min(530px,calc(100% - 26px));bo
 #game-shell[data-heat=blue]{--heat:#64c7ff}
 #game-shell.in-yard #stage #relay-fire{background:var(--heat);border-color:var(--heat);font-variant-numeric:tabular-nums}
 #game-shell.in-yard #stage #relay-fire:disabled{opacity:.88}
-#aim-cursor b{position:absolute;left:-21px;top:-21px;width:42px;height:42px;border-radius:50%;background:conic-gradient(#57beff var(--cool),#24324c8c 0);mask:radial-gradient(transparent 60%,black 63% 69%,transparent 70%)}
-#game-shell.in-yard #yard-alert{max-width:45%}
-@media(max-width:700px){#game-shell.in-yard #yard-alert{max-width:calc(100% - 211px)}}
+#game-shell.in-yard #yard-notices{max-width:45%}
+@media(max-width:700px){#game-shell.in-yard #yard-notices{max-width:calc(100% - 211px)}}
 
 /* Operation 00 · Hong Kong rooftop academy */
 #game-shell .dispatch-bar #dispatch-academy{color:#ffcf80;border-color:#976f40;background:#34291e}
@@ -1131,8 +1131,8 @@ dialog[data-mode="replay"]{width:530px;max-width:min(530px,calc(100% - 26px));bo
 #yard-count,#yard-ready{padding-top:5px}
 #yard-ready{color:#91eddc;font-weight:650}
 #yard-heat{margin-top:9px;font-size:14px;color:#b9dbe4;border-top:1px solid #609da760;padding-top:6px}
-#game-shell[data-heat="red"] #relay-fire{position:relative;overflow:hidden}
-#game-shell[data-heat="red"] #relay-fire::after{content:"";position:absolute;bottom:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#8effef var(--filled),#78362c var(--filled))}
+#relay-fire{position:relative;overflow:hidden}
+#game-shell #relay-fire.charging::after{content:"";position:absolute;bottom:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#65cdff var(--filled),#15365b var(--filled))}
 [data-heat="amber"] #yard-heat,[data-heat="red"] #yard-heat{color:#ffce79}
 #yard-hud[data-ready="true"] .yard-meter{border-color:#79f3d1}
 #yard-hud[data-ready="true"] #yard-alert{border:1px solid #61d4b8;color:#b7ffef}
@@ -1145,7 +1145,7 @@ dialog[data-mode="replay"]{width:530px;max-width:min(530px,calc(100% - 26px));bo
 @media(max-width:900px) and (min-width:681px){
   #loop-cue{left:55%;padding:7px 11px;max-width:39%}
   #loop-cue strong,#yard-heat{font-size:14px}
-  #game-shell.in-yard #stage #yard-alert{left:auto;right:10px;transform:none;max-width:calc(100% - 280px)}
+  #game-shell.in-yard #stage #yard-notices{left:auto;right:10px;transform:none;max-width:calc(100% - 276px)}
 }
 @media (max-width:740px),(pointer:coarse){
   #fast-wait{bottom:27%;right:12px}#fast-wait kbd{display:none}
@@ -1163,4 +1163,34 @@ dialog[data-mode="replay"]{width:530px;max-width:min(530px,calc(100% - 26px));bo
   .yard-meter{padding:6px 9px;top:5px;left:6px}
   .yard-lock{min-height:16px;margin:0 0 2px}
   #fast-wait{bottom:55px}
+}
+
+/* A visible lock uses the same projected centres as the hit test. */
+.guard-bar{transform:translate(-50%,-50%);justify-content:center;z-index:1}
+.guard-bar i{flex:1;min-width:3px}
+#guard-lock{position:absolute;transform:translate(-50%,-50%);border:2px solid #ff5864;
+  box-shadow:0 0 0 1px #1a0a18cc,inset 0 0 0 1px #1a0a18cc;border-radius:50%;pointer-events:none}
+#guard-lock[data-aim="assist"]{border:2px dashed #a6fff0;box-shadow:0 0 5px #07172a}
+#guard-lock[data-aim="wait"]{border-color:#ffc65c}
+#yard-aim{color:#edfaff;border:1px solid #688395}
+#yard-opening{border:1px solid #69e4cc;color:#9af9e9;font-variant-numeric:tabular-nums}
+#yard-hud.absorbed{box-shadow:inset 0 0 44px 4px #5dc9ff66}
+#yard-hud.absorbed #yard-shield{background:#96e5ff;color:#06233c;border-radius:4px}
+#shot-feedback{position:absolute;right:16px;bottom:70px;z-index:7;pointer-events:none;
+  font:700 14px/1.4 var(--sans);color:#e2f9ff;background:#06192ef5;border-radius:7px;padding:5px 10px}
+#relay-fire.fired{box-shadow:0 0 0 3px #f3fdff,inset 0 0 0 2px #065d8e}
+.tape-options{margin-top:9px}
+.tape-options summary{cursor:pointer;color:#a0eadd;padding:6px 0;font-size:14px;font-weight:700}
+.tape-options button{margin:4px 6px 4px 0;white-space:normal}
+.tape-options .swap-echo{color:#ffda90;border-color:#a58551;background:#352a22}
+.tape-options summary:focus-visible{outline:2px solid #73e6df}
+.tape-list>strong{display:block;margin-top:9px;font-size:14px;color:#ffe3ae}
+@media(max-width:740px){
+  #game-shell.in-yard #stage #yard-notices{right:6px;top:7px;max-width:calc(100% - 211px);transform:none;left:auto;font-size:13px;justify-items:end}
+  #yard-alert,#yard-aim,#yard-opening{padding:5px 8px;border-radius:8px}
+  #shot-feedback{right:10px;bottom:122px;font-size:13px}
+}
+@media(max-width:390px){
+  #game-shell.in-yard #stage #yard-notices{max-width:calc(100% - 196px)}
+  .yard-meter{min-width:178px;max-width:184px}
 }

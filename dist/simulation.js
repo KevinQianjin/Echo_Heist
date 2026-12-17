@@ -4,6 +4,8 @@
   const H = 3.35, DURATION = 60, STEP = 1 / 30, COUNTDOWN_MS = 5000;
   const WINDUP=1.65, LIFT_SPEED=.71, ASCENT=WINDUP+H/LIFT_SPEED;
   const DOOR_PASS=.74, DOOR_SPEED=1.2, OPEN_DELAY=DOOR_PASS/DOOR_SPEED, LOCK_BY=47;
+  // Allow a first-time player four seconds to cross the deck and operate B.
+  const lateCrane=at=>at!=null&&at+ASCENT+4>LOCK_BY;
   const lift = {x0:-1.75, x1:1.55, z0:-0.85, z1:2.05};
   const deck = {x0:1.55, x1:10.55, z0:-5.95, z1:2.72};
   const spots = {
@@ -184,6 +186,7 @@
       let best=null,range=2.55;
       for(const {id} of this.level.marks){
         if(["vent","shelter","clear","lift","car"].includes(id))continue;
+        if(id==="lock"&&this.hasOtherRole("lock"))continue;
         const spot=this.level.points[id];if(!spot)continue;
         if(this.level.id===1&&id!=="crane"&&this.player.y<H-.1)continue;
         if(this.level.id===1&&id==="crane"&&this.player.layer!=="ground")continue;
@@ -194,6 +197,8 @@
     }
     useNearest(){
       const here=this.near();
+      // E confirms the selected route. A nearby console must not steal the trip.
+      if(this.level?.id===1&&this.route?.action==="core"&&here!=="core")return;
       if(here){
         if(this.level?.id<=2&&this.player.use===here){
           this.say("機關已接通，按 R 倒帶。移開就會放手。");return;
@@ -257,7 +262,7 @@
       const partial=this.level?.id<=3&&!role&&Object.keys(this.level.controls).some(id=>this.flags[id]);
       const previous=this.retaking?.tapes.find(t=>t.id===this.retaking.id)?.info?.role;
       const mismatch=!!previous&&this.level.id<=3&&previous!==role;
-      return {role,at,left,partial,mismatch,late:role==="lock"?at>LOCK_BY:left!=null&&left<15};
+      return {role,at,left,partial,mismatch,late:role==="lock"?at>LOCK_BY:role==="crane"&&lateCrane(at)};
     }
     get lockStart(){return this.tapes.find(t=>t.info?.role==="lock")?.info.at??null;}
     get doorWait(){
@@ -299,6 +304,7 @@
       if(!this.canRetake(id))return;
       this.retaking={id,tapes:this.tapes.slice()};
       this.tapes=this.tapes.filter(t=>t.id!==id);this.retry();
+      this.say("正在重錄分身。儲存前可在暫停選單還原舊分身。");
     }
     restore(){
       if(!this.retaking)return;
@@ -468,5 +474,5 @@
       if(this.status==="playing"&&this.time>=DURATION-1e-8){this.time=DURATION;this.reviewRecording(this.describeRecording(),true);}
     }
   }
-  globalThis.EchoSim={Mission,H,DURATION,STEP,WINDUP,LIFT_SPEED,ASCENT,DOOR_PASS,OPEN_DELAY,LOCK_BY,COUNTDOWN_MS,lift,deck,spots,readTape,patrolAt,clamp};
+  globalThis.EchoSim={Mission,H,DURATION,STEP,WINDUP,LIFT_SPEED,ASCENT,DOOR_PASS,OPEN_DELAY,LOCK_BY,lateCrane,COUNTDOWN_MS,lift,deck,spots,readTape,patrolAt,clamp};
 })();

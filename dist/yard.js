@@ -310,7 +310,8 @@
       if(this.grace>t||p.roll||p.air>.69)return true;
       this.grace=t+1.06;this.hurt=t;this.contacts++;
       if(o.slow){this.until.slow=t+1.4;this.tell(g,"黏黏泡泡 · 移速下降");}
-      if(this.shield>0){this.shield--;this.signal("shield");}
+      this.absorbed=this.shield>0;
+      if(this.absorbed){this.shield--;this.signal("shield");}
       else{
         this.health--;this.signal("hurt");
         if(o.slow&&g.cargo==="carried"&&this.health){

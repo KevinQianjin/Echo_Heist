@@ -31,6 +31,7 @@
   <script defer src="warehouse.js"></script>
   <script defer src="software.js"></script>
   <script defer src="mouse.js"></script>
+  <script defer src="input.js"></script>
   <script defer src="follow.js"></script>
   <script defer src="view.js"></script>
   <script defer src="audio.js"></script>
@@ -91,13 +92,13 @@
         </div>
         <article class="dispatch-card" aria-labelledby="area-name">
           <div class="mission-art" aria-hidden="true">
-            <img src="assets/station-1.webp" width="680" height="396" alt="">
-            <img src="assets/station-2.webp" width="680" height="396" alt="">
-            <img src="assets/station-3.webp" width="680" height="396" alt="">
-            <img src="assets/station-4.webp" width="680" height="396" alt="">
-            <img src="assets/station-5.webp" width="680" height="396" alt="">
-            <img src="assets/station-6.webp" width="680" height="396" alt="">
-            <img src="assets/station-7.webp" width="680" height="396" alt="">
+            <img src="assets/station-1.webp" width="680" height="396" alt="" hidden>
+            <img src="assets/station-2.webp" width="680" height="396" alt="" hidden>
+            <img src="assets/station-3.webp" width="680" height="396" alt="" hidden>
+            <img src="assets/station-4.webp" width="680" height="396" alt="" hidden>
+            <img src="assets/station-5.webp" width="680" height="396" alt="" hidden>
+            <img src="assets/station-6.webp" width="680" height="396" alt="" hidden>
+            <img src="assets/station-7.webp" width="680" height="396" alt="" hidden>
           </div>
           <div class="district-copy" aria-live="polite">
             <div class="dispatch-codes"><b id="area-number"></b><span id="area-status"></span></div>
@@ -191,7 +192,7 @@
     <button id="touch-use" class="touch-use" hidden>互動</button>
     <div id="mouse-hint" hidden></div>
     <button type="button" id="station-return" hidden>返回機關 <kbd>E</kbd></button>
-    <div id="guard-labels" aria-hidden="true"></div>
+    <div id="guard-labels" aria-hidden="true"><i id="guard-lock" hidden></i></div>
     <section id="yard-hud" aria-label="守衛戰狀態" hidden>
       <div class="yard-meter">
         <div class="yard-lock"><span>區域封鎖</span><button type="button" id="yard-return" hidden>返回機關</button></div>
@@ -201,7 +202,11 @@
         <div class="yard-line"><span id="yard-health"></span><span id="yard-shield"></span><span id="yard-energy"></span></div>
         <div id="yard-heat"></div>
       </div>
-      <div id="yard-alert" aria-live="polite"></div>
+      <div id="yard-notices">
+        <div id="yard-aim"></div>
+        <div id="yard-opening" hidden></div>
+        <div id="yard-alert" aria-live="polite"></div>
+      </div>
       <div id="yard-bearing" hidden><i aria-hidden="true"></i>後方來球</div>
       <div class="yard-actions">
         <button data-yard="jump"><kbd>Space</kbd>跳躍</button>
@@ -213,7 +218,8 @@
     </section>
     <div id="relay-controls" hidden>
       <span id="flow-points" aria-hidden="true" hidden></span>
-      <div id="aim-cursor" aria-hidden="true" hidden><i></i><b></b></div>
+      <div id="aim-cursor" aria-hidden="true" hidden><i></i></div>
+      <output id="shot-feedback" hidden></output>
       <div class="relay-tools">
         <output id="flow-chain" hidden></output>
         <button id="relay-cheer" title="奶龍扭扭舞" hidden>賣萌 <kbd>C</kbd></button>
