@@ -14,13 +14,19 @@
     {id:"quiz",name:"一答即中",hint:"在一關 PolyU 挑戰中，兩次驗證都在首次作答時答對。"},
     {id:"fast",name:"分秒必爭",hint:"獲得第一枚金章。"},
     {id:"campaign",name:"穿越六站",hint:"完成前六關。"},
-    {id:"goldSet",name:"全金收藏",hint:"在前六關各獲得一枚金章。"},
+    {id:"goldSet",name:"六站全金",hint:"在前六關各獲得一枚金章。"},
     {id:"courier",name:"跨輪交接",hint:"從上一輪的 B 交接台領回核心，完成轉運倉。"},
     {id:"marksman",name:"百發百中",hint:"在轉運倉至少命中一球，且零失手通關。"},
     {id:"duo",name:"時空拍檔",hint:"與分身接通光橋，再完成出庫。"},
     {id:"perfectRelay",name:"完美行動",hint:"在轉運倉接通光橋，零失誤取得金章。"},
     {id:"bubbles",name:"泡泡守衛",hint:"一場轉運倉行動中擊破至少三名機器人並完成出庫。"},
     {id:"echoTag",name:"雙重奏",hint:"讓搬運分身也擊中機器人，完成核心交接。"},
+    {id:"allSeven",name:"香港全線",hint:"完成全部七關。"},
+    {id:"goldSeven",name:"七站全金",hint:"七關各取得一枚金章。"},
+    {id:"parry",name:"以球還球",hint:"迎球前 0.2 秒內開啟反彈護罩，並完成關卡。"},
+    {id:"untouched",name:"毫髮無傷",hint:"完成一場沒有損失生命或護盾的戰鬥並通關。"},
+    {id:"eight",name:"勢不可擋",hint:"在一場戰鬥中打出八連擊並通關。"},
+    {id:"king",name:"維港之星",hint:"擊敗泡泡王並完成第七關。"},
     {id:"dragon",name:"奶龍特工",hint:"使用奶龍完成全部七關。"}
   ];
   const validLevel=id=>Number.isInteger(id)&&id>=1&&id<=limits.length;
@@ -88,15 +94,14 @@
         misses:g.misses,paired:!!g.paired,
         ...(g.level.car?{hits:g.hits,combo:g.maxCombo,points:g.stylePoints,...g.stats}:{})};
     }
-    proof(){return {version:6,level:this.game.level.id,quiz:this.initialQuiz,events:this.events};}
+    proof(){return {version:7,level:this.game.level.id,quiz:this.initialQuiz,events:this.events};}
   }
   function verify(proof){
     const reject=()=>{throw new Error("invalid-run");};
-    if(!proof||![5,6].includes(proof.version)||!validLevel(proof.level)||typeof proof.quiz!=="boolean"||
+    if(!proof||proof.version!==7||!validLevel(proof.level)||typeof proof.quiz!=="boolean"||
       !Array.isArray(proof.events)||proof.events.length>12000)reject();
     const g=EchoCampaign.createMission(proof.level);
     // Existing 1.4 proofs use the old airlock, relay review and dock timings.
-    g.legacyReplay=proof.version===5;
     g.quizEnabled=proof.quiz;g.start();
     const run=new Attempt(g);
     let remainingTicks=108000,paths=0;
@@ -123,7 +128,7 @@
           case "rewind": case "use":
             if(!playing||args.length)reject();break;
           case "engage":
-            if(!playing||args.length||proof.version!==6||!g.canEngage)reject();break;
+            if(!playing||args.length||!g.canEngage)reject();break;
           case "ability":
             if(!playing||!EchoYard.actions.includes(args[0]))reject();
             if(args.length!==1&&!(args.length===2&&args[0]==="roll"&&Number.isInteger(args[1])&&Math.abs(args[1])<=3142))reject();
@@ -169,7 +174,7 @@
       try{this.storage?.setItem(prefix+key,JSON.stringify(value));this.unsaved.delete(key);}catch{this.unsaved.add(key);}
     }
     best(level,mode,legacy=false){
-      const bucket=legacy===true?"best/":legacy==="relay"?"relay/":legacy==="bridge"?"bridge/":legacy==="yard"?"yard/":"guard/";
+      const bucket=legacy===true?"best/":legacy==="relay"?"relay/":legacy==="bridge"?"bridge/":legacy==="yard"?"yard/":legacy==="guard"?"guard/":"counter/";
       const entry=this.read(bucket+level+"/"+mode);
       return entry&&Number.isInteger(entry.ticks)&&entry.ticks>0&&Number.isInteger(entry.retries)&&entry.proof?entry:null;
     }
@@ -186,16 +191,23 @@
       if(originalStations.every(id=>completed.has(id)))found.add("campaign");
       if(originalStations.every(id=>this.highest(id,completed)==="gold"))found.add("goldSet");
       if(completed.has(7))found.add("courier");
+      if(EchoCampaign.levels.every(l=>completed.has(l.id)))found.add("allSeven");
+      if(EchoCampaign.levels.every(l=>this.highest(l.id,completed)==="gold"))found.add("goldSeven");
       return found;
     }
     finish(attempt,completed,avatar){
       const result=attempt.result(),previous=this.earned(completed),{level,mode,medal}=result;
       const before=this.medal(level,mode),best=this.best(level,mode);
       const personalBest=!best||compare(result,best)<0;
-      if(personalBest)this.write("guard/"+level+"/"+mode,{...result,proof:attempt.proof()});
+      if(personalBest)this.write("counter/"+level+"/"+mode,{...result,proof:attempt.proof()});
       if(!before||medals[medal].order>medals[before].order)this.write("medal/"+level+"/"+mode,medal);
       completed.add(level);
       const earned=this.earned(completed);
+      const battle=attempt.game.battle;
+      if(battle?.perfectReflect)earned.add("parry");
+      if(battle?.untouched)earned.add("untouched");
+      if(battle?.best>=8)earned.add("eight");
+      if(battle?.king)earned.add("king");
       if(avatar==="nailong")this.write("dragon/"+level,true);
       if(EchoCampaign.levels.every(l=>this.read("dragon/"+l.id)))earned.add("dragon");
       if(level===7){

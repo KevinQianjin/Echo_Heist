@@ -27,8 +27,40 @@
       ctx.drawImage(img,0,0,canvas.width,canvas.height);return canvas.toDataURL("image/jpeg",.85);
     }finally{URL.revokeObjectURL(url);}
   }
-  function settings({lib,body,actions,apply,close}){
+  function notebook(lib){
+    const panel=el("section","study-log"),row=el("div","study-pair");
+    for(const key of ["physics","math"]){
+      const {right,total,percent}=lib.progress(key),cell=el("div");
+      cell.append(el("span",null,subjects[key]+"　"+right+" / "+total),el("b",null,total?percent+"%":"未作答"));
+      const bar=el("progress");bar.max=100;bar.value=percent||0;bar.setAttribute("aria-label",subjects[key]+"正確率");
+      cell.append(bar);row.append(cell);
+    }
+    const fold=el("details","quiz-fold"),title=el("summary"),tabs=el("div","record-tabs"),items=el("div");
+    const notice=el("p","record-note","只在此瀏覽器儲存。答錯自動收藏，複習不影響闖關成績。");
+    const saved=button("錯題收藏",()=>draw(true)),all=button("作答紀錄",()=>draw(false));
+    function draw(onlySaved){
+      const list=lib.review(onlySaved);
+      title.textContent="錯題本與解析 · 已收藏 "+lib.review().length+" 題";
+      saved.setAttribute("aria-pressed",String(onlySaved));all.setAttribute("aria-pressed",String(!onlySaved));
+      items.replaceChildren();
+      if(!list.length)items.append(el("p","record-note",onlySaved?"暫無收藏。答題後可手動收藏解析。":"完成一次作答後可在這裏回顧。"));
+      for(const {q,right,total,saved:marked} of list){
+        const entry=el("details","study-entry");
+        entry.append(el("summary",null,subjects[q.subject]+" · "+q.topic+"　"+right+"/"+total),el("p","quiz-prompt",q.prompt));
+        if(q.diagram){const img=el("img");img.src=q.diagram;img.alt="題目附圖";entry.append(img);}
+        entry.append(el("strong",null,"答案　"+q.answers.join(" 或 ")),el("p",null,q.why||"這道自訂題尚未提供解題過程。"));
+        const toggle=button(marked?"移除收藏":"收藏此題",()=>{
+          if(!lib.bookmark(q,!marked))notice.textContent="本機儲存空間不足，變更僅保留至關閉本頁。";
+          draw(onlySaved);(onlySaved?saved:all).focus({preventScroll:true});
+        },"quiz-secondary");
+        entry.append(toggle);items.append(entry);
+      }
+    }
+    tabs.append(saved,all);fold.append(title,tabs,notice,items);draw(true);panel.append(row,fold);return panel;
+  }
+  function settings({lib,body,actions,apply,close,enable=false}){
     const draft={...lib.settings,excluded:[...lib.settings.excluded]};
+    if(enable)draft.enabled=true;
     const enabled=el("input");enabled.type="checkbox";enabled.checked=draft.enabled;enabled.name="quiz-enabled";
     const toggle=el("label","quiz-switch"),toggleText=el("span");
     toggleText.append(el("strong",null,"啟用 PolyU 模式"),el("small",null,"首次倒帶與通關各答對一題。作答時，關卡和分身會一起暫停。"));
@@ -87,11 +119,11 @@
       notice.textContent=stored?"已存入這個瀏覽器的「我的題庫」。套用設定後即可抽到。":"已加入本次遊戲。瀏覽器目前無法長期儲存這題。";
       rebuild();
     };
-    body.append(toggle,filters,count,bank,mine,notice);actions.append(save,button("返回",close));rebuild();
+    body.append(toggle,notebook(lib),filters,count,bank,mine,notice);actions.append(save,button("返回",close));rebuild();
   }
   function ask({lib,body,actions,goHome,checkpoint,resume,grade,advance}){
     function drawQuestion(){
-      body.replaceChildren();actions.replaceChildren();
+      body.replaceChildren();actions.replaceChildren();body.scrollTop=0;
       const selected=lib.next();if(!selected)return;
       const {q,options}=selected,source=q.source==="mine"?"我的題庫":"內建原創練習";
       const meta=el("div","quiz-meta");meta.append(el("b",null,subjects[q.subject]),el("span",null,q.topic+" · "+source));
@@ -102,13 +134,25 @@
         if(answered||!answer.trim())return;answered=true;
         const ok=lib.correct(q,answer);grade(ok);feedback.hidden=false;feedback.dataset.result=ok?"right":"wrong";
         feedback.append(el("strong",null,ok?"答對了":"這次答錯了"),el("span",null,"正確答案為 "+q.answers[0]+(q.why?"。"+q.why:"。")));
+        const stored=lib.record(q,ok);
+        const toggle=button("",()=>{
+          const persisted=lib.bookmark(q,!lib.history.get(q.id).saved);
+          label();if(!persisted)warn.hidden=false;
+        },"quiz-secondary");
+        function label(){
+          const saved=lib.history.get(q.id).saved;
+          toggle.textContent=saved?"已收藏 · 移除":"收藏解析";
+          toggle.setAttribute("aria-pressed",String(saved));
+        }
+        const warn=el("small",null,"本機無法儲存，紀錄僅保留至關閉本頁。");warn.hidden=stored;
+        label();feedback.append(toggle,warn);
         for(const choice of optionsEl.querySelectorAll("button")){
           choice.disabled=true;if(lib.correct(q,choice.dataset.answer))choice.dataset.result="right";else if(choice===clicked)choice.dataset.result="wrong";
         }
         for(const control of entry.querySelectorAll("input,button"))control.disabled=true;
         actions.replaceChildren();
         const next=button(ok?(resume==="rewind"?"繼續倒帶":checkpoint==="rewind"?"進入通關題":"完成關卡"):"再答一題",ok?advance:()=>drawQuestion());
-        actions.append(next);next.focus?.({preventScroll:true});
+        actions.append(next);feedback.scrollIntoView({block:"nearest"});next.focus?.({preventScroll:true});
       }
       if(options.length){
         for(const [i,answer] of options.entries()){
@@ -126,7 +170,7 @@
         const figure=el("figure","quiz-diagram"),img=el("img");img.src=q.diagram;img.alt=q.prompt==="依附圖作答。"?"自選題目圖片":q.prompt;
         figure.append(img);body.append(figure);
       }
-      const paused=el("div","quiz-paused","遊戲時間已暫停");
+      const paused=el("div","quiz-paused","第 "+(checkpoint==="finish"?2:1)+" / 2 題 · 遊戲時間已暫停");
       paused.append(button("返回首頁",goHome,"quiz-secondary"));
       body.append(options.length?optionsEl:entry,feedback,paused);
     }

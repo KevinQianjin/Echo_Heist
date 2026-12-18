@@ -139,8 +139,11 @@ function Battle(){
       <div><span id="yard-health"/><Icon icon={Shield01Icon}/><span id="yard-shield"/></div>
       <div><Icon icon={FlashIcon}/><progress max="6" id="fh-power" aria-label="招式能量"/><span id="yard-energy"/></div>
     </GlassCard>
+    <div className="fh-reticle-call">
+      <div id="fh-threat" hidden/><span id="yard-aim" hidden/>
+    </div>
     <GlassCard {...pane} tint={.55} className="fh-notice rounded-[22px]">
-      <div id="yard-aim"/><div id="yard-opening" hidden/><div id="yard-alert" aria-live="polite"/>
+      <div id="yard-opening" hidden/><div id="yard-alert" aria-live="polite"/>
     </GlassCard>
     <div id="yard-bearing" hidden><i aria-hidden/>後方來球</div>
     <Group material="tinted" className="fh-skills" size="lg" tint={.4} aria-label="戰鬥招式">
@@ -152,6 +155,7 @@ function Battle(){
     </Group>
     <GlassCard className="fh-ammo" {...pane}>
       <button id="relay-fire" type="button"><Icon icon={Target01Icon}/><span/><kbd>F</kbd></button>
+      <div className="fh-charges" aria-hidden="true"><i/><i/><i/></div>
       <progress id="fh-reload" max="1" aria-label="發球冷卻"/>
       <div id="yard-heat"/>
     </GlassCard>
@@ -189,8 +193,10 @@ function AcademyHUD(){
 function Field(){
   return <>
     <Controls/>
+    <div id="fh-impact" role="status" hidden/>
+    <div id="fh-victory" role="status" hidden><small>VICTORIA HARBOUR</small>泡泡王已擊退</div>
     <GlassCard {...pane} className="fh-clock rounded-full">
-      <Icon icon={Timer02Icon}/><span>剩餘</span><time id="clock"/><b id="round"/>
+      <Icon icon={Timer02Icon}/><span>剩餘</span><time id="clock"/><div className="fh-clock-label"><b id="round"/><small id="fh-quiz" role="status" hidden/></div>
     </GlassCard>
     <Explore/>
     <Battle/>
@@ -271,7 +277,7 @@ export function mountField(host:HTMLElement){
   </>))
   // Only measure when the actual layout changes, never read geometry per frame.
   const panels=Array.from(host.querySelectorAll<HTMLElement>(
-    '.fh-mission,.fh-clock,.fh-tools,.fh-timeline,.fh-actions,.fh-instruction,.fh-keys,#station-return,#fast-wait'
+    '.fh-mission,.fh-clock,.fh-tools,.fh-opponents,.fh-timeline,.fh-actions,.fh-instruction,.fh-keys,#station-return,#fast-wait'
   ))
   // The touch joystick lives beside the React mount, but also blocks taps.
   const stick=document.getElementById('touch-move')

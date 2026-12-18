@@ -87,7 +87,8 @@ test("04 offers a late handoff choice and accurately predicts the passable gate"
   const {g,act,save,until,run}=handoff(41);
   act("rewind");assert.ok(g.review.late);
   assert.equal(EchoLoopUI.reviewTitle(g),"東閘開啟時間較晚");
-  assert.match(dialog(g),/開閘後約餘 8.5 秒.*重錄 A.*保留錄影/);
+  assert.ok(dialog(g).includes("開閘後約餘 "+(60-g.review.gateAt).toFixed(1)+" 秒"));
+  assert.match(dialog(g),/重錄 A.*保留錄影/);
   const open=g.review.gateAt;save();
   assert.match(EchoLoopUI.approach(g).note,/現在點晶片/);
   act("mark","goal");until(()=>g.gateOpen[0]>=.77);assert.equal(g.time,open);
@@ -140,7 +141,7 @@ test("06 waiting on E with both A and B already occupied only locks on the recor
     until(()=>g.yard.running);
     assert.ok(Math.abs(g.time-((cycle-1)*15+5.9))<.05);
     clearField(s);until(()=>g.status==="won");
-    assert.equal(g.shots.length,10);assert.equal(g.misses,0);
+    assert.equal(g.shots.length,9);assert.equal(g.shots[5].power,2);assert.equal(g.misses,0);
     assert.deepEqual(EchoRecords.verify(run.proof()),run.result());
   }
 });

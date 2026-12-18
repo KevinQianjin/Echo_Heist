@@ -304,3 +304,13 @@ canvas.eh-avatar {object-position:50% 5%}
 #dispatch .eh-card[data-glass-ready]>canvas[aria-hidden]{opacity:.65}
 .eh-pin:not(.eh-gold),.eh-dock,.eh-card .eh-copy,.eh-tools,.eh-modes{text-shadow:0 1px 3px #001128,0 0 6px #00152fa6}
 #dispatch .eh-gold{text-shadow:none}
+
+/* The selection can change without leaving the map. */
+#dispatch .eh-character em{font-style:normal;color:#ade9ef}
+#dispatch #dispatch-note{color:#acfff3;font-weight:600}
+#dispatch #dispatch-note:not([hidden])+span{display:none}
+@media(min-width:382px) and (max-width:950px) and (orientation:portrait){
+  #dispatch .eh-tools button.eh-cast{width:auto;padding-right:9px}
+  #dispatch .eh-character::after{content:"角色";font-size:13px;color:#cbf7ff}
+}
+@media(max-width:1090px){#dispatch .eh-character em{display:none}}

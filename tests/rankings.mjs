@@ -9,7 +9,7 @@ function warehouse(extraTicks=0,retries=0){
     ["mark","lift"],["walk",270,0,0],["mark","lock"],["walk",35,0,0],["rewind"],["walk",21,0,0],
     ["mark","lift"],["walk",390,0,0],["mark","core"],["walk",83,0,0]];
   for(let i=0;i<retries;i++)events.unshift(["retry"]);
-  return {version:5,level:1,quiz:false,events};
+  return {version:7,level:1,quiz:false,events};
 }
 test("all valid levels can be launched regardless of progress, without granting medals",()=>{
   assert.equal(EchoRecords.freeSelection,true);
@@ -89,6 +89,16 @@ test("different players share ranks, repeat uploads keep one best, quiz and leve
     assert.equal((await request("/api/scores",null,{nickname:"訪客",proof:warehouse()})).status,401);
     const unfinished=warehouse();unfinished.events.pop();
     assert.equal((await request("/api/scores","one",{nickname:"一",proof:unfinished})).status,422);
+    // Old runs remain readable, but must never be re-scored using the new combat rules.
+    await env.DB.prepare("INSERT INTO scores (player,level,mode,nickname,ticks,retries,medal) VALUES (?,?,?,?,?,?,?)")
+      .bind("prior",1,"guard-classic","舊",790,0,"gold").run();
+    const previous=await (await request(board+"&legacy=5","prior")).json();
+    assert.equal(previous.mine.ticks,790);
+    for(const version of [5,6]){
+      const old={...warehouse(),version};
+      assert.equal((await request("/api/scores","prior",{nickname:"舊",proof:old})).status,422);
+    }
+    assert.deepEqual((await (await request(board,"prior")).json()).entries,[]);
     const first=await entry("晴",4);assert.equal(first.mine.rank,1);
     const second=await entry("雲",0);assert.equal(second.entries.length,2);assert.equal(second.mine.rank,1);
     const tie=await entry("晴",0);assert.deepEqual(tie.entries.map(e=>e.rank),[1,1]);

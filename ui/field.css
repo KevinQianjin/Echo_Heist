@@ -112,7 +112,7 @@
 #field-ui #fast-wait{touch-action:none}
 #field-ui #fast-wait.running{color:var(--fh-mint)}
 
-/* An incoming shot takes precedence over the aim tutorial. */
+/* Aim and incoming warnings have independent locations. */
 #field-ui :is(.fh-opponents,.fh-ammo,.fh-notice,.fh-skills,.fh-vitals,.fh-instruction){position:absolute}
 .in-yard #field-ui :is(.fh-mission,#fh-explore),.watching #field-ui :is(.fh-skills,.fh-ammo,.fh-actions,.fh-keys,#pause,#watch-bot,#cast,#polyu,#levels,#records,#help){display:none}
 .fh-opponents{top:var(--fy);left:var(--fx);width:var(--fh-side);padding:16px 20px}
@@ -141,8 +141,7 @@
 .fh-notice,.fh-instruction{left:50%;transform:translateX(-50%);text-align:center;padding:10px 20px;max-width:min(52%,590px);width:max-content;font-weight:650;line-height:1.5;bottom:calc(var(--fb) + var(--fh-bh) + 22px)}
 #yard-opening,#yard-alert{color:var(--fh-mint)}
 #yard-hud[data-danger=true][data-ready=false] #yard-alert{color:#ffd08a;font-size:18px}
-.fh-notice:has(#yard-alert:not(:empty)) #yard-aim,
-.fh-notice:has(#yard-alert:not(:empty)) #yard-opening,
+.fh-notice:has(#yard-alert:empty):has(#yard-opening[hidden]),
 .fh-instruction:not(:has(>div:not([hidden]))),
 .fh-instruction>div:not([hidden])~div,.in-yard .fh-instruction:not(:has(#fh-warning:not([hidden]))),
 #fh-explore:has(#fast-wait:not([hidden]),#station-return:not([hidden]))~.fh-instruction:not(:has(#fh-warning:not([hidden]))){display:none}
@@ -542,4 +541,126 @@
 @media(max-height:520px){
   #ac-hud .ac-lock{display:none}
   #ac-hud .ac-unlock{top:var(--at)}
+}
+
+/* Keep the glass rim, navigation and actions outside the scrolling viewport. */
+.fh-scroll:has(#panel:is([data-mode=levels],[data-mode=awards],[data-mode=ranks],[data-mode=settings],[data-mode=quiz],[data-mode=cast])){
+  overflow:clip
+}
+#panel:is([data-mode=levels],[data-mode=awards],[data-mode=ranks],[data-mode=settings],[data-mode=quiz],[data-mode=cast]) .panel-inner{
+  display:flex;flex-flow:column;max-height:calc(100dvh - 34px);min-height:0
+}
+#panel .panel-inner>:not(#panel-body){flex-shrink:0}
+#panel:is([data-mode=levels],[data-mode=awards],[data-mode=ranks],[data-mode=settings],[data-mode=quiz],[data-mode=cast]) #panel-body{
+  overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-color:#8bc4d5aa transparent;scrollbar-width:thin;
+  padding:3px 6px 4px;margin:0 -6px;touch-action:pan-y;scroll-padding-block:9px
+}
+/* Fade the next partial line, without masking any content at the end. */
+@supports (animation-timeline:scroll(self)){
+  @keyframes panel-more{
+    0%,99.99%{mask-image:linear-gradient(#000 calc(100% - 16px),transparent)}
+    100%{mask-image:none}
+  }
+  #panel #panel-body{animation:panel-more linear;animation-timeline:scroll(self)}
+}
+#panel #panel-actions:empty,#record-nav:empty{display:none}
+#panel #record-nav .record-tabs{gap:8px;margin:0 0 10px}
+#panel :is(.medal-shelf,.study-pair){background:transparent;padding:0;border:0}
+#panel .medal-shelf{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+#panel .medal-slot{min-width:0;justify-items:center;gap:5px;border-radius:13px;border:1px solid transparent;padding:9px 0 6px;background:#0625494d;color:inherit}
+#panel .medal-slot small{color:#d8ecff;font-size:14px}
+#panel .medal-slot:is(:hover,[aria-pressed=true]){background:#ffcd751f;border-color:#ffcb72}
+#panel .medal-slot[aria-pressed=true] small{color:#ffdc95}
+#panel .record-heading{margin:10px 0;color:var(--cyan)}
+#panel .achievement-list li{border-color:#afdcff33;gap:6px}
+#panel .achievement-list small{line-height:1.55;color:#c9e2f8;font-size:14px}
+#panel .achievement-list li>b{color:#bed6ed;font-size:14px}
+#panel .achievement-list [data-earned=true]>b{color:#99f8d7}
+#panel .panel-inner .crew-note{font-size:15px;margin:0 0 12px}
+#panel .crew-trait{display:block;color:#c4e0f8;font-size:14px;line-height:1.35;margin-top:4px;text-wrap:balance}
+#panel .cast-list canvas{max-height:30svh}
+#panel .intro-pool{color:#a6fff2}
+#panel[data-mode=intro] .dialog-kicker,#panel[data-mode=quiz] .dialog-kicker{color:#e0caff}
+#panel .study-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px}
+.study-pair>div{font-size:14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;color:#d5eefc}
+.study-pair b{margin-left:auto;font-size:16px;color:#95fff3;font-variant-numeric:tabular-nums}
+.study-pair progress{width:100%;height:6px;accent-color:#7dede4}
+.study-pair>div+div progress{accent-color:#cfb7ff}
+#panel .study-log .quiz-fold[open]{padding:0 12px 12px}
+#panel .study-log .record-tabs{margin:4px 0 8px}
+#panel .study-log button[aria-pressed=true]{border-color:#bfa8f2;color:#efe1ff;background:#ad87ef35}
+#panel .study-entry{border-top:1px solid #a4ccec44;overflow-wrap:anywhere;padding:6px 0}
+#panel .study-entry img{display:block;max-width:100%;max-height:32dvh}
+#panel .study-entry strong{color:#9efff3}
+#panel .study-entry summary{padding-left:2px}
+#panel .quiz-feedback button{margin-top:8px}
+#panel .quiz-feedback small:not([hidden]){display:block;margin-top:6px}
+@media(max-width:490px){
+  #panel .medal-shelf{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #panel .crew-trait{font-size:13px}
+}
+@media(max-height:600px){
+  .fh-scroll #panel .panel-inner{padding-block:10px 14px}
+  #panel #panel-actions{margin-top:10px}
+  #panel .panel-inner h2{margin:0 0 8px;font-size:22px}
+  #panel #record-nav .record-tabs{margin-bottom:5px}
+  #panel .cast-list canvas{max-height:26svh}
+}
+@media(max-height:470px){
+  .fh-scroll #panel:has(#record-nav:not(:empty)) .panel-top{position:absolute;right:18px;top:6px}
+  #panel:has(#record-nav:not(:empty)) .dialog-kicker{display:none}
+  #panel:has(#record-nav:not(:empty)) h2{line-height:38px;margin-bottom:3px}
+}
+
+/* Playing and fighting keep the same two-line clock badge. */
+.fh-clock-label{display:grid;justify-items:center}
+#field-ui #fh-quiz{font:700 14px/1.2 var(--sans);color:#ecd5ff;letter-spacing:.01em}
+#field-ui .fh-clock-label:has(#fh-quiz:not([hidden])) #round{padding-left:0;border:0;margin:0;font-size:15px}
+#field-ui .fh-reticle-call,#field-ui #fh-impact,#field-ui #fh-victory{
+  position:absolute;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;
+  text-shadow:0 1px 3px #041427,0 0 7px #031324,0 0 12px #031324;font-weight:700
+}
+#field-ui .fh-reticle-call{top:calc(50% + 32px);width:max-content;max-width:min(88%,590px);line-height:1.5}
+#field-ui #yard-aim{font-size:15px;color:#fff}
+#field-ui #fh-threat{font-size:clamp(16px,1.32vw,21px);color:#ffe29e}
+#field-ui #fh-impact{top:33%;color:#ffe79b;letter-spacing:.06em;font-size:clamp(19px,2.1vw,34px)}
+#field-ui #fh-victory{top:26%;color:#ffde90;font-size:clamp(23px,3vw,48px);letter-spacing:.08em}
+#fh-victory small{display:block;font:600 16px/1.4 BarlowCond,var(--sans);letter-spacing:.23em;color:#aefff6}
+#field-ui .fh-charges{display:flex;justify-content:center;gap:9px;margin:1px 0 9px;pointer-events:none}
+.fh-charges i{display:block;width:11px;height:11px;border-radius:50%;border:1px solid #c3edffad}
+.fh-charges i[data-full]{background:var(--fh-mint);border-color:#cef8ff;box-shadow:0 0 8px #47f0e69c}
+#field-ui .fh-skills button{position:relative}
+#field-ui .fh-skills button[data-cooldown]{opacity:1}
+#field-ui .fh-skills button[data-cooldown]::after{
+  content:attr(data-cooldown);position:absolute;inset:0;border-radius:inherit;display:grid;place-items:center;
+  background:#041b37eb;color:#ffe5a9;font:650 15px/1 var(--sans)
+}
+#field-ui .fh-opponents>div{flex-wrap:wrap;row-gap:2px}
+#field-ui .fh-ammo #relay-fire kbd:not([hidden]){display:inline-flex;font-size:13px;white-space:nowrap}
+#field-ui #yard-hud[data-input=aim] #yard-heat{display:block;font-size:14px;color:#e2f4ff}
+#field-ui #yard-hud[data-input=aim] #yard-heat::first-letter{color:var(--fh-mint)}
+#game-shell.in-yard #stage #flow-chain:not([hidden]){
+  display:block;z-index:6;max-width:none;right:var(--fx,2.5vw);bottom:calc(153px + 5dvh);font-size:14px;
+  border-radius:20px;padding:6px 14px;pointer-events:none
+}
+@media(max-height:645px),(max-width:1020px){
+  #field-ui .fh-charges{position:absolute;top:3px;left:50%;transform:translateX(-50%);gap:5px;margin:0}
+  .fh-charges i{width:7px;height:7px}
+  #field-ui #yard-hud .fh-ammo{padding-top:7px}
+  #field-ui .fh-reticle-call{top:calc(50% + 24px)}
+  #field-ui #yard-aim{font-size:14px}
+  #field-ui #relay-fire svg{display:none}
+  #game-shell.in-yard #stage #flow-chain:not([hidden]){bottom:calc(var(--fb,12px) + 105px)}
+  #field-ui #yard-hud[data-input=aim] #yard-heat{font-size:13px;margin-top:3px}
+}
+@media(max-height:465px){
+  #field-ui .fh-reticle-call{line-height:1.3;top:calc(50% + 18px)}
+  #field-ui .fh-notice{bottom:calc(var(--fb) + 55px);padding:5px 12px}
+  #field-ui .fh-ammo #relay-fire kbd{padding-inline:2px}
+}
+@media(max-width:680px) and (orientation:portrait){
+  #field-ui #fh-quiz{font-size:12px}
+  #field-ui .fh-clock-label{margin-left:5px}
+  #field-ui #yard-clock{font-size:13px}
+  #game-shell.in-yard #stage #flow-chain:not([hidden]){bottom:38%;font-size:13px}
 }

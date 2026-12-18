@@ -292,7 +292,8 @@
       const running=p.walking&&(g.sprint||g.boost&&p.x>7.7);
       const grow=p.giant?1:0;
       this.escort+=((yard?1:0)-this.escort)*ease;
-      this.extra+=((running?.46:0)+grow*1.17-this.extra)*ease;
+      const panorama=!this.reduced&&g.yard.victory!=null?Math.max(0,1-(g.time-g.yard.victory)/1.6):0;
+      this.extra+=((running?.46:0)+grow*1.17+panorama*2.35-this.extra)*ease;
       this.shoulder+=((yard?(this.narrow?.57:.84)*(1+.32*grow):this.centered?.62:0)-this.shoulder)*ease;
       this.rise+=(grow*.36-this.rise)*ease;
       // Filter jumps and lift movement separately from the heading. The feet stay

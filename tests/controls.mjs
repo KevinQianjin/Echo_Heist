@@ -115,10 +115,13 @@ test("02–06 overlapping guards keep separate selectable bars at desktop, scale
   for(const id of [2,3,4,5,6]){
     const {g,tick}=fight(id);
     const views=["overhead","isometric"].flatMap(mode=>[[1120,620,1],[800,415,.8],[390,615,1]].map(size=>lens(g,mode,...size)));
+    for(const {view} of views)if(view.h<480)
+      view.fieldBounds=()=>[{left:view.w-260,right:view.w,top:6,bottom:58}];
     for(let frame=0;frame<180;frame++){
       for(const {view,pointer} of views){
         for(const box of view.layoutGuardBars()){
           const b=box.bot;
+          if(view.h<480&&box.x+box.w/2>view.w-260)assert.ok(box.y-box.h/2>=58);
           for(const dx of [-.4,0,.4]){
             const shot=view.shotAt(pointer(box.x+dx*box.w,box.y));
             assert.equal(shot.target,b,[id,view.mode,view.w,frame,b.i,dx].join(" "));

@@ -26,7 +26,7 @@ function episode(stage,policy,variant){
     if(stage===6){game.phase=2;game.contacts.add("goal").add("c").add("d");game.time=13.45;}
   }
   const start=game.time,home={x:p.x,z:p.z};
-  y.enter(game);y.policy=policy;
+  y.enter(game);y.policy=policy;y.spawn(game,0);
   const rookie=variant%2===0;
   let pressure=0,threat=0,emitted=0;
   // Include the second formation in its own right. The player demonstration
@@ -34,6 +34,7 @@ function episode(stage,policy,variant){
   if(variant%4>=2&&y.waves.length===2){
     y.charge=y.waves[0].reduce((n,b)=>n+b[1],0);
     y.spawn(game,1);
+    if(y.boss&&variant%4===3){y.boss.hp=variant%8===7?2:5;y.promote(game,y.boss);}
   }
   for(let tick=0;tick<300;tick++){
     const t=tick*STEP;
@@ -66,7 +67,9 @@ function evaluate(stage,policy,conditions){
 }
 for(let stage=1;stage<=8;stage++){
   const candidates=[];
-  for(const cue of [1,1.06,1.16])for(const drift of [.92,1,1.09])for(const rest of [.95,1,1.12]){
+  // Shorten only the recovery between attacks. The opening and tells stay legible.
+  const restGrid=stage===6?[.72,.75,.78]:stage===7?[.83,.87,.91]:stage===8?[.75,.79,.82]:[.95,1,1.12];
+  for(const cue of [1,1.06,1.16])for(const drift of [.92,1,1.09])for(const rest of restGrid){
     candidates.push(evaluate(stage,{cue,drift,rest},[0,1,2,3,4,5,6,7]));
   }
   const best=candidates.sort((a,b)=>a.loss-b.loss)[0];

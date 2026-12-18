@@ -54,6 +54,14 @@
       let data={};try{data=JSON.parse(storage?.getItem(this.key)||"{}")||{};}catch{}
       this.settings=cleanSettings(data.settings||{});
       this.own=personal(data.own);
+      // Keep only question ids and counters. Never duplicate private diagrams or answers.
+      this.history=new Map();
+      for(const row of Array.isArray(data.history)?data.history:[]){
+        if(!Array.isArray(row))continue;
+        const [id,right,total,saved]=row;
+        if(typeof id==="string"&&Number.isSafeInteger(right)&&right>=0&&Number.isSafeInteger(total)&&right<=total)
+          this.history.set(id,{right,total,saved:saved===true});
+      }
       this.remaining=[];this.poolKey="";this.previous=null;
     }
     entries(settings=this.settings){
@@ -66,7 +74,7 @@
         let saved;try{saved=JSON.parse(this.storage.getItem(this.key)||"{}");}catch{}
         const ids=new Set(this.own.map(q=>q.id));
         for(const q of personal(saved?.own))if(!ids.has(q.id)){this.own.push(q);ids.add(q.id);}
-        this.storage.setItem(this.key,JSON.stringify({settings:this.settings,own:this.own}));return true;
+        this.storage.setItem(this.key,JSON.stringify({settings:this.settings,own:this.own,history:Array.from(this.history,([id,h])=>[id,h.right,h.total,h.saved])}));return true;
       }catch{return false;}
     }
     configure(input){
@@ -88,6 +96,29 @@
       }
       const q=this.remaining.pop();this.previous=q.id;
       return {q,options:q.wrong.length?shuffle([q.answers[0],...q.wrong],this.rand):[]};
+    }
+    record(q,correct){
+      const h=this.history.get(q.id)||{right:0,total:0,saved:false};
+      this.history.delete(q.id);
+      this.history.set(q.id,{right:h.right+Number(correct),total:h.total+1,saved:h.saved||!correct});
+      return this.persist();
+    }
+    bookmark(q,saved){
+      const h=this.history.get(q.id)||{right:0,total:0};
+      this.history.set(q.id,{...h,saved});return this.persist();
+    }
+    progress(subject){
+      let right=0,total=0;
+      for(const q of [...practice,...this.own])if(q.subject===subject){
+        const h=this.history.get(q.id);
+        if(h){right+=h.right;total+=h.total;}
+      }
+      return {right,total,percent:total?Math.round(100*right/total):null};
+    }
+    review(savedOnly=true){
+      const bank=new Map([...practice,...this.own].map(q=>[q.id,q]));
+      return [...this.history].reverse().filter(([id,h])=>bank.has(id)&&
+        (savedOnly?h.saved:h.total>0)).map(([id,h])=>({q:bank.get(id),...h}));
     }
     correct(q,answer){return q.answers.some(v=>equivalent(answer,v));}
   }

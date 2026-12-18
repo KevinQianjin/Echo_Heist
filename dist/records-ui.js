@@ -4,7 +4,7 @@
   const live="https://echo-heist-loop-vault.kevinqjchen.chatgpt.site";
   const online=()=>!document.documentElement.hasAttribute("data-standalone")&&/^https?:$/.test(window.location?.protocol||"");
   function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;}
-  function button(text,action){const node=el("button","record-button",text);node.type="button";node.onclick=action;return node;}
+  function button(text,action,cls="record-button"){const node=el("button",cls,text);node.type="button";node.onclick=action;return node;}
   function badge(tier){
     const mark=el("span","medal-mark");mark.dataset.medal=tier||"empty";mark.setAttribute("aria-hidden","true");
     mark.append(el("b",null,({gold:"I",silver:"II",bronze:"III"})[tier]||"–"));return mark;
@@ -33,7 +33,7 @@
       const style=r.hits?"光球 "+r.points+" 分 · 最高連擊 ×"+r.combo+" · 命中 "+r.hits+"/"+(r.hits+r.misses):
         r.misses?"光球未命中":"反彈與分身協作";
       body.append(el("p","record-note",style+(r.paired?" · 光橋已接通":"")));
-    }else body.append(el("p","record-note","守衛行動榜 · "+(r.misses?"失手 "+r.misses+" 次":"全數命中")));
+    }else body.append(el("p","record-note","反擊時刻榜 · "+(r.misses?"失手 "+r.misses+" 次":"全數命中")));
     if(online()){
       const position=el("p","my-rank","正在比對線上排名…");position.setAttribute("aria-live","polite");body.append(position);
       fetch("/api/standings?level="+r.level+"&mode="+r.mode+"&ticks="+r.ticks+"&retries="+r.retries,{credentials:"same-origin",cache:"no-store"})
@@ -47,20 +47,34 @@
       body.append(list);
     }
   }
-  function awards(body,book,completed,level){
+  function awards(body,book,completed,level,mode,polyuCompleted){
+    const rule=el("p","record-note");rule.setAttribute("aria-live","polite");
+    const headingMode=el("h3","record-heading",R.modes[mode]+"模式 · 各關獎章");
+    function choose(l){
+      for(const item of shelf.children)item.setAttribute("aria-pressed",String(Number(item.dataset.level)===l.id));
+      const [gold,silver]=R.limits[l.id-1];
+      rule.textContent=l.title+"　金章 ≤ "+gold+" 秒、零重試　銀章 ≤ "+silver+" 秒　通關即可獲銅章";
+    }
     const shelf=el("div","medal-shelf");shelf.setAttribute("aria-label","每關最高獎章");
     for(const l of EchoCampaign.levels){
-      const m=book.highest(l.id,completed),slot=el("div","medal-slot");
+      const m=book.medal(l.id,mode)||(mode==="polyu"&&polyuCompleted.has(l.id)?"bronze":null);
+      const slot=button("",()=>choose(l),"medal-slot");slot.dataset.level=l.id;
       slot.title=l.title+" · "+(m?R.medals[m].name:"未取得");
       slot.setAttribute("aria-label",slot.title);slot.append(badge(m),el("small",null,"第 "+l.id+" 關"));shelf.append(slot);
     }
-    body.append(shelf,el("p","record-note","第 "+level+" 關 · "+target(level)));
-    const earned=book.earned(completed),heading=el("h3","record-heading","成就 "+earned.size+" / "+R.achievements.length);
+    choose(EchoCampaign.levels[level-1]);
+    body.append(headingMode,shelf,rule);
+    const legacy=[...completed].filter(id=>!book.medal(id,"classic")&&!book.medal(id,"polyu")&&!polyuCompleted.has(id));
+    if(legacy.length)body.append(el("p","record-note","舊版已完成第 "+legacy.join("、")+" 關，未標記模式。"));
+    const earned=book.earned(completed),heading=el("h3","record-heading","跨模式成就 "+earned.size+" / "+R.achievements.length);
     const list=el("ul","achievement-list");
     for(const a of R.achievements){
       const li=el("li"),yes=earned.has(a.id);li.dataset.earned=String(yes);
       const hidden=!yes&&(a.id==="secret"||a.id==="vent"&&!book.read("vent/unlocked"));
-      const text=el("div");text.append(el("strong",null,hidden?"隱藏成就":a.name),el("small",null,hidden?"探索彩虹邨的另一條路線。":a.hint));
+      const hard=a.id==="secret";
+      const title=hard?"隱藏成就 · 無痕":"隱藏成就 · 捷徑";
+      const clue=hard?"不重試，試著省下一個門鎖分身。":"在彩虹邨尋找通往金庫的另一條路。";
+      const text=el("div");text.append(el("strong",null,hidden?title:a.name),el("small",null,hidden?clue:a.hint));
       li.append(text,el("b",null,yes?"已獲得":"未獲得"));list.append(li);
     }
     body.append(heading,list);
@@ -83,7 +97,7 @@
     const controls=el("div","board-filters");
     const stage=filter("關卡","rank-level",EchoCampaign.levels.map(l=>[l.id,l.id+" · "+l.title]),initialLevel);
     const mode=filter("模式","rank-mode",Object.entries(R.modes),initialMode);
-    const edition=filter("玩法","rank-edition",[["current","守衛行動"],["yard","貨櫃對戰 · 舊版"],["bridge","雙色光橋 · 舊版"],["relay","光球接力 · 舊版"],["legacy","原版紀錄"]],"current");
+    const edition=filter("玩法","rank-edition",[["current","反擊時刻"],["guard","守衛行動 · 舊版"],["yard","貨櫃對戰 · 舊版"],["bridge","雙色光橋 · 舊版"],["relay","光球接力 · 舊版"],["legacy","原版紀錄"]],"current");
     const content=el("div","board-content");content.setAttribute("aria-live","polite");
     controls.append(stage.wrap,mode.wrap,edition.wrap);
     body.append(controls,el("p","record-note","每人每關保留一筆最佳成績。總行動時間越短排名越前，同時則比較重試次數，兩者相同並列。暫停和答題不計時。"),content);
@@ -109,7 +123,7 @@
     }
     async function render(){
       const ticket=++generation,level=Number(stage.select.value),selected=mode.select.value;
-      const [current,yard,bridge]=edition.select.children;
+      const [current,,yard,bridge]=edition.select.children;
       yard.hidden=bridge.hidden=level!==7;
       if(level!==7&&["yard","bridge"].includes(edition.select.value))current.selected=true;
       const value=edition.select.value;
@@ -122,7 +136,7 @@
       }
       const status=el("p","record-note","正在讀取線上排名…");content.append(status);
       try{
-        const response=await fetch("/api/standings?level="+level+"&mode="+selected+(legacy==="yard"?"&legacy=4":legacy==="bridge"?"&legacy=3":legacy==="relay"?"&legacy=2":legacy?"&legacy=1":""),{credentials:"same-origin",cache:"no-store"});
+        const response=await fetch("/api/standings?level="+level+"&mode="+selected+(legacy==="guard"?"&legacy=5":legacy==="yard"?"&legacy=4":legacy==="bridge"?"&legacy=3":legacy==="relay"?"&legacy=2":legacy?"&legacy=1":""),{credentials:"same-origin",cache:"no-store"});
         if(!response.ok)throw new Error();
         const data=await response.json();if(ticket!==generation||!content.isConnected)return;
         status.remove();table(data,legacy);

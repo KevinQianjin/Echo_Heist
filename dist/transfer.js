@@ -15,7 +15,7 @@
       this.sprint=false;
       this.cargo=this.storedRound?"shelf":"source";
       this.riding=false;this.powerGap=0;this.pickedAt=null;this.trip=null;
-      this.combo=0;this.lastHit=-10;this.bridgeAt=this.paired?-1:null;
+      this.bridgeAt=this.paired?-1:null;
     }
     get released(){return this.storedRound>0&&this.round>this.storedRound;}
     get hasOperator(){return this.tapes.some(t=>t.flags.a);}
@@ -24,7 +24,6 @@
     get onTop(){return this.player.y>=upper-.001;}
     get bridgeOpen(){return this.paired;}
     get boost(){return !!this.flags.blue&&this.released;}
-    get chain(){return this.time-this.lastHit<1.8?this.combo:0;}
     tick(dt,dx=0,dz=0,sprint=false){
       this.sprint=sprint;
       super.tick(dt,dx,dz);
@@ -39,9 +38,8 @@
       }
       super.follow(dt);
     }
-    onBalloonMiss(){this.combo=0;}
     onBalloonHit(){
-      this.hits++;this.combo=Math.min(5,this.chain+1);this.lastHit=this.time;
+      this.hits++;
       this.maxCombo=Math.max(this.maxCombo,this.combo);
       this.stylePoints+=100*this.combo;
     }

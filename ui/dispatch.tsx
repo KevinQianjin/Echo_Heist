@@ -68,7 +68,7 @@ function Tools({view, actions}: Props) {
     <div className="eh-tools">
       <GlassButton id="dispatch-cast" size="lg" tint={.30} className="eh-cast"
         title={'選擇角色 · ' + view.character} aria-label={'選擇角色 · ' + view.character} onClick={actions.cast}>
-        <span className="eh-character"><Portrait view={view} actions={actions}/><span>{view.character}</span>
+        <span className="eh-character"><Portrait view={view} actions={actions}/><span><em>角色 · </em>{view.character}</span>
           <Icon icon={ArrowDown01Icon} /></span>
       </GlassButton>
       <GlassButtonGroup aria-label="遊戲設定" material="clear" size="lg" tint={.30}>
@@ -137,7 +137,7 @@ function MissionCard({mission: m, actions}: {mission: Mission, actions: Actions}
           {m.medal && <strong>{m.medal}</strong>}
           {m.best && <span>{m.best}</span>}
         </div>
-        <p>{m.short}</p>
+        <p><span id="dispatch-note" role="status" hidden/><span>{m.short}</span></p>
       </div>
       <GlassActionButton id="launch" material="tinted" size="lg" className="eh-gold justify-center"
         resetKey={m.id} pendingLabel="準備中" onAction={start}>{m.medal?'再次挑戰':'開始行動'}</GlassActionButton>
@@ -179,7 +179,7 @@ function Dispatch(props: Props){
     <div className="eh-progress">
       <span>HONG KONG　/　01 – 07</span>
       <h1 id="dispatch-title">香港行動<span className="sr-only"> 選擇關卡</span></h1>
-      <b>已完成　{view.completed} / {view.missions.length}</b>
+      <b aria-live="polite">{view.polyu?"PolyU":"普通"}　{view.completed} / {view.missions.length}</b>
     </div>
     <Menu {...props}/>
   </div>

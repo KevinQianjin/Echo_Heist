@@ -139,7 +139,7 @@ test("the recorded escort relays shots, opens the express lane and verifies on t
   for(let n=0;n<100&&g.status!=="won";n++)step();
   assert.ok(g.time-start<1.7);
   const result=EchoRecords.verify(run.proof());
-  assert.equal(result.paired,true);assert.equal(result.tags,7);assert.ok(result.points>1000);
+  assert.equal(result.paired,true);assert.equal(result.tags,9);assert.ok(result.points>1000);
   assert.throws(()=>EchoRecords.verify({...run.proof(),events:run.events.filter(e=>e[0]!=="pulse")}),/invalid-run/);
   g.reset();assert.equal(g.bridgeOpen,false);assert.equal(g.stylePoints,0);
 });
@@ -167,11 +167,11 @@ test("the express route can collect and dispatch with one destination, even afte
   assert.equal(EchoRecords.verify(run.proof()).misses,1);
 });
 
-test("combos reset after a miss or timeout and never exceed five",()=>{
+test("combos reset after a miss or timeout and continue past the fifth hit",()=>{
   const {g,act,until,mark,rewind}=player(false,false);
   mark("a");rewind();mark("source");act("mark","shelf");until(()=>g.yard.running);
   for(let i=0;i<6;i++){act("pulse");until(()=>!g.charging);}
-  assert.equal(g.chain,5);assert.equal(g.maxCombo,5);assert.equal(g.stylePoints,2000+g.stats.tags*250);
+  assert.equal(g.chain,6);assert.equal(g.maxCombo,6);assert.equal(g.stylePoints,2100+g.stats.tags*250);
   act("pulse",72000,1200,9000);until(()=>!g.charging);assert.equal(g.chain,0);
   act("pulse");until(()=>!g.charging);assert.equal(g.chain,1);
   const before=g.time;until(()=>g.time>before+1.8);assert.equal(g.chain,0);

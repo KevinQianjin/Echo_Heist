@@ -139,7 +139,7 @@
       }
       ball(0,.13,.39,.075,.088,.048,coral,crest);
       for(let k=0;k<3;k++)ring(aegis,0,0,0,.845,sun).rotation.y=k*Math.PI/3;
-      const core=ball(0,-.245,.531,.097,.097,.072,light,node);
+      const core=ball(0,-.245,.531,.097,.097,.072,light,node),coreSize=core.scale.clone();
       const shadow=ring(base,0,2.043,0,.365,light,true);
       const landing=ring(base,0,2.059,0,.46,coral,true);
       return (g,cam,t)=>{
@@ -152,15 +152,18 @@
         pivot.position.set(b.x,b.y,b.z);shadow.position.set(b.x,floor+.043,b.z);
         pivot.scale.setScalar(boss?1.57:1);
         crest.visible=boss;aegis.visible=!!b.guard;aegis.rotation.y=t*2;
-        core.material=g.yard.allows(g,b)?light:sun;
+        const weak=boss&&g.yard.weakUntil>t;
+        core.material=weak?white:g.yard.allows(g,b)?light:sun;
+        core.scale.copy(coreSize).multiplyScalar(weak?1.8:1);
+        if(boss)crest.scale.setScalar(1+(g.yard.phase-1)*.16);
         hud.quaternion.copy(cam.quaternion);
         shadow.material=jet.material=light;
         node.lookAt(cam.position);node.rotateZ(b.sleep ? .32*Math.sin(t*6):b.dodge ? .22*b.turn:.067*Math.sin(t*3+i));
-        hull.material=b.flash?white:paint;
+        hull.material=b.flash?white:boss&&g.yard.phase===3?coral:paint;
         const hit=still?0:b.flash;
         node.scale.set(1+hit,1-hit,1+hit);
-        halo.visible=b.tele>0||b.sleep>0||!!b.guard;
-        halo.material=b.sleep||b.guard?sun:b.echo?lamps[2]:coral;
+        halo.visible=b.tele>0||b.sleep>0||!!b.guard||weak;
+        halo.material=weak?aqua:b.sleep||b.guard?sun:b.echo?lamps[2]:coral;
         halo.scale.setScalar(b.sleep ? .82:1+b.tele*.64);
         jet.scale.y=.085+.05*Math.abs(Math.sin(t*14));
         nozzle.material=b.tele?coral:dark;
@@ -173,7 +176,9 @@
         }
       };
     });
-    const orbs=Array.from({length:10},()=>{
+    const area=[ring(base,0,0,0,1,coral,true),ring(base,0,0,0,1,sun,true)];
+    const shock=ring(base,0,0,0,1,aqua,true);
+    const orbs=Array.from({length:20},()=>{
       const node=group(0,0,0,base);
       const core=ball(0,0,0,.157,.157,.157,coral,node);
       ball(.042,.057,.104,.06,.06,.06,white,node);
@@ -182,7 +187,7 @@
       return o=>{
         node.visible=!!o;if(!o)return;
         node.position.set(o.x,o.y,o.z);node.lookAt(o.x+o.dx,o.y+o.dy,o.z+o.dz);
-        core.material=tail.material=o.reflected?aqua:o.slow?lamps[2]:coral;band.material=o.reflected?white:sun;
+        core.material=tail.material=o.reflected?aqua:o.slow?lamps[2]:o.seeking>0?sun:coral;band.material=o.reflected?white:o.seeking>0?coral:sun;
       };
     });
     const bursts=Array.from({length:8},()=>{
@@ -242,6 +247,18 @@
         }
       }
       road.forEach((o,i)=>o.material=(i>>1)<18*y.ratio?aqua:y.running&&(i>>1)===Math.floor(t*8)%18?sun:dark);
+      const zone=y.dangerZone;
+      area.forEach((ring,i)=>{
+        ring.visible=y.running&&!!zone;
+        if(!ring.visible)return;
+        ring.position.set(zone.x,zone.y+.049+i*.01,zone.z);
+        ring.scale.setScalar(zone.radius*(i?Math.max(.07,(zone.at-t)/1.12):1));
+      });
+      shock.visible=y.running&&y.until.shock>t;
+      if(shock.visible){
+        shock.position.set(p.x,p.y+.6,p.z);
+        shock.scale.setScalar(.65+3.55*(1-(y.until.shock-t)/.55));
+      }
       robots.forEach(update=>update(g,cam,t));
       orbs.forEach((update,i)=>update(y.orbs[i]));
       bursts.forEach((update,i)=>update(y.fx[i],cam));

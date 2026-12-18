@@ -84,7 +84,7 @@ test("the pilot takes the light bridge, with one cue per transfer and the accele
   assert.equal(sounds.filter(name=>name==="surgeLane").length,1);
   assert.ok(sounds.filter(name=>name==="portPulse").length>6);
   assert.ok(sounds.includes("incoming")&&sounds.includes("bubblePop"));
-  assert.equal(sounds.filter(name=>name==="finishYard").length,2);
+  assert.deepEqual(sounds.filter(name=>name==="finishYard"||name==="kingWin"),["finishYard","kingWin"]);
   assert.ok(sounds.includes("deckStep")&&sounds.includes("grateStep"));
 });
 

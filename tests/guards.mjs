@@ -275,7 +275,7 @@ test("all trained routes face the intended formations at eight unseen control ca
       }
       const label=[id,stride,delay].join("/");
       assert.equal(g.status,"won",label);
-      assert.equal(g.stats.tags,[0,1,2,2,3,4,5,7][id],label);
+      assert.equal(g.stats.tags,[0,1,2,2,3,4,5,9][id],label);
       assert.equal(g.shotTarget,null);
       assert.deepEqual([...stages],id===7?[7,8]:[id]);
       if(id===7)assert.ok(boss&&fast);

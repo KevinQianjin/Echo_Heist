@@ -71,7 +71,7 @@
   let attempt=new EchoRecords.Attempt(sim);
   const replayHistory=new EchoReplay.History();let stopReplay=null,duel=null,port=null;
   let watch=null,parked=null,cardRevision=-1,controlState="",demoRequest=null;
-  const pausingPanels=new Set(["guide","pause","confirmRetry","levels","settings","awards","ranks","demo","replay","cast","duel"]);
+  const pausingPanels=new Set(["guide","pause","confirmRetry","levels","intro","settings","awards","ranks","demo","replay","cast","duel"]);
   let boardLevel=opening,boardMode=sim.quizEnabled?"polyu":"classic";
   function writeHash(id=sim.level.id){
     try{window.history.replaceState(null,"","#op-"+String(id).padStart(2,"0")+(sim.quizEnabled?"-polyu":""));}catch{}
@@ -239,17 +239,23 @@
     if(home)syncClears();
     paintDispatch(home);
   }
+  function modeClears(){
+    return sim.quizEnabled?polyuCompleted:new Set(levels.filter(l=>book.medal(l.id,"classic")).map(l=>l.id));
+  }
+  function modeMedal(id){
+    return sim.quizEnabled?book.medal(id,"polyu")||(polyuCompleted.has(id)?"bronze":null):book.medal(id,"classic");
+  }
   function paintDispatch(home=shell.classList.contains("selecting")){
     if(!home){renderDispatch(null);return;}
     const mode=sim.quizEnabled?"polyu":"classic";
     renderDispatch({
-      selected:previewId,completed:(sim.quizEnabled?polyuCompleted:completed).size,
+      selected:previewId,completed:modeClears().size,
       polyu:sim.quizEnabled,subject:EchoQuiz.subjects[library.settings.subject],
       avatar,character:EchoCast.names[avatar],audio:!!mixer.Context,sound:!mixer.muted&&mixer.awake,
       fullscreen:!!document.fullscreenElement,standalone:document.documentElement.hasAttribute("data-standalone"),
       practice:!watchLink&&query?.get("arena")==="7"&&opening===7,
       missions:levels.map(l=>{
-        const medal=sim.quizEnabled?book.medal(l.id,mode):book.highest(l.id,completed);
+        const medal=modeMedal(l.id);
         const best=book.best(l.id,mode);
         return {id:l.id,title:l.title,district:l.district,english:l.english,short:l.short,
           difficulty:[1,2,3,3,4,5,5][l.id-1],position:EchoCityMap.positions[l.id],
@@ -257,11 +263,16 @@
       })
     });
   }
+  let modeNote;
   function switchDispatchMode(polyu){
     if(sim.status!=="ready"||sim.quizEnabled===polyu)return;
+    if(polyu&&!book.read("polyIntro")){dialog("intro");return;}
     if(!library.configure({...library.settings,enabled:polyu})){dialog("settings");return;}
     attempt.act("mode",polyu);
     modeBadge();writeHash(previewId);dispatch();
+    const tip=$("#dispatch-note");clearTimeout(modeNote);
+    tip.textContent=polyu?"PolyU · "+EchoQuiz.subjects[library.settings.subject]+" · 倒帶、通關各一題":"已切換至普通模式";
+    tip.hidden=false;modeNote=setTimeout(()=>{tip.hidden=true;},2600);
   }
   function returnToMap(id){
     closePanel(false);
@@ -595,6 +606,8 @@
   }
   function btn(text,fn){const e=document.createElement("button");e.type="button";e.textContent=text;e.onclick=fn;return e;}
   function castMenu(b,a){
+    b.append(element("p","crew-note","三位角色的速度、生命與發球威力相同。"));
+    const traits={courier:"經典戰術裝備",nailong:"粵語提示及賣萌動作",mint:"半透明薄荷雙翼"};
     const list=element("div","cast-list");
     for(const [id,name] of Object.entries(EchoCast.names)){
       const pick=btn("",()=>{
@@ -613,7 +626,7 @@
       pick.setAttribute("aria-pressed",String(id===avatar));
       const canvas=element("canvas");canvas.setAttribute("aria-hidden","true");
       WarehouseView.portrait(canvas,id);
-      pick.append(canvas,element("strong",null,name),element("small",null,id===avatar?"使用中":"選用"));
+      pick.append(canvas,element("strong",null,name),element("span","crew-trait",traits[id]),element("small",null,id===avatar?"使用中":"選用"));
       list.append(pick);
     }
     const credit=element("p","cast-credit","本遊戲僅供非商用學習與教育。奶龍形象版權歸原權利人所有。模型改編自 ");
@@ -634,12 +647,13 @@
       duel:["OPERATION 0"+sim.level.id+"  /  "+sim.level.title,"光球對戰"],
       replay:["LOOP REPLAY","失敗前的行動"],guide:["FIELD MANUAL","操作指南"],pause:["TIME SUSPENDED","行動暫停"],
       demo:["機器人示範",demoQuiz?"解鎖 PolyU 示範":"解鎖普通模式示範"],
-      settings:["POLYU MODE","PolyU 模式與題庫"],quiz:["POLYU MODE",sim.pendingQuiz==="finish"?"通關驗證":sim.resumeAfterQuiz==="finish"?"錄影驗證":"首次倒帶驗證"],
+      intro:["POLYU MODE","開啟 PolyU 挑戰"],settings:["POLYU MODE","PolyU 模式與題庫"],quiz:["POLYU MODE",sim.pendingQuiz==="finish"?"通關驗證":sim.resumeAfterQuiz==="finish"?"錄影驗證":"首次倒帶驗證"],
       levels:["OPERATIONS","選擇關卡"],awards:["FIELD RECORD","獎章與成就"],ranks:["LEADERBOARD","線上排行榜"],caught:["SIGNAL LOST",sim.failureTitle||(sim.laserHit?"觸發雷射警報":"被巡邏機發現了")],won:["MISSION COMPLETE",sim.level.won]
     }[mode];
     if(pausingPanels.has(mode)){resumeStatus=sim.status;if(sim.status==="playing"||sim.status==="rewinding")sim.status="paused";}
     $("#panel-kicker").textContent=info[0];$("#panel-title").textContent=info[1];
-    const b=$("#panel-body"),a=$("#panel-actions");b.replaceChildren();a.replaceChildren();
+    const b=$("#panel-body"),a=$("#panel-actions");b.replaceChildren();a.replaceChildren();b.scrollTop=0;
+    $("#record-nav").replaceChildren();
     const para=s=>{const p=document.createElement("p");p.textContent=s;b.append(p);};
     $("#close-panel").hidden=["caught","won","quiz","replay","review"].includes(mode);
     const perform=(event,...args)=>{
@@ -647,7 +661,7 @@
       if(!modal.open)$("#stage").focus({preventScroll:true});
     };
     if(["levels","awards","ranks"].includes(mode)){
-      syncClears();EchoRecordsUI.tabs(b,mode,next=>dialog(next));
+      syncClears();EchoRecordsUI.tabs($("#record-nav"),mode,next=>dialog(next));
     }
     if(mode==="review"){
       EchoLoopUI.review(sim,b,a,element,btn,perform,restart);
@@ -668,11 +682,23 @@
       stopReplay=EchoReplay.mount(b,a,clip,()=>dialog(destination));
       if(destination==="pause")a.firstElementChild.textContent="返回暫停選單";
     }else if(mode==="awards"){
-      EchoRecordsUI.awards(b,book,completed,sim.level.id);a.append(btn("返回",closePanel));
+      EchoRecordsUI.awards(b,book,completed,boardLevel,sim.quizEnabled?"polyu":"classic",polyuCompleted);a.append(btn("返回",closePanel));
     }else if(mode==="ranks"){
       EchoRecordsUI.board(b,book,boardLevel,boardMode);a.append(btn("返回",closePanel));
+    }else if(mode==="intro"){
+      para("首次倒帶與通關時，各答對一題。作答時倒數、守衛與分身會一起暫停。");
+      para("普通模式的進度會保留。PolyU 的通關紀錄與排行榜分開計算，錯題會在這台裝置自動收藏。");
+      const pool=library.pool();
+      b.append(element("p","intro-pool",EchoQuiz.subjects[library.settings.subject]+"題庫 · "+pool.length+" 題可用"));
+      const enable=btn("開始挑戰",()=>{
+        book.write("polyIntro",true);closePanel(false);switchDispatchMode(true);
+        if(!modal.open)changeLevel(previewId);
+      });
+      enable.disabled=!pool.length;
+      a.append(enable,btn("設定題庫",()=>dialog("settings",true)));
     }else if(mode==="settings"){
-      EchoQuizUI.settings({lib:library,body:b,actions:a,close:closePanel,apply:()=>{
+      EchoQuizUI.settings({lib:library,body:b,actions:a,close:closePanel,enable:demoQuiz,apply:()=>{
+        if(library.settings.enabled)book.write("polyIntro",true);
         if(sim.quizEnabled!==library.settings.enabled)attempt.act("mode",library.settings.enabled);
         writeHash(sim.status==="ready"?previewId:sim.level.id);modeBadge();closePanel();
       }});
@@ -681,7 +707,7 @@
         grade:correct=>{attempt.act("answer",correct);mixer.effect(correct?"correct":"wrong");},
         advance:()=>{closePanel(false);attempt.act("advance");hud(true);}});
     }else if(mode==="levels"){
-      const record=sim.quizEnabled?polyuCompleted:completed;
+      const record=modeClears();
       const hint="七關都可以自由選擇。";
       para((sim.quizEnabled?"PolyU 模式已完成 ":"已完成 ")+record.size+" / "+levels.length+" 關。"+hint);
       const list=element("div","level-list");
@@ -693,7 +719,7 @@
         });
         row.dataset.operation=String(l.id);row.className="level-option";
         const copy=element("span","level-copy");copy.append(element("strong",null,l.title),element("span",null,l.short));
-        const medal=book.highest(l.id,completed);
+        const medal=modeMedal(l.id);
         const status=medal?EchoRecords.medals[medal].name:current?"目前關卡":"可遊玩";
         if(medal)row.dataset.medal=medal;
         row.append(element("b","op-number",String(l.id).padStart(2,"0")),copy,element("small",null,status));list.append(row);
@@ -703,6 +729,8 @@
     }else if(mode==="guide"){
       para("俯視及等角視角，左鍵點守衛或血條。按 F 或點「輔助發球」會追擊上次命中的守衛，或選最近的可攻擊目標。每次按一下發一球。");
       para("背後及第一人稱視角用中央準星，瞄準後按左鍵或 F。按住 Alt 可點選機關或「輔助發球」，Esc 暫停。每球間隔 0.5 秒，連發三球後冷卻 1.5 秒，停一秒可重置連發。");
+      para("迎球前 0.2 秒跳躍、翻滾或反彈可觸發完美防守。完美翻滾能提早再次使用，完美反彈有雙倍威力。按 Q 消耗 3 格能量，以怒吼打斷蓄力。按 G 消耗 6 格能量，變大並震開附近守衛。");
+      para("1.8 秒內再次命中可連擊。連中 3 次補能量，4 次縮短冷卻，5 次強化下一球，8 次進入 3 秒爆發。");
       para("按住右鍵拖動可環顧，放開後鏡頭回位。戰鬥中空白鍵跳躍、Z 翻滾、X 反彈。紅框表示已瞄準，綠色閃光表示命中，發球按鈕的藍條顯示冷卻。準星變黃時，可等待護盾倒數或換目標。紫色泡泡會短暫減速。");
       para("每輪有 60 秒。W 前進，S 後退，A、D 側移。方向鍵和手機搖桿也可移動。探索時按 R 倒帶，戰鬥中按 R 或點「重試」會先暫停確認，保留分身。");
       if((sim.status==="ready"?previewId:sim.level.id)===7){
@@ -756,9 +784,9 @@
         if(sim.quizEnabled)polyuCompleted.add(sim.level.id);
         saveProgress(next?.id??sim.level.id);
       }
-      if(completed.size===levels.length)para("七座站點已全部打通，可以重玩各關挑戰金章。");
+      if(modeClears().size===levels.length)para("七座站點已全部打通，可以重玩各關挑戰金章。");
       else if(next)para("下一關是第 "+next.id+" 關「"+next.title+"」。");
-      else para("已完成 "+completed.size+" / "+levels.length+" 關。返回首頁可挑戰其他關卡。");
+      else para("已完成 "+modeClears().size+" / "+levels.length+" 關。返回首頁可挑戰其他關卡。");
       EchoRecordsUI.result(b,receipt);
       if(sim.level.id===1&&!receipt.vent){
         view.ventUnlocked=true;
@@ -821,7 +849,7 @@
       bar.classList.toggle("guarded",b.guard>0);
       bar.classList.toggle("struck",b.flash>0);
       bar.firstElementChild.style.setProperty("--hp",b.hp/b.max*100+"%");
-      text(bar.lastElementChild,b.guard>0?"盾 "+(Math.ceil(b.guard*10)/10).toFixed(1)+"s":b.hp+"/"+b.max);
+      text(bar.lastElementChild,b.guard>0?(b.covered?"掩護 ":"盾 ")+(Math.ceil(b.guard*10)/10).toFixed(1)+"s":b.hp+"/"+b.max);
       bar.style.cssText="left:"+box.x+"px;top:"+box.y+"px;width:"+box.w+"px;height:"+box.h+"px";
     }
     for(const [i,hit] of hits.entries()){
@@ -839,19 +867,30 @@
   }
   function yardHUD(playing){
     paintGuards(playing);
+    const result=$("#fh-impact"),victory=$("#fh-victory");
     const y=sim.yard,panel=$("#yard-hud"),live=!!y?.running&&(playing||sim.status==="paused");
     if(live&&!shell.classList.contains("in-yard"))fold();
     shell.classList.toggle("in-yard",live);
     $("#yard-retry").hidden=!live||!!watch;
     shell.classList.toggle("escorting",live&&sim.route?.action==="shelf");
     panel.hidden=!live;
+    victory.hidden=!playing||y?.victory==null||sim.time-y.victory>1;
+    result.hidden=!playing||!y||sim.time-y.flashAt>.54||!victory.hidden;
+    if(!result.hidden){
+      const message="PERFECT!　"+({jump:"完美跳躍",roll:"翻滾加速",reflect:"雙倍反彈"})[y.defense];
+      if(result.textContent!==message)result.textContent=message;
+    }
     if(!live)return;
     const t=sim.time;
     const marker=$("#yard-bearing"),bearing=view.perspective?view.follow.warning(sim):null;
     marker.hidden=bearing===null;
     if(bearing!==null){
       marker.style.setProperty("--turn",bearing+"rad");
-      marker.dataset.side=Math.abs(bearing)>2.77?"back":bearing>0?"right":"left";
+      const side=Math.abs(bearing)>2.77?"back":bearing>0?"right":"left";
+      if(marker.dataset.side!==side){
+        marker.dataset.side=side;
+        marker.lastChild.textContent=side==="back"?"後方來球":side==="right"?"右側來球":"左側來球";
+      }
     }
     const write=(selector,value)=>{const item=$(selector);if(item.textContent!==value)item.textContent=value;};
     const armor=$("#fh-armor");armor.max=Math.max(1,y.total);armor.value=y.remaining;
@@ -860,11 +899,12 @@
     panel.classList.toggle("absorbed",t-y.hurt<.25&&y.absorbed);
     panel.classList.toggle("reflect",y.until.reflect>t||sim.player.giant);
     write("#yard-phase",sim.level.id===1?"擊退吊車守衛":y.title);
-    write("#yard-clock","耐久 "+y.remaining+"/"+y.total);
+    write("#yard-clock","守衛總耐久 "+y.remaining+"/"+y.total);
     write("#yard-count","擊退 "+y.defeated+"/"+y.roster.count+" 台");
     $("#yard-opening").hidden=y.preparation<=0||!!watch;
     if(y.preparation>0)write("#yard-opening","可先發球 · 守衛 "+y.preparation.toFixed(1)+" 秒後反擊");
-    write("#yard-heat",sim.hot?"正在冷卻 · 留意來球":
+    write("#yard-heat",view.perspective&&!coarse.matches?"準星發球　左鍵 / F":y.until.fury>t?"爆發 · 雙倍威力 "+(y.until.fury-t).toFixed(1)+"s":
+      y.comboPower?"下一球 · 雙倍威力":sim.hot?"正在冷卻 · 留意來球":
       sim.burst===2?"再發一球，冷卻 1.5 秒":"連發 3 球後冷卻 1.5 秒");
     panel.dataset.ready=String(y.preparation>0);
     write("#yard-health","♥".repeat(y.health)+"♡".repeat(5-y.health));
@@ -874,13 +914,30 @@
     $("#yard-return").hidden=!away||!!watch;
     const status=sim.level.id===5?"艙壓 "+Math.round(sim.charge*100)+"% · 清場後回 C":
       sim.level.id===6?(sim.phase===2?"同步完成 · 清場後回 E":sim.phase===1?"第一拍已鎖定":"第 4 圈同步 · 清場後回 E"):"";
-    write("#yard-aim",watch?"機器人示範":EchoLoopUI.aimText(coarse.matches,view.perspective,reticle.dataset.aim));
-    const incoming=y.enemies.some(b=>b.tele&&!b.echo)||y.orbs.some(o=>!o.reflected&&!o.echo&&Math.hypot(o.x-sim.player.x,o.z-sim.player.z)<2.3);
+    // Assisted fire picks a target. In a shoulder lens F instead fires through the reticle.
+    const aim=$("#yard-aim");
+    const aimed=sim.shots.some(s=>s.applied);
+    aim.hidden=!!watch||aimed&&reticle.dataset.aim!=="wait";
+    if(!aim.hidden)write("#yard-aim",EchoLoopUI.aimText(coarse.matches,view.perspective,reticle.dataset.aim));
+    const incoming=y.enemies.some(b=>b.tele&&!b.echo)||y.orbs.some(o=>{
+      const x=sim.player.x-o.x,z=sim.player.z-o.z;
+      return !o.reflected&&!o.echo&&x*o.dx+z*o.dz>0&&Math.hypot(x,z)<(y.boss?4.5:3.3);
+    });
     const warning=y.until.reflect>t?"反彈護罩生效":coarse.matches?"來球！跳躍或反彈":
       y.ready.reflect>t?"來球！空格跳躍":"來球！按 X 反彈或空格跳躍";
-    panel.dataset.danger=String(incoming);
+    const zone=y.dangerZone&&Math.hypot(sim.player.x-y.dangerZone.x,sim.player.z-y.dangerZone.z)<y.dangerZone.radius+.18;
+    const threat=$("#fh-threat");
+    // The opening buffer ends on launch. Show the warning during the wind-up,
+    // while there is still time to react to the first shot.
+    const imminent=!watch&&(zone||incoming);
+    threat.hidden=!imminent;
+    if(imminent){
+      const side=bearing==null?"":Math.abs(bearing)>2.77?"後方 · ":bearing>0?"右側 · ":"左側 · ";
+      write("#fh-threat",zone?"離開地面紅圈！":side+warning);
+    }
+    panel.dataset.danger=String(!!imminent);
     write("#yard-alert",t<y.until.blocked?"擊退全部守衛才能離開":
-      y.preparation>0?"":incoming?warning:t-y.hurt<.7&&y.absorbed?"護盾已擋下來球":y.stolen>0?"反擊紫色機器人！":
+      y.preparation>0?"":y.weakUntil>t?"弱點暴露 · 立即反擊":t-y.hurt<.7&&y.absorbed?"護盾已擋下來球":y.stolen>0?"反擊紫色機器人！":
       t<y.untilNotice&&y.notice!==sim.level.receiver?.prompt?y.notice:sim.player.giant?"超級形態  "+Math.ceil(y.until.super-t)+" s":
       status&&(sim.hot||sim.level.id===6&&sim.phase===0)?status:"");
     for(const b of yardButtons){
@@ -888,6 +945,9 @@
       b.hidden=key==="super"&&y.total<6||key==="roar"&&y.total<3;
       b.disabled=watch||y.ready[key]>t||cost>y.energy||key==="super"&&sim.player.giant;
       b.dataset.lit=String(y.until[key]>t||!!cost&&cost<=y.energy);
+      const remaining=Math.max(0,(y.ready[key]||0)-t);
+      if(remaining)b.dataset.cooldown=remaining.toFixed(1)+"s";
+      else if(b.hasAttribute("data-cooldown"))delete b.dataset.cooldown;
       b.title=key==="roar"?"消耗三格能量，震暈附近的機器人":key==="super"?"消耗六格能量，變大並獲得護盾":y.ready[key]>t?"冷卻 "+(y.ready[key]-t).toFixed(1)+" 秒":b.textContent;
     }
   }
@@ -906,14 +966,15 @@
       if(!reduced.matches&&coarse.matches)window.navigator?.vibrate?.(15);
     }
     const flow=!!sim.level.car,chain=$("#flow-chain");
-    chain.hidden=!id||!flow||!sim.chain;
+    chain.hidden=!id||sim.chain<2;
     if(!chain.hidden){
-      const line="連擊 ×"+sim.chain+"　"+sim.stylePoints+" 分";
+      const perk=({3:"能量 +1",4:"加快發球",5:"強化泡泡",8:"爆發"})[sim.chain];
+      const line="連擊 ×"+sim.chain+(perk?"　"+perk:flow?"　"+sim.stylePoints+" 分":"");
       if(chain.textContent!==line)chain.textContent=line;
       chain.style.setProperty("--left",Math.max(0,1-(sim.time-sim.lastHit)/1.8)*100+"%");
     }
     const reward=$("#flow-points"),age=sim.time-sim.lastHit;
-    reward.hidden=!id||!flow||!sim.combo||age>.59;
+    reward.hidden=!id||!flow||!sim.combo||age>.59||!sim.shots.at(-1)?.applied||Math.abs(sim.lastHit-sim.shots.at(-1).land)>.04;
     if(!reward.hidden){
       const hit=sim.shots.at(-1),b=hit.end,p=view.project(b.x,b.y,b.z);
       reward.hidden=!hit.hit||p.z>1||p.z< -1||p.x<0||p.y<0||p.x>view.w||p.y>view.h;
@@ -931,14 +992,23 @@
     if(!id)return;
     const gauge=sim.hot?"red":sim.burst===2?"amber":sim.shots.at(-1)?.burst===3&&sim.time-sim.shots.at(-1).at<1.92?"blue":"green";
     shell.dataset.heat=gauge;
-    const text=sim.hot?"冷卻 "+sim.recovery.toFixed(1)+" s":"輔助發球 · "+(coarse.matches?"":"餘 ")+(3-sim.burst)+" 球";
+    const directAim=view.perspective&&!coarse.matches;
+    const text=sim.hot?"冷卻 "+sim.recovery.toFixed(1)+" s":"輔助發球";
+    for(const [i,dot] of $$(".fh-charges i").entries())dot.toggleAttribute("data-full",i<3-sim.burst);
+    const accessible=text+"，餘 "+(3-sim.burst)+" 球";
+    if(fire.getAttribute("aria-label")!==accessible)fire.setAttribute("aria-label",accessible);
     const label=fire.querySelector("span");
     if(label.textContent!==text)label.textContent=text;
-    fire.lastElementChild.hidden=view.perspective;
+    const shortcut=fire.querySelector("kbd");
+    shortcut.hidden=coarse.matches;
+    const keysHint=directAim?"Alt 點選":"F";
+    if(shortcut.textContent!==keysHint)shortcut.textContent=keysHint;
+    const panel=$("#yard-hud"),input=coarse.matches?"touch":directAim?"aim":"point";
+    if(panel.dataset.input!==input)panel.dataset.input=input;
     fire.classList.toggle("charging",sim.charging);
     fire.classList.toggle("fired",!!log&&sim.time<log.until-.52);
     fire.disabled=sim.charging;
-    $("#fh-reload").value=1-sim.recovery/(sim.hot?1.5:.5);
+    $("#fh-reload").value=1-sim.recovery/(sim.shots.at(-1)?.cooldown??(sim.hot?1.5:.5));
     fire.title="優先追擊上次命中的守衛，或自動選擇最近的可攻擊目標。";
     if($("#yard-hud").dataset.danger==="true"&&!sim.yard.preparation||sim.hot)return;
     const last=sim.shots.at(-1),manual=sim.shots.filter(ball=>ball.id==="yard");
@@ -1037,7 +1107,16 @@
     if($("#clock").textContent!==time)$("#clock").textContent=time;
     $("#clock").classList.toggle("urgent",playing&&sim.time>=50);
     const progress=(sim.time/EchoSim.DURATION*100).toFixed(2)+"%";$("#progress").style.width=progress;$("#head").style.left=progress;
-    machineHUD();relayHUD(playing);teach(playing);loopGuide(playing);
+    const badge=$("#fh-quiz");
+    badge.hidden=!sim.quizEnabled;
+    if(!badge.hidden){
+      const msg="PolyU　"+sim.quizPassed.size+"/2";
+      if(badge.textContent!==msg)badge.textContent=msg;
+    }
+    machineHUD();relayHUD(playing);teach(playing);
+    // The action is pending until the answer is confirmed. Keep the same
+    // objective behind the sheet even when the player is holding a switch.
+    if(state!=="question")loopGuide(playing);
     const risk=$("#fh-warning");risk.hidden=sim.exposure<.04||!playing;risk.querySelector("progress").value=sim.exposure;
     const here=sim.near(),near=here==="vent"&&!view.ventVisible()?null:here,ctx=$("#fh-context");
     const assist=playing&&!near&&!here&&!sim.route&&!sim.yard.running&&sim.nearbyStation();
@@ -1080,7 +1159,7 @@
       for(const li of $$("#objectives li")){
         const id=li.dataset.task;li.classList.toggle("done",!!done(id));li.classList.toggle("current",!done(id)&&id===task);
       }
-      if($(".fh-brief").dataset.guided!=="true"){
+      if(state!=="question"&&$(".fh-brief").dataset.guided!=="true"){
         const tasks=$$("#objectives li");
         const active=tasks.find(el=>el.classList.contains("current"))||tasks.find(el=>!el.classList.contains("done"))||tasks.at(-1);
         directive(active?.lastElementChild.textContent||sim.level.title,sim.level.short,(tasks.indexOf(active)+1)+" / "+tasks.length);
@@ -1137,8 +1216,12 @@
         if(sim!==watch.game)watchMission();
       }else accumulator=0;
     }else if(!modal.open&&!document.hidden){
-      if(!reduced.matches || sim.status==="playing")fxTime+=delta;
-      accumulator+=delta;
+      // Scale only the accumulator, keeping one fixed timeline for player, guards and tapes.
+      const slow=sim.status==="playing"&&!reduced.matches&&
+        (sim.time-sim.yard.flashAt<.15||sim.time-sim.yard.victory<.32);
+      const elapsed=delta*(slow?.52:1);
+      if(!reduced.matches || sim.status==="playing")fxTime+=elapsed;
+      accumulator+=elapsed;
       const v=movement();
       while(accumulator>=EchoSim.STEP){
         const extra=!v.x&&!v.z&&(keys.has("KeyT")||holdingWait)?Math.min(3,sim.waitSteps):0;

@@ -22,7 +22,7 @@ const ranked=`WITH ranked AS (
   FROM scores WHERE level=? AND mode=?
 )`;
 // Keep the original depot results as a read-only board. No rank crosses rulesets.
-const boardKey=(level,mode,legacy=false)=>legacy===true?mode:(legacy==="relay"?"relay-":legacy==="bridge"?"bridge-":legacy==="yard"?"yard-":"guard-")+mode;
+const boardKey=(level,mode,legacy=false)=>legacy===true?mode:(legacy==="relay"?"relay-":legacy==="bridge"?"bridge-":legacy==="yard"?"yard-":legacy==="guard"?"guard-":"counter-")+mode;
 async function standings(db,level,mode,player,pace=null,legacy=false){
   const key=boardKey(level,mode,legacy);
   const top=db.prepare(ranked+`
@@ -52,7 +52,7 @@ async function api(request,env,url){
       pace={ticks,retries};
     }
     const legacy=url.searchParams.get("legacy");
-    return standings(env.DB,level,mode,player,pace,legacy==="4"?"yard":legacy==="3"?"bridge":legacy==="2"?"relay":legacy==="1");
+    return standings(env.DB,level,mode,player,pace,legacy==="5"?"guard":legacy==="4"?"yard":legacy==="3"?"bridge":legacy==="2"?"relay":legacy==="1");
   }
   if(url.pathname!=="/api/scores"||request.method!=="POST")return json({error:"not-found"},404);
   if(!player)return json({error:"sign-in"},401);

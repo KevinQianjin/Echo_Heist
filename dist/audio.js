@@ -125,7 +125,9 @@
         Math.abs((game.time-this.voice.gameTime)-(this.context.currentTime-this.voice.startedAt))>.32;
       const reset=this.game!==game||this.round!==game.round||game.time+.001<this.time||orbitDrift;
       const fighting=!!game.yard?.running&&mode==="play";
-      const changed=mode!==this.mode||this.battle!==fighting;
+      const arrangement=fighting?(game.yard.phase||0):0;
+      const changed=mode!==this.mode||this.battle!==fighting||arrangement!==this.arrangement;
+      this.arrangement=arrangement;
       this.battle=fighting;
       this.game=game;this.round=game.round;this.level=game.level.id;this.time=game.time;this.mode=mode;
       if(game.isPort&&this.voice&&this.awake&&mode==="play"){
@@ -158,19 +160,21 @@
     syncRhythm(){
       const c=this.context,now=c.currentTime;
       const live=this.wantsScore()&&this.battle;
-      if(this.rhythm&&(!live||this.rhythm.game!==this.game||this.rhythm.round!==this.round)){
+      if(this.rhythm&&(!live||this.rhythm.arrangement!==this.arrangement||this.rhythm.game!==this.game||this.rhythm.round!==this.round)){
         const {source,gain}=this.rhythm;this.rhythm=null;
         ramp(gain.gain,0,now,.34);source.stop(now+.36);
       }
       if(!live||this.rhythm)return;
       const sr=c.sampleRate,beat=60/tracks[this.level-1].bpm;
       this.beats??=new Map();
-      let buffer=this.beats.get(this.level);
+      const beatKey=this.level+"-"+this.arrangement;
+      let buffer=this.beats.get(beatKey);
       if(!buffer){
         buffer=c.createBuffer(1,Math.round(8*sr*beat),sr);
         const out=buffer.getChannelData(0);
         for(let j=0;j<32;j++){
-          const kick=[0,6,8,14].includes(j%16),snare=j%8===4;
+          const kick=[0,6,8,14].includes(j%16)||this.arrangement===3&&j%4===0,snare=j%8===4;
+          const bass=[110,146.83,130.81,164.81][Math.floor(j/8)];
           const start=Math.round(j*sr*beat/4);
           let prior=0;
           for(let i=0;i<sr*.28&&start+i<out.length;i++){
@@ -178,17 +182,20 @@
             let sample=(noise-prior)*Math.exp(-t*56)*(j%4===2?.075:.023);
             if(kick)sample+=.37*Math.sin(6.283*(53*t+1.04*(1-Math.exp(-48*t))))*Math.exp(-t*16);
             if(snare)sample+=(.13*noise+.075*Math.sin(1101*t))*Math.exp(-t*23);
+            if(this.arrangement>=2&&j%(this.arrangement===3?2:4)===0){
+              sample+=.16*Math.sin(6.283*bass*t)*Math.exp(-t*11)+.07*noise*Math.exp(-t*70);
+            }
             out[start+i]+=sample*Math.min(1,t*580);prior=noise;
           }
         }
-        this.beats.set(this.level,buffer);
+        this.beats.set(beatKey,buffer);
       }
       const source=c.createBufferSource(),gain=c.createGain();
       source.buffer=buffer;source.loop=true;source.connect(gain);gain.connect(this.musicBus);
       gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(.82,now+.4);
       source.onended=()=>{source.disconnect();gain.disconnect();};
       source.start(now,this.time%buffer.duration);
-      this.rhythm={source,gain,game:this.game,round:this.round};
+      this.rhythm={source,gain,game:this.game,round:this.round,arrangement:this.arrangement};
     }
     syncRain(){
       const c=this.context,now=c.currentTime;
@@ -410,7 +417,12 @@
         case "hurt":tone(275,92,.18,.116,"triangle");hiss(2300,315,.15,.066);break;
         case "roar":tone(161,433,.24,.11,"triangle");tone(293,140,.4,.11,"sine",.12);hiss(900,140,.33,.08);break;
         case "finishYard":chime([659,784,988,1318],.069,.086);break;
-        case "chain":chime([988,1318.51],.039,.075);break;
+        case "perfect":tone(135,48,.28,.18);chime([740,1108,1480],.042,.105);break;
+        case "kingWin":tone(164,82,.52,.17);chime([392,494,587,784,988,1174,1568],.123,.125);break;
+        case "chain":{
+          const f=660*2**(Math.min(8,this.game?.chain||2)/8);
+          chime([f,f*1.5],.039,.075);break;
+        }
         case "surgeLane":hiss(880,3600,.23,.085);chime([659,988,1318,1976],.055,.078);break;
         case "relay": hiss(3250,1740,.12,.10);chime([660,988,660],.075,.1);break;
         case "airlock": hiss(2600,410,.58,.24);tone(130,62,.26,.15,"triangle",.23);break;
@@ -457,7 +469,7 @@
       const gates=(g.gateOpen||[g.door]).reduce((mask,v,i)=>mask|(v>=.77?1<<i:0),0);
       const lasers=id===3?g.level.beams.reduce((mask,b,i)=>mask|(EchoCampaign.pulse(g.time,b.offset).warning&&Math.abs(g.player.x-b.x)<4.5?1<<i:0),0):0;
       const now={mission:g,state:g.status,time:g.time,round:g.round,x:g.player.x,z:g.player.z,pads,gates,lasers,
-        yard:g.yard?.sound,hot:g.hot,cargo:g.cargo,launch:g.launch,impact:g.impact,paired:g.paired,boost:g.boost,window:g.shotTarget,
+        streak:g.chain,yard:g.yard?.sound,hot:g.hot,cargo:g.cargo,launch:g.launch,impact:g.impact,paired:g.paired,boost:g.boost,window:g.shotTarget,
         cable:Math.floor(g.liftY/.56),lifting:g.liftY>.03,docked:id===1?g.liftY===EchoSim.H:id===7&&g.liftY===g.level.upper,powerLoss:g.powerGap>0,
         ready:id===2?g.pressurized:id===3&&g.charge>=.98,
         vent:g.ventTime>0,phase:g.phase,pressure:id===5&&g.phase===1&&g.charge>=.58&&g.charge<=.76,
@@ -484,11 +496,11 @@
       if(now.window&&!prev.window&&id>=5)mix.effect("first");
       if(now.launch&&now.launch!==prev.launch)mix.effect("portPulse",g.shots.includes(now.launch)?0:-.68);
       if(now.yard&&now.yard!==prev.yard)mix.effect(now.yard.name,now.yard.pan);
+      if(now.streak>1&&now.streak>prev.streak)mix.effect("chain");
       if(now.hot&&!prev.hot)mix.effect("overheat");
       if(prev.hot&&!now.hot&&g.shotTarget)mix.effect("charge");
       if(id===7){
         if(now.boost&&!prev.boost)mix.effect("surgeLane");
-        if(g.chain>1&&now.impact!==prev.impact&&g.shots.includes(now.impact)&&now.impact.hit)mix.effect("chain");
         if(now.paired&&!prev.paired)mix.effect("relay");
         if(now.docked&&!prev.docked)mix.effect("dock");
         if(now.powerLoss&&!prev.powerLoss)mix.effect("warning");

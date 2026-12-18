@@ -37,6 +37,7 @@
     reset() {
       this.quizPassed=new Set();this.pendingQuiz=null;this.resumeAfterQuiz=null;this.quizAttempts=0;this.quizCorrect=0;
       this.stats={tags:0,returns:0,echoHits:0,decoys:0};
+      this.battle={best:0,perfectReflect:false,untouched:false,king:false};
       this.retaking=null;
       this.tapes=[]; this.round=1; this.misses=0; this.nextId=1; this.totalTime=0; this.catches=0;
       this.historyFlags={crane:false,lock:false}; this.serial=0; this.message="";
@@ -51,6 +52,7 @@
       this.drone=patrolAt(0); this.decoy=false; this.frames=[frame(this.player)];
       this.flags={crane:false,lock:false}; this.status="playing";
       this.yard=this.level?new EchoYard.Yard():null;
+      this.combo=0;this.lastHit=-10;
       this.shots=[];this.lit={};this.pendingRewind=false;this.cheerUntil=0;
       this.launch=null;this.impact=null;
       this.echoShots=this.tapes.flatMap(t=>t.shots||[]).sort((a,b)=>a.at-b.at);
@@ -72,9 +74,11 @@
       return null;
     }
     // A shared simulation clock caps clicks, assisted shots, replays and the pilot.
+    get chain(){return this.time-this.lastHit<1.8?this.combo:0;}
+    onBalloonMiss(){this.combo=0;}
     get recovery(){
       const shot=this.shots.at(-1);
-      return shot?Math.max(0,shot.at+(shot.burst===3?1.5:.5)-this.time):0;
+      return shot?Math.max(0,shot.at+(shot.cooldown??(shot.burst===3?1.5:.5))-this.time):0;
     }
     get charging(){return this.recovery>1e-7;}
     get hot(){return this.charging&&this.shots.at(-1).burst===3;}

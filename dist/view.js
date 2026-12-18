@@ -39,7 +39,8 @@
     static portrait(canvas,id){
       const {fixed,live}=buildWarehouse(null,id);
       const renderer=new SoftwareView(canvas,fixed,live);
-      const camera=new T.OrthographicCamera(-.74,.74,1.07,-1.07,.1,12);
+      const margin=id==="mint"?1.21:1;
+      const camera=new T.OrthographicCamera(-.74*margin,.74*margin,1.07*margin,-1.07*margin,.1,12);
       camera.position.set(0,1.28,5);camera.lookAt(0,.91,0);camera.updateMatrixWorld();
       renderer.resize(196,282);renderer.draw(camera);
     }
@@ -224,7 +225,7 @@
     // A bar is also a target on map cameras. Lay it out once for both rendering
     // and hit testing, without covering a neighbouring robot's centre.
     layoutGuardBars(){
-      const bars=this.guardBoxes=[];
+      const bars=this.guardBoxes=[],panels=this.fieldBounds?.()||[];
       const w=this.w<=740?66:84,h=this.w<=740?20:22;
       const positions=this.game.yard.enemies.filter(b=>this.canSeeGuard(b)).map(bot=>{
         const {x,y}=this.project(bot.x,bot.y,bot.z);
@@ -234,13 +235,17 @@
       });
       for(const p of positions.sort((a,b)=>a.y-b.y)){
         const x=EchoSim.clamp(p.x,w/2+2,this.w-w/2-2);
-        let y=EchoSim.clamp(p.top,h/2+4,this.h-h/2-4);
-        if(!this.perspective){
-          for(let i=0;i<8;i++){
-            if(!bars.some(q=>Math.abs(q.x-x)<w+3&&Math.abs(q.y-y)<h+2)&&
-               !positions.some(q=>Math.abs(q.x-x)<w/2+10&&Math.abs(q.y-y)<h/2+13))break;
-            y-=h+3;
-            if(y<h/2+4)y=p.y+30+h/2;
+        // Look both above and below a cluster. Never wrap back to an occupied
+        // slot when the top of the scene is reserved for the clock or controls.
+        const minY=h/2+4,maxY=this.h-minY;
+        let y=EchoSim.clamp(p.top,minY,maxY);
+        const blocked=cy=>bars.some(q=>Math.abs(q.x-x)<w+3&&Math.abs(q.y-cy)<h+2)||
+          !this.perspective&&positions.some(q=>Math.abs(q.x-x)<w/2+10&&Math.abs(q.y-cy)<h/2+13)||
+          panels.some(q=>x+w/2>q.left&&x-w/2<q.right&&cy+h/2>q.top&&cy-h/2<q.bottom);
+        if(blocked(y)){
+          for(let d=h+3;d<this.h;d+=h+3){
+            if(y-d>=minY&&!blocked(y-d)){y-=d;break;}
+            if(y+d<=maxY&&!blocked(y+d)){y+=d;break;}
           }
         }
         bars.push({bot:p.bot,x,y,w,h});
@@ -385,7 +390,13 @@
       const panels=this.fieldBounds?.()||[];
       if(this.perspective){
         this.you.hidden=true;
-        this.follow.markers(g,this.markerEls,panels,!!this.ventUnlocked);
+        // B stays clickable to resume the escort, clear of the guards' faces.
+        const occupied=g.level.car&&g.yard.running?g.yard.enemies.filter(b=>this.canSeeGuard(b)).map(b=>{
+          const {x,y}=this.project(b.x,b.y,b.z);
+          const r=Math.abs(y-this.project(b.x,b.y+(b.role===5?1.4:.79),b.z).y);
+          return {left:x-r,right:x+r,top:y-r-21,bottom:y+r};
+        }):[];
+        this.follow.markers(g,this.markerEls,panels.concat(occupied),!!this.ventUnlocked);
         return;
       }
       for(const [i,e] of (this.markerEls||[]).entries()){
