@@ -43,8 +43,7 @@
     }
     get returnStation(){return null;}
     showMarker(id){
-      if(this.yard.running)return false;
-      return id===this.goal();
+      return !this.yard.running&&id===this.goal();
     }
     // The player's last step may have just entered a pad, before next tick's
     // mechanism pass. E, R, timeout and point-and-click use the same contact.
@@ -153,13 +152,27 @@
         const note=this.near()!=="hub"?"到 C，等兩個分身同步":this.charge?"保持站位，準備迎戰":"留在 C 等待 A、B 分身";
         return {title,note,progress:this.charge};
       }
-      if(l.dial&&!this.latched)return {title:"日晷 · "+(this.aligned?"光束重合":(3.5-this.time%5).toFixed(1)+" 秒後重合"),note:this.autoDial?"留在 C，重合時自動開門":this.aligned?"在 C 按 E 或點 C 對準":"點 C 自動對準，或等青光時按 E",progress:this.time%5/5,tone:this.aligned?"safe":""};
+      if(l.dial&&!this.latched)return {title:"日晷 · "+(this.aligned?"光束重合":(3.5-this.time%5).toFixed(1)+" 秒後重合"),note:this.autoDial?"留在 C，重合時自動開門":mobile?"點 C，重合時自動開門":this.aligned?"在 C 按 E 或點 C 對準":"點 C 自動對準，或等青光時按 E",progress:this.time%5/5,tone:this.aligned?"safe":""};
       const timed=this.timer>0;
       return {title:(timed?"倒數 "+this.timer.toFixed(1)+" 秒":"守衛已清除"),note:"前往 "+label+(id==="goal"?"，自動收取":id==="hub"?" 啟動水橋":id==="d"?"，再到 E":" 完成合成"),tone:timed&&this.timer<3?"warn":"safe",progress:timed?this.timer/l.window:null};
     }
     readout(){
-      const hint=this.instructions();
-      return {label:this.level.district,value:this.yard.running?"守衛戰":this.latched?"已開門":this.pair?"同步":this.tapes.length+" / 2",fill:hint.progress??(this.pair?1:this.tapes.length/2),detail:hint.note};
+      const l=this.level,track=this.track;
+      let value,detail,fill;
+      if(track){
+        value=this.tapes.length+" / 2";fill=this.tapes.length/2;
+        const path=role=>l.tracks[role].map(k=>k.toUpperCase()).join(" → ")+(this.hasOtherRole(role)?" ✓":"");
+        detail="分身路線　"+path("a")+"　／　"+path("b");
+      }else if(!this.yard.done){
+        value=this.yard.running?"守衛戰":"同步";fill=this.charge;
+        detail="A "+(this.active("a")?"已就位":"移動中")+"　B "+(this.active("b")?"已就位":"移動中");
+      }else{
+        value=this.latched?"已開門":l.dial?"校準中":l.pieces?this.part+" / 2":"待啟動";
+        fill=this.timer>0?this.timer/l.window:this.latched?1:l.dial?this.time%5/5:this.part/2;
+        detail=l.window?"限時 "+l.window+" 秒，錯過可回 "+(l.final?"D":"C")+" 再試":
+          l.dial?"每 5 秒重合一次，青色區持續 1.5 秒":l.pieces?"底稿 D → 合版 E → 藍圖":"三鐘共鳴，東門已解鎖";
+      }
+      return {label:l.district,value,fill,detail};
     }
   }
   for(const site of sites){

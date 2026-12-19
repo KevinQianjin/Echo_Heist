@@ -43,6 +43,8 @@ test("a pad without its scanner never consumes a tape, even at timeout",()=>{
   go("a");attempt.act("rewind");
   assert.equal(g.tapes.length,0);
   assert.equal(g.goal(),"p");
+  assert.match(g.readout().detail,/P → A.*Q → B/);
+  assert.notEqual(g.readout().detail,g.instructions().note);
   assert.deepEqual(g.level.marks.filter(m=>g.showMarker(m.id)).map(m=>m.id),["p"]);
   assert.ok(EchoLoopUI.approach(g,true).title.includes("描線"));
   until(()=>g.status==="review");

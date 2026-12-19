@@ -1123,7 +1123,8 @@
       }));
     }
     const next=(sim.level.id===6||sim.level.campus)&&sim.nextStation;
-    const shortcut=next&&!touchMode&&sim.near()!==next?" · N 前往 "+(sim.level.campus?sim.level.labels[next]:next==="goal"?"E":next.toUpperCase()):"";
+    const shortcut=next&&!touchMode&&sim.near()!==next?
+      (sim.level.campus?" · N 帶路":" · N 前往 "+(next==="goal"?"E":next.toUpperCase())):"";
     const heading=steps?steps[index]:title;
     const detail=note&&note!==heading?note:steps?title:"";
     directive(heading,detail+shortcut,steps?(index+1)+" / "+steps.length:"");
