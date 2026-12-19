@@ -3,8 +3,8 @@
   "use strict";
   const {clamp}=EchoSim;
   const T=THREE;
-  const bearings=[0,-.13,.90,.89,1.02,.84,1.33,.89];
-  const portrait=[0,-.58,.46,.36,1.06,.39,.74,.46];
+  const bearings=[0,-.13,.90,.89,1.02,.84,1.33,.89,1.43,1.44,1.48,1.47,1.45];
+  const portrait=[0,-.58,.46,.36,1.06,.39,.74,.46,1.22,1.22,1.22,1.22,1.22];
   const home=.89,chaseTilt=.185;
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
   const course=(g,first)=>g.released?1.38:g.hasOperator?1.47:first?.48:.32;
@@ -546,7 +546,8 @@
       const markers=game.level.marks.map((mark,i)=>({mark,el:buttons[i]}));
       markers.sort((a,b)=>Number(b.mark.id===goal)-Number(a.mark.id===goal));
       for(const {mark,el} of markers){
-        if(mark.id==="vent"&&!this.ventVisible(game,ventUnlocked)||
+        if(game.level.campus&&!game.showMarker(mark.id)||
+           mark.id==="vent"&&!this.ventVisible(game,ventUnlocked)||
            game.level.id===1&&(mark.id==="lift"&&game.player.layer==="lift"||mark.id===game.player.use)){
           el.hidden=true;continue;
         }

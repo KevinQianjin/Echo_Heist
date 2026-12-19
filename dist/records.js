@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const {STEP}=EchoSim;
-  const limits=[[38,65],[23,42],[35,60],[28,48],[40,65],[40,65],[48,75]];
+  const limits=[[38,65],[23,42],[35,60],[28,48],[40,65],[40,65],[48,75],[31,54],[35,59],[39,64],[44,68],[50,80]];
   const originalStations=[1,2,3,4,5,6];
   const medals={bronze:{name:"銅章",order:1},silver:{name:"銀章",order:2},gold:{name:"金章",order:3}};
   const modes={classic:"普通",polyu:"PolyU"};
@@ -21,13 +21,16 @@
     {id:"perfectRelay",name:"完美行動",hint:"在轉運倉接通光橋，零失誤取得金章。"},
     {id:"bubbles",name:"泡泡守衛",hint:"一場轉運倉行動中擊破至少三名機器人並完成出庫。"},
     {id:"echoTag",name:"雙重奏",hint:"讓搬運分身也擊中機器人，完成核心交接。"},
-    {id:"allSeven",name:"香港全線",hint:"完成全部七關。"},
-    {id:"goldSeven",name:"七站全金",hint:"七關各取得一枚金章。"},
+    {id:"allSeven",name:"香港全線",hint:"完成城市篇七關。"},
+    {id:"goldSeven",name:"七站全金",hint:"城市篇七關各取得一枚金章。"},
     {id:"parry",name:"以球還球",hint:"迎球前 0.2 秒內開啟反彈護罩，並完成關卡。"},
     {id:"untouched",name:"毫髮無傷",hint:"通關前，至少一場守衛戰全程沒有損失生命或護盾。允許重試。"},
     {id:"eight",name:"勢不可擋",hint:"在一場戰鬥中打出八連擊並通關。"},
     {id:"king",name:"維港之星",hint:"擊敗泡泡王並完成第七關。"},
-    {id:"dragon",name:"奶龍特工",hint:"使用奶龍完成全部七關。"}
+    {id:"campus",name:"五校巡禮",hint:"完成校園篇五關。"},
+    {id:"campusGold",name:"一級榮譽",hint:"校園篇五關均取得金章。"},
+    {id:"all12",name:"全港連線",hint:"完成城市篇及校園篇全部十二關。"},
+    {id:"dragon",name:"奶龍特工",hint:"使用奶龍完成城市篇七關。"}
   ];
   const validLevel=id=>Number.isInteger(id)&&id>=1&&id<=limits.length;
   const freeSelection=true;
@@ -191,8 +194,14 @@
       if(originalStations.every(id=>completed.has(id)))found.add("campaign");
       if(originalStations.every(id=>this.highest(id,completed)==="gold"))found.add("goldSet");
       if(completed.has(7))found.add("courier");
-      if(EchoCampaign.levels.every(l=>completed.has(l.id)))found.add("allSeven");
-      if(EchoCampaign.levels.every(l=>this.highest(l.id,completed)==="gold"))found.add("goldSeven");
+      const schools=EchoCampaign.levels.filter(l=>l.campus);
+      if(schools.length===5&&schools.every(l=>completed.has(l.id))){
+        found.add("campus");
+        if(schools.every(l=>this.highest(l.id,completed)==="gold"))found.add("campusGold");
+        if(EchoCampaign.levels.every(l=>completed.has(l.id)))found.add("all12");
+      }
+      if(EchoCampaign.levels.slice(0,7).every(l=>completed.has(l.id)))found.add("allSeven");
+      if(EchoCampaign.levels.slice(0,7).every(l=>this.highest(l.id,completed)==="gold"))found.add("goldSeven");
       return found;
     }
     finish(attempt,completed,avatar){
@@ -209,7 +218,7 @@
       if(battle?.best>=8)earned.add("eight");
       if(battle?.king)earned.add("king");
       if(avatar==="nailong")this.write("dragon/"+level,true);
-      if(EchoCampaign.levels.every(l=>this.read("dragon/"+l.id)))earned.add("dragon");
+      if(EchoCampaign.levels.slice(0,7).every(l=>this.read("dragon/"+l.id)))earned.add("dragon");
       if(level===7){
         if(result.tags>=3)earned.add("bubbles");
         if(result.echoHits>0)earned.add("echoTag");

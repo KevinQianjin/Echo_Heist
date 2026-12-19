@@ -8,5 +8,10 @@ globalThis.EchoGuards=[
   {"cue":1.16,"drift":1,"rest":1},
   {"cue":1,"drift":1,"rest":0.78},
   {"cue":1.16,"drift":0.92,"rest":0.91},
-  {"cue":1.16,"drift":1,"rest":0.82}
+  {"cue":1.16,"drift":1,"rest":0.82},
+  {"cue":1,"drift":0.92,"rest":0.81},
+  {"cue":1,"drift":0.92,"rest":0.81},
+  {"cue":1,"drift":1.09,"rest":0.81},
+  {"cue":1,"drift":1.09,"rest":0.81},
+  {"cue":1.16,"drift":1,"rest":0.81}
 ];

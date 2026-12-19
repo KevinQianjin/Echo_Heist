@@ -12,7 +12,7 @@ function begin(id){
   return {g,attempt,step};
 }
 test("travel has no shot, guard or reticle target in any mission",()=>{
-  for(let level=1;level<=7;level++){
+  for(let level=1;level<=12;level++){
     const {g,attempt,step}=begin(level);
     for(let i=0;i<60;i++){
       assert.equal(g.shotTarget,null);
@@ -70,7 +70,7 @@ test("trying to leave a locked station keeps guards live, and a saved shot never
 });
 
 function reachLock(stage){
-  const id=Math.min(stage,7);
+  const id=stage>=9?stage-1:Math.min(stage,7);
   const run=begin(id),{g,attempt,step}=run;
   const pilot=new EchoPilot.Pilot(g,model.policies[id]);
   for(let tick=0;tick<2600&&!pilot.stalled;tick++){
@@ -80,12 +80,12 @@ function reachLock(stage){
   assert.fail("Could not reach encounter "+stage);
 }
 
-test("all seven sites confine movement, jumping, rolling, paths and both escort encounters",()=>{
+test("all twelve sites confine movement, jumping, rolling, paths and both escort encounters",()=>{
   const exits=[null,[-1,1],[-2.45,2.65],[-7.65,-3.18],[-1,0],[-1.7,0],[2.85,0],[-1.62,2],[-1.62,2]];
-  for(let stage=1;stage<=8;stage++){
+  for(let stage=1;stage<=13;stage++){
     const {g,attempt}=reachLock(stage),y=g.yard;
     const [left,right,north,south]=y.field;
-    const [x,z]=exits[stage];
+    const [x,z]=exits[stage]??[-8.5,0];
     const sample=()=>{
       assert.equal(g.status,"playing","encounter "+stage);
       assert.equal(g.shotTarget,"yard");
@@ -260,7 +260,7 @@ test("reflections and echoes can clear C and replay its carrier without creating
 });
 
 test("all trained routes face the intended formations at eight unseen control cadences",()=>{
-  for(let id=1;id<=7;id++){
+  for(let id=1;id<=12;id++){
     for(const [stride,delay] of [[2,7],[3,11],[4,3],[5,1],[2,1],[3,5],[4,10],[5,7]]){
       const {g,attempt,step}=begin(id);
       const pilot=new EchoPilot.Pilot(g,model.policies[id],{stride,delay});
@@ -275,10 +275,10 @@ test("all trained routes face the intended formations at eight unseen control ca
       }
       const label=[id,stride,delay].join("/");
       assert.equal(g.status,"won",label);
-      assert.equal(g.stats.tags,[0,1,2,2,3,4,5,9][id],label);
+      assert.equal(g.stats.tags,[0,1,2,2,3,4,5,9,5,5,6,6,6][id],label);
       assert.equal(g.shotTarget,null);
-      assert.deepEqual([...stages],id===7?[7,8]:[id]);
-      if(id===7)assert.ok(boss&&fast);
+      assert.deepEqual([...stages],id===7?[7,8]:[id>=8?id+1:id]);
+      if(id===7||id===12)assert.ok(boss&&fast);
       assert.deepEqual(EchoRecords.verify(attempt.proof()),attempt.result());
     }
   }

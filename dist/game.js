@@ -132,7 +132,7 @@
     if(!retry&&sim.status!=="ready")goHome();
     mouse.use(null);mouse.hold(false);resetInput();shell.inert=true;
     academy=EchoAcademy.open({mouse,mixer,book,avatar,lesson,software:!!view.soft,
-      nextName:(retry?"重試本輪 · 0":"前往 0")+returnId+" "+levels[returnId-1].title,
+      nextName:(retry?"重試本輪 · ":"前往 ")+String(returnId).padStart(2,"0")+" "+levels[returnId-1].title,
       exit(next){
         academy=null;shell.inert=false;last=performance.now();accumulator=0;
         if(retry&&next){
@@ -314,7 +314,7 @@
         const medal=modeMedal(l.id);
         const best=book.best(l.id,mode);
         return {id:l.id,title:l.title,district:l.district,english:l.english,short:l.short,
-          difficulty:[1,2,3,3,4,5,5][l.id-1],position:EchoCityMap.positions[l.id],
+          difficulty:[1,2,3,3,4,5,5,4,4,4,5,5][l.id-1],position:EchoCityMap.positions[l.id],
           medal:medal?EchoRecords.medals[medal].name:null,best:best?EchoRecords.duration(best.ticks):null};
       })
     });
@@ -531,7 +531,7 @@
     node:scene,
     move(dx,dy){
       if(sim.status==="playing"){
-        const slow=[0,.6,.68,.76,.8,.85,.94,.98][sim.level.id];
+        const slow=[0,.6,.68,.76,.8,.85,.94,.98][Math.min(7,sim.level.id)];
         view.follow.relative(dx,dy,sim.shotTarget?.68*(reticle.dataset.aim==="hit"?slow:1):1);
       }
     },
@@ -713,7 +713,7 @@
         EchoLoopUI.reviewTitle(sim)],
       cast:["CREW","選擇角色"],
       confirmRetry:["TIME SUSPENDED","重試本輪？"],
-      duel:["OPERATION 0"+sim.level.id+"  /  "+sim.level.title,"光球對戰"],
+      duel:["OPERATION "+String(sim.level.id).padStart(2,"0")+"  /  "+sim.level.title,"光球對戰"],
       replay:["LOOP REPLAY","失敗前的行動"],guide:["FIELD MANUAL","操作指南"],pause:["TIME SUSPENDED","行動暫停"],
       demo:["機器人示範",demoQuiz?"解鎖 PolyU 示範":"解鎖普通模式示範"],
       intro:["POLYU MODE","開啟 PolyU 挑戰"],settings:["POLYU MODE","PolyU 模式與題庫"],quiz:["POLYU MODE",sim.pendingQuiz==="finish"?"通關驗證":sim.resumeAfterQuiz==="finish"?"錄影驗證":"首次倒帶驗證"],
@@ -777,7 +777,7 @@
         advance:()=>{closePanel(false);attempt.act("advance");hud(true);}});
     }else if(mode==="levels"){
       const record=modeClears();
-      const hint="七關都可以自由選擇。";
+      const hint="城市篇及校園篇共十二關，可自由選擇。";
       para((sim.quizEnabled?"PolyU 模式已完成 ":"已完成 ")+record.size+" / "+levels.length+" 關。"+hint);
       const list=element("div","level-list");
       for(const l of levels){
@@ -860,7 +860,7 @@
         if(sim.quizEnabled)polyuCompleted.add(sim.level.id);
         saveProgress(next?.id??sim.level.id);
       }
-      if(modeClears().size===levels.length)para("七座站點已全部打通，可以重玩各關挑戰金章。");
+      if(modeClears().size===levels.length)para("十二座站點已全部打通，可以重玩各關挑戰金章。");
       else if(next)para("下一關是第 "+next.id+" 關「"+next.title+"」。");
       else para("已完成 "+modeClears().size+" / "+levels.length+" 關。返回首頁可挑戰其他關卡。");
       EchoRecordsUI.result(b,receipt);
@@ -1122,8 +1122,8 @@
         row.append(element("i",null,i<index?"✓":i+1),element("span",null,s));return row;
       }));
     }
-    const next=sim.level.id===6&&sim.nextStation;
-    const shortcut=next&&!touchMode&&sim.near()!==next?" · N 前往 "+(next==="goal"?"E":next.toUpperCase()):"";
+    const next=(sim.level.id===6||sim.level.campus)&&sim.nextStation;
+    const shortcut=next&&!touchMode&&sim.near()!==next?" · N 前往 "+(sim.level.campus?sim.level.labels[next]:next==="goal"?"E":next.toUpperCase()):"";
     const heading=steps?steps[index]:title;
     const detail=note&&note!==heading?note:steps?title:"";
     directive(heading,detail+shortcut,steps?(index+1)+" / "+steps.length:"");
@@ -1202,7 +1202,7 @@
     const usedStation=near==="entry"||sim.level.car&&(near==="source"&&sim.cargo!=="source"||near==="car"&&sim.riding||near==="shelf"&&sim.gatePowered());
     const returning=playing&&!watch&&!here&&!!sim.returnStation&&!sim.route;
     $("#station-return").hidden=!returning;
-    const guidedPad=sim.level.id===5&&near==="gauge"||$(".fh-brief").dataset.guided==="true"&&!!near&&(dock||sim.level.id===5||sim.level.id===4);
+    const guidedPad=sim.level.id===5&&near==="gauge"||$(".fh-brief").dataset.guided==="true"&&!!near&&(dock||sim.level.campus||sim.level.id===5||sim.level.id===4);
     ctx.hidden=returning||guidedPad||!!watch||!playing||sim.level.id===1&&held||(!near&&!assist)||sim.ventTime>0||!!sim.route||!!usedStation||!!sim.shotTarget&&!sim.level.car;
     const soon=playing&&!watch&&sim.level.id===1&&view.ventUnlocked&&sim.ventApproaching();
     if(soon){
@@ -1457,7 +1457,7 @@
     if(e.code==="Escape"){e.preventDefault();togglePause();return;}if(e.code==="KeyM"){mixer.toggle();return;}
     if(sim.status!=="playing")return;
     if(e.code==="KeyE"&&sim.canEngage){e.preventDefault();engage();return;}
-    if(e.code==="KeyN"&&sim.level.id===6&&!sim.yard.running){
+    if(e.code==="KeyN"&&(sim.level.id===6||sim.level.campus)&&!sim.yard.running){
       const next=view.markerEls.find(el=>el.dataset.place===sim.nextStation);
       if(next){selectMarker(next);hud(true);}
       return;

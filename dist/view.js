@@ -263,7 +263,7 @@
       for(const b of this.game.yard.enemies){
         if(!this.canSeeGuard(b))continue;
         const p=this.project(b.x,b.y,b.z),d=Math.hypot(x-p.x,y-p.y);
-        const radius=b.role===5?1.26:.77+[0,.29,.20,.13,.09,.07,.04,.015][this.game.level.id];
+        const radius=b.role===5?1.26:.77+[0,.29,.20,.13,.09,.07,.04,.015][Math.min(7,this.game.level.id)];
         if(d<score&&d<=Math.max(this.w<=680?19:15,scale*radius)){score=d;best=b;}
       }
       return best;
@@ -284,7 +284,7 @@
         if(depth< -1||depth>1||depth>=front)continue;
         const pt=pointAt(depth);
         // Send the selected centre so simulation rounding and overlapping guards cannot change the target.
-        if(g.yard.pick(g,pt,[0,.29,.20,.13,.09,.07,.04,.015][g.level.id])===b){front=depth;match={...this.guardShot(b,cursor),point:pt};}
+        if(g.yard.pick(g,pt,[0,.29,.20,.13,.09,.07,.04,.015][Math.min(7,g.level.id)])===b){front=depth;match={...this.guardShot(b,cursor),point:pt};}
       }
       if(match)return match;
       const z=this.point.set(0,0,-10).applyMatrix4(this.camera.projectionMatrix).z;
@@ -402,7 +402,8 @@
       const placed=[];
       for(const [i,e] of (this.markerEls||[]).entries()){
         const mark=(g.level||EchoCampaign.levels[0]).marks[i],id=mark.id;
-        e.hidden=(id==="vent"&&!this.ventVisible())
+        e.hidden=(g.level.campus&&!g.showMarker(id))
+          || (id==="vent"&&!this.ventVisible())
           || (id==="lift"&&(g.status==="ready"||g.player.layer==="lift"))
           || (g.level.id===1&&id===g.player.use);
         if(e.hidden)continue;

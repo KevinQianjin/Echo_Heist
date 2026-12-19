@@ -20,7 +20,7 @@ test("all valid levels can be launched regardless of progress, without granting 
       assert.equal(EchoRecords.canPlay(id,completed),true);
       if(!ids.includes(id))assert.equal(book.highest(id,completed),null);
     }
-    for(const id of [0,8,1.5,"1"])assert.equal(EchoRecords.canPlay(id,completed),false);
+    for(const id of [0,13,1.5,"1"])assert.equal(EchoRecords.canPlay(id,completed),false);
     assert.deepEqual([...completed],ids);
     assert.equal(book.earned(completed).has("campaign"),[1,2,3,4,5,6].every(id=>completed.has(id)));
   }
@@ -68,7 +68,8 @@ test("the sequential frontier still tracks gaps in saved progress",()=>{
   assert.equal(EchoRecords.frontier(new Set([1,3,4])),2);
   assert.equal(EchoRecords.frontier(new Set([1,2,3,4,5])),6);
   assert.equal(EchoRecords.frontier(new Set([1,2,3,4,5,6])),7);
-  assert.equal(EchoRecords.frontier(new Set([1,2,3,4,5,6,7])),7);
+  assert.equal(EchoRecords.frontier(new Set([1,2,3,4,5,6,7])),8);
+  assert.equal(EchoRecords.frontier(new Set(EchoCampaign.levels.map(l=>l.id))),12);
 });
 test("gold and silver thresholds include their final tick and a retry rules out gold",()=>{
   for(const [i,[gold,silver]] of EchoRecords.limits.entries()){

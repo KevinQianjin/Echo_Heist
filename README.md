@@ -19,7 +19,37 @@
 2. 用 Chrome 或 Edge 開啟 `Echo-Heist-Offline.html`。無須安裝開發工具或啟動伺服器。
 3. 首次開啟可跟奶龍練習，或選「跳過，直接選關」。在香港地圖上選擇關卡，按「開始行動」。
 
-第 00 關粵語教學、七個正式關卡、角色選擇、音樂、PolyU 問答與獎章均可離線使用。建議固定檔案位置並使用同一個瀏覽器保存進度。跨裝置排行榜、機器人示範驗證和預告片請使用[網頁版](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/)。
+第 00 關粵語教學、十二個正式關卡、角色選擇、音樂、PolyU 問答與獎章均可離線使用。建議固定檔案位置並使用同一個瀏覽器保存進度。跨裝置排行榜、機器人示範驗證和預告片請使用[網頁版](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/)。
+
+## 1.9 · 校園行動
+
+從選關地圖上方進入 **校園篇 08–12**。五關均可直接選擇，城市篇的進度、七站全金與奶龍特工成就繼續保留。
+
+| [08 香港大學](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-08) | [09 香港中文大學](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-09) | [10 香港科技大學](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-10) |
+| --- | --- | --- |
+| ![港大本部大樓](dist/assets/station-8.webp) | ![天人合一亭](dist/assets/station-9.webp) | ![紅鳥日晷](dist/assets/station-10.webp) |
+| 留下兩個分身，在中庭敲響第三座鐘。 | 先取水印。清場後回到 C，在 7 秒內跨越水橋。 | 日晷轉到青色區時在 C 按 **E**，也可點 C 等待自動校準。 |
+
+| [11 香港理工大學](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-11) | [12 香港城市大學](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-12) |
+| --- | --- |
+| ![賽馬會創新樓](dist/assets/station-11.webp) | ![邵逸夫創意媒體中心](dist/assets/station-12.webp) |
+| 錄下描線和掃描路線，再按 D、E 站的順序拼合藍圖。 | 同步聲軌和畫軌、擊退泡泡王。從 D 起計，8 秒內經 E 站抵達出口。 |
+
+**操作提示**　按 **N** 或點選畫面上的標記前往下一站。分別錄下停在 A、B 的路線，在終點按 **R** 倒帶。若提示先收集 P 或 Q，請在該輪先經過對應的掃描站。第三輪站上 C，等兩個分身就位。限時光門關閉後，只要本輪還有時間，就能回到提示站重試，已擊退的守衛不會重生。
+
+每關有獨立配樂、兩波守衛、機器人示範、獎章及普通／PolyU 排行榜。完成五校可獲「五校巡禮」，五關全金可獲「一級榮譽」，完成十二關可獲「全港連線」。[直接試玩理大 PolyU 模式](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-11-polyu)。
+
+### 校園資料來源
+
+依 QS World University Rankings 2027 的香港院校次序選取五校。場景按遊戲動線縮編，模型以 Three.js 原創建構，封面由遊戲場景渲染。地圖、機關與事件均為虛構。校名只供辨識地點，本作與各院校無隸屬或贊助關係。
+
+| 大學與世界排名 | 建築及環境參考 |
+| --- | --- |
+| [港大 11](https://www.topuniversities.com/universities/university-hong-kong) | [本部大樓的拱廊、紅磚立面和鐘樓](https://en.wikipedia.org/wiki/University_of_Hong_Kong) |
+| [中大 18](https://www.topuniversities.com/universities/chinese-university-hong-kong-cuhk) | [校園景觀](https://www.cuhk.edu.hk/english/campus/campus.html)及[新亞書院天人合一亭](https://en.wikipedia.org/wiki/Chinese_University_of_Hong_Kong) |
+| [科大 33](https://hkust.edu.hk/about/ranking) | [紅鳥日晷與廣場](https://en.wikipedia.org/wiki/Hong_Kong_University_of_Science_and_Technology) |
+| [理大 50](https://www.topuniversities.com/universities/hong-kong-polytechnic-university) | [Zaha Hadid Architects 的賽馬會創新樓](https://www.zha.com/projects/architecture/jockey-club-innovation-tower?disclaimer=true) |
+| [城大 並列 52](https://www.topuniversities.com/universities/city-university-hong-kong) | [邵逸夫創意媒體中心的折面建築](https://en.wikipedia.org/wiki/City_University_of_Hong_Kong) |
 
 ## 1.8.2 · PolyU 題庫與關卡提示
 
@@ -53,7 +83,7 @@
 
 [![新版選關地圖與彩虹邨行動簡介](docs/liquid-glass.png)](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/)
 
-七個香港地點均可直接選擇。按地圖上的站點預覽場景、難度與個人紀錄，再按「開始行動」。上方可切換普通與 PolyU 模式、設定題庫、更換角色及調整音訊。下方保留教學、機器人示範、獎章、排行榜與網頁版預告片入口。
+七個城市地點及五所香港大學均可直接選擇。按地圖上的站點預覽場景、難度與個人紀錄，再按「開始行動」。上方可切換普通與 PolyU 模式、設定題庫、更換角色及調整音訊。下方保留教學、機器人示範、獎章、排行榜與網頁版預告片入口。
 
 行動時，左上角可展開任務提示，中央顯示倒數，底部時間軸標出分身就位的時刻。進入守衛戰後，時間軸讓位給體力、技能和發球冷卻。按住 `Alt` 可用滑鼠點按右上角「⋯」選擇視角或開啟操作指南。觸控裝置可直接點按。
 
@@ -74,7 +104,7 @@
 - **保留分身**　戰鬥失敗後預設選中「重試本輪」。先放開跳躍鍵，再操作結算畫面。第 1 至 6 關的重錄和替換收在「管理分身」內，儲存新錄影前可還原舊分身。
 - **彩虹邨**　門開後點「取得時間核心」，角色會走到核心並自動拾取。路過 B 時按 `E` 會繼續前往核心。也可用方向鍵接手，走近後按 `E` 取走核心。
 
-## 七關換手時間
+## 城市篇七關換手時間
 
 每輪維持 60 秒，迎戰守衛時倒數繼續。進區前會提示守衛規模，開戰時鏡頭會短暫帶向守衛，移動滑鼠或按轉向鍵即可接手。左上角分開顯示**已擊退台數**和**剩餘耐久**。連發三球會冷卻 1.5 秒，可趁這時跳躍或按 `X` 反彈來球。
 
@@ -106,7 +136,7 @@
 
 ![夕陽下的維港天台，奶龍向新特工揮手](docs/academy.jpg)
 
-[直接進入特工學院](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/?training=1)，或在香港地圖按 **00 新手訓練**，隨時回到維港天台。奶龍會以粵語和字幕帶你練習，約 90 秒，不限時、不扣血。七個正式關卡一直可以自由選擇。
+[直接進入特工學院](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/?training=1)，或在香港地圖按 **00 新手訓練**，隨時回到維港天台。奶龍會以粵語和字幕帶你練習，約 90 秒，不限時、不扣血。十二個正式關卡一直可以自由選擇。
 
 | 訓練 | 過關方法 |
 | --- | --- |
@@ -131,7 +161,7 @@
 
 每輪最多保留兩個分身。越到後面，有時讓分身**準時離開**機關，和讓它準時抵達一樣重要。
 
-## 七個香港場景
+## 城市篇七個香港場景
 
 | 彩虹邨 · 晨光球場 | 旺角 · 霓虹夜市 | 維多利亞港 · 海濱終局 |
 | --- | --- | --- |
@@ -178,7 +208,7 @@ cd Echo_Heist
 npm run dev
 ```
 
-第一次啟動會用遊戲模擬器訓練七關示範，之後沿用本機的 `models/pilot.json`。看到伺服器網址後，開啟 [http://127.0.0.1:4173/](http://127.0.0.1:4173/)。要換連接埠可執行 `npm run dev -- --port 8080`。
+第一次啟動會用遊戲模擬器訓練十二關示範，之後沿用本機的 `models/pilot.json`。看到伺服器網址後，開啟 [http://127.0.0.1:4173/](http://127.0.0.1:4173/)。要換連接埠可執行 `npm run dev -- --port 8080`。
 
 本機預覽會將遊戲進度存於瀏覽器，伺服器使用記憶體內的 SQLite。重啟後本機資料庫會清空。本機沒有線上登入身分，不能提交跨裝置排名或讀取站主密碼。
 

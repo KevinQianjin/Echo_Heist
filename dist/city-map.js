@@ -2,12 +2,15 @@
    the accessible map buttons, independent of the canvas's display resolution. */
 (()=>{
   "use strict";
-  const positions=[null,[805,128],[840,456],[418,196],[569,521],[293,490],[156,123],[587,332]];
+  const positions=[null,[805,128],[840,456],[418,196],[569,521],[293,490],[156,123],[587,332],[222,489],[656,157],[832,322],[579,448],[325,219]];
   const route="M805 128 L881 214 L881 405 L840 456 L732 348 L683 348 L531 196 H418 L418 256 L503 341 L503 455 L569 521 L409 521 L378 490 H293 L190 387 L190 239 L156 205 V123 L313 280 L495 280 L547 332 H587";
-  function draw(canvas,glow,dash){
+  const campusRoute="M222 489 L326 385 L516 385 L516 297 L656 157 L750 251 L761 251 L832 322 L706 448 L579 448 L477 346 L452 346 L325 219";
+  function draw(canvas,glow,dash,campus=false){
+    const activeRoute=campus?campusRoute:route;
+    glow.setAttribute("d",activeRoute);dash.setAttribute("d",activeRoute);
     if(canvas.dataset.built)return;
     canvas.width=1600;canvas.height=1024;
-    canvas.dataset.built="1";glow.setAttribute("d",route);dash.setAttribute("d",route);
+    canvas.dataset.built="1";
     const c=canvas.getContext("2d"),rnd=DepotArt.seeded(8711);
     const pick=values=>values[Math.floor(rnd()*values.length)];
     const w=1000,h=640;

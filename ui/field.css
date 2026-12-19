@@ -641,7 +641,7 @@ body:has(#panel[data-mode=quiz][open]) #field-ui .fh-clock{visibility:hidden}
 #panel #panel-actions:empty,#record-nav:empty{display:none}
 #panel #record-nav .record-tabs{gap:8px;margin:0 0 10px}
 #panel :is(.medal-shelf,.study-pair){background:transparent;padding:0;border:0}
-#panel .medal-shelf{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+#panel .medal-shelf{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
 #panel .medal-slot{min-width:0;justify-items:center;gap:5px;border-radius:13px;border:1px solid transparent;padding:9px 0 6px;background:#0625494d;color:inherit}
 #panel .medal-slot small{color:#d8ecff;font-size:14px}
 #panel .medal-slot:is(:hover,[aria-pressed=true]){background:#ffcd751f;border-color:#ffcb72}

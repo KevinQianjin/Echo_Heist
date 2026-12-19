@@ -56,6 +56,12 @@
         go("shelf","接應分身，挑戰泡泡王"),
         go("goal","帶著核心沿加速帶直奔出口")
       ];
+      case 8: case 9: case 10: case 11: case 12:{
+        const l=EchoCampaign.levels[id-1];
+        const tape=route=>[...route.map(k=>go(k)),hold(p.hold),rewind];
+        return [...tape(l.tracks.a),...tape(l.tracks.b),go("hub"),clear("同步後守住"+l.names[2]),
+          ...(id===8?[]:l.after.map(k=>go(k))),wait(l.dial?"等待日晷重合":"等待光門開啟",g=>g.latched),go("goal")];
+      }
       default: throw new RangeError("Unknown operation");
     }
   }

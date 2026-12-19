@@ -22,7 +22,7 @@
     const $=k=>document.getElementById("ac-"+k),root=document.getElementById("academy");
     const touch=matchMedia("(pointer:coarse)").matches,reduced=matchMedia("(prefers-reduced-motion:reduce)").matches;
     const keys=new Set(),voice=instructor(mixer),field=$("field"),pad=$("pad");
-    const audioGame={level:{id:8},round:1,status:"playing",time:0};
+    const audioGame={level:{id:EchoAudio.academyTrack},round:1,status:"playing",time:0};
     let screen,s,raf,align={},paused=false,done=false,exited=false,rightLook=false,caption="",capEnd=0,awardEnd=0;
     let last,prevDraw=-1,pointer=null,stick=null,jx=0,jz=0,touchOrbit=false,priorButtons="";
     const handlers=new AbortController();

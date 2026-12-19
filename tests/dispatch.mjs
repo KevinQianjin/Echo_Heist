@@ -37,7 +37,7 @@ test("single-file play includes the selection screen, field controls, dialogs, c
     for(const id of ["fh-details","fh-event","fh-reload","fh-options","fh-sheet","ac-audio-state","ac-intro-skip","ac-brief","ac-pad","touch-move"]){
       assert.ok(dispatch.includes(id),id);
     }
-    for(const name of ["trailer-hero",...Array.from({length:7},(_,i)=>"station-"+(i+1))]){
+    for(const name of ["trailer-hero",...Array.from({length:12},(_,i)=>"station-"+(i+1))]){
       const webp=readFileSync("dist/assets/"+name+".webp");
       assert.ok(dispatch.includes("data:image/webp;base64,"+webp.toString("base64")),name);
     }

@@ -314,3 +314,17 @@ canvas.eh-avatar {object-position:50% 5%}
   #dispatch .eh-character::after{content:"角色";font-size:13px;color:#cbf7ff}
 }
 @media(max-width:1090px){#dispatch .eh-character em{display:none}}
+
+.eh-chapter {left:49%;top:13%;white-space:nowrap}
+.eh-chapter button {font-size:14px;font-weight:700;letter-spacing:.03em;color:#bdfdf7;min-height:40px}
+@media (max-width:930px),(max-height:560px){
+  .eh-chapter button {font-size:12px;min-height:34px;padding-inline:10px}
+  .eh-chapter {top:14%;left:48%}
+}
+@media (max-width:600px),(max-width:950px) and (orientation:portrait){
+  .eh-chart {top:35px}
+  .eh-chapter {top:-17px;left:50%}
+  .eh-briefing[data-campus=true] #area-name {font-size:clamp(17px,5vw,24px);white-space:nowrap}
+  .eh-briefing[data-campus=true] .eh-stats {max-width:116px}
+  .eh-briefing[data-campus=true] .eh-copy {column-gap:4px}
+}

@@ -25,7 +25,7 @@ type View = {
 }
 type Actions = {
   choose(id: number): void, launch(id: number): boolean, selectMode(polyu: boolean): void,
-  map(canvas: HTMLCanvasElement, route: SVGPathElement, dash: SVGPathElement): void,
+  map(canvas: HTMLCanvasElement, route: SVGPathElement, dash: SVGPathElement, campus: boolean): void,
   portrait(canvas: HTMLCanvasElement, id: string): void,
   settings(): void, cast(): void, sound(): void, help(): void, screen(): void, academy(): void,
   demo(): void, medals(): void, ranks(): void, trailer(): void, practice(): void,
@@ -34,6 +34,8 @@ type Props = {view: View, actions: Actions}
 const art = [
   'assets/station-1.webp', 'assets/station-2.webp', 'assets/station-3.webp', 'assets/station-4.webp',
   'assets/station-5.webp', 'assets/station-6.webp', 'assets/station-7.webp',
+  'assets/station-8.webp', 'assets/station-9.webp', 'assets/station-10.webp',
+  'assets/station-11.webp', 'assets/station-12.webp',
 ]
 const modes = [{value:'normal', label:'普通模式'}, {value:'polyu', label:'PolyU'}] as const
 const number = (id: number) => String(id).padStart(2, '0')
@@ -85,7 +87,8 @@ function Tools({view, actions}: Props) {
 
 function Districts({view, actions}: Props) {
   const canvas = useRef<HTMLCanvasElement>(null), line = useRef<SVGPathElement>(null), dash = useRef<SVGPathElement>(null)
-  useLayoutEffect(() => actions.map(canvas.current!, line.current!, dash.current!), [actions])
+  const campus = view.selected > 7
+  useLayoutEffect(() => actions.map(canvas.current!, line.current!, dash.current!, campus), [actions, campus])
   return <div className="eh-chart" role="group" aria-label="香港行動立體示意圖，選擇地點預覽關卡">
     <canvas ref={canvas} id="city-islands" aria-hidden />
     <svg className="eh-routes" viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden>
@@ -93,14 +96,20 @@ function Districts({view, actions}: Props) {
     </svg>
     {/* Refract the map and route without capturing the other station labels. */}
     <div id="missions" data-glass-skip="">
-      {view.missions.map(m => {
+      <div className="eh-anchor eh-chapter">
+        <GlassButton pull={false} size="md" material="tinted" tint={.46}
+          onClick={()=>actions.choose(campus ? 1 : 8)}>
+          {campus ? '← 城市篇　01–07' : '校園篇　08–12 →'}
+        </GlassButton>
+      </div>
+      {view.missions.filter(m=>(m.id>7)===campus).map(m => {
         const active = m.id === view.selected, [x,y] = m.position
         return <div key={m.id} className="eh-anchor" style={{left:x/10+'%', top:y/6.4+'%'}}>
           <GlassButton className={active ? 'eh-pin eh-gold' : 'eh-pin'} data-level={m.id} pull={false}
             size="lg" aria-current={active} material={active ? 'tinted' : 'clear'} tint={.42}
             aria-label={'預覽第 '+m.id+' 關 '+m.title+'，'+(m.medal || '可遊玩')}
             onClick={() => actions.choose(m.id)}>
-            <span className="eh-pin-text"><b>{number(m.id)}</b><span>{m.title}</span>
+            <span className="eh-pin-text"><b>{number(m.id)}</b><span>{campus ? ['港大','中大','科大','理大','城大'][m.id-8] : m.title}</span>
               {m.medal && <Icon icon={Medal01Icon} aria-label={m.medal}/>}</span>
           </GlassButton>
         </div>
@@ -121,7 +130,7 @@ function MissionCard({mission: m, actions}: {mission: Mission, actions: Actions}
       }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220)
     })
   }
-  return <article className="eh-briefing" aria-labelledby="area-name">
+  return <article className="eh-briefing" data-campus={m.id>7} aria-labelledby="area-name">
     <GlassCard className="eh-card rounded-[32px]" blur={3} tint={.38} data-level={m.id}>
       <div className="eh-art" data-district={m.district}>
         {art.map((src, i) => <img key={src} alt="" width="680" height="396" src={src}
@@ -177,8 +186,8 @@ function Dispatch(props: Props){
     <Districts {...props} />
     <MissionCard mission={view.missions[view.selected-1]} actions={props.actions}/>
     <div className="eh-progress">
-      <span>HONG KONG　/　01 – 07</span>
-      <h1 id="dispatch-title">香港行動<span className="sr-only"> 選擇關卡</span></h1>
+      <span>{view.selected>7 ? 'CAMPUS　/　08 – 12' : 'HONG KONG　/　01 – 07'}</span>
+      <h1 id="dispatch-title">{view.selected>7?'校園行動':'香港行動'}<span className="sr-only"> 選擇關卡</span></h1>
       <b aria-live="polite">{view.polyu?"PolyU":"普通"}　{view.completed} / {view.missions.length}</b>
     </div>
     <Menu {...props}/>

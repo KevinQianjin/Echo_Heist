@@ -308,7 +308,7 @@ test("07 instructions distinguish centre aim, map pointer and touch",()=>{
   assert.match(EchoLoopUI.aimText(false,false,"free"),/游標/);
   assert.match(EchoLoopUI.aimText(true,true,"free"),/輕點/);
 });
-test("all seven covers and every script embedded in the web release can be served and parsed",async()=>{
+test("all twelve covers and every script embedded in the web release can be served and parsed",async()=>{
   const get=path=>worker.fetch(new Request("https://echo.test/"+path),{});
   const entry=await get("");
   assert.equal(entry.headers.get("Cache-Control"),"no-store");
@@ -317,8 +317,8 @@ test("all seven covers and every script embedded in the web release can be serve
   assert.ok(page.includes('href="dispatch.'+release+'.css"'));
   assert.equal(await (await get("dispatch."+release+".css")).text(),readFileSync("dist/dispatch.css","utf8"));
   const selection=await (await get("dispatch."+release+".js")).text();
-  const covers=Array.from(selection.matchAll(/"(assets\/station-[1-7]\.webp)"/g),m=>m[1]);
-  assert.equal(new Set(covers).size,7);
+  const covers=Array.from(selection.matchAll(/"(assets\/station-(?:[1-9]|1[0-2])\.webp)"/g),m=>m[1]);
+  assert.equal(new Set(covers).size,12);
   for(const cover of covers){
     const asset=await get(cover);
     assert.equal(asset.status,200);assert.equal(asset.headers.get("Content-Type"),"image/webp");

@@ -7,6 +7,7 @@ import "../dist/expert.js";
 import "../dist/guard-policy.js";
 import "../dist/yard.js";
 import "../dist/transfer.js";
+import "../dist/campus.js";
 import "../dist/records.js";
 import "../dist/quiz.js";
 import model from "../models/pilot.json" with {type: "json"};
@@ -19,7 +20,7 @@ for (const quiz of [false, true]) {
     const show = new EchoBotShow.BotShow({ model, quiz, subject: "physics" });
     const attempts = new Map();
     let answers = 0;
-    for (let tick = 0; tick < 16000 && !show.finished; tick++) {
+    for (let tick = 0; tick < 36000 && !show.finished; tick++) {
       attempts.set(show.game.level.id, show.attempt);
       const question = show.question;
       const priorChoice = question?.choice;
@@ -35,7 +36,7 @@ for (const quiz of [false, true]) {
       }
     }
     assert.equal(show.phase, "complete");
-    assert.deepEqual([...attempts.keys()], [1, 2, 3, 4, 5, 6, 7]);
+    assert.deepEqual([...attempts.keys()], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     assert.equal(show.results.length, attempts.size);
     assert.equal(answers, quiz ? attempts.size * 2 : 0);
     for (const row of show.results) {
@@ -89,7 +90,7 @@ test("the pilot takes the light bridge, with one cue per transfer and the accele
 });
 
 test("unknown or unavailable demo levels cannot start",()=>{
-  for(const level of [-1,1.2,8,"7"])assert.throws(()=>new EchoBotShow.BotShow({model,level}),RangeError);
+  for(const level of [-1,1.2,13,"7"])assert.throws(()=>new EchoBotShow.BotShow({model,level}),RangeError);
   assert.throws(()=>new EchoBotShow.BotShow({model:{policies:{1:model.policies[1]}},level:7}),RangeError);
 });
 

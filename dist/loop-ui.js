@@ -46,12 +46,14 @@
   function review(g,body,actions,element,button,perform,restart){
     const r=g.review,full=g.tapes.length===2;
     const finalRun=r.timeout&&g.level.id===1&&g.craneStart!=null&&g.lockStart!=null;
-    const good=(r.releasedAt!=null||r.role&&!g.hasOtherRole(r.role))&&!r.issue&&!r.late&&!r.partial&&!r.mismatch&&!r.blocked;
+    const good=(!g.level.campus||g.readyPad)&&(r.releasedAt!=null||r.role&&!g.hasOtherRole(r.role))&&!r.issue&&!r.late&&!r.partial&&!r.mismatch&&!r.blocked;
     const relay=g.level.id===4;
     const operator=r.role==="c"?"C":r.role==="lock"||r.role==="b"?"B":"A";
     const note=text=>body.append(element("p",null,text));
     if(finalRun){
       note("A、B 分身已就位。等綠圈倒數結束，點「取得時間核心」即可自動前往並拾取。");
+    }else if(g.level.campus&&!r.blocked){
+      note(full?"兩段錄影都已保留。重試後直接前往 C。":good?"已在指定踏板就位，可儲存本輪錄影。":"本輪未完成指定路線。請重試，"+g.instructions().note+"。");
     }else if(r.blocked){
       note("還有 "+(g.yard.roster.count-g.yard.defeated)+" 台守衛，共 "+g.yard.remaining+" 格耐久。重試會保留已有分身。");
       if(g.level.id===4)note("建議先前往 C，留 15 秒迎戰三台守衛。清場後在 C 倒帶。");
@@ -108,7 +110,7 @@
     if(r.late||r.issue||r.timeout&&(!good||full))actions.append(retry);
     if(!r.blocked){
       if(!full&&g.canChoose(0))actions.append(button(r.late&&relay?"保留錄影，先去東閘等":r.late||r.partial||r.issue?"仍然儲存":"儲存本輪並倒帶",()=>perform("save",0)));
-      else if(full&&!g.level.car&&!finalRun)for(const t of g.tapes){
+      else if(full&&!g.level.car&&!g.level.campus&&!finalRun)for(const t of g.tapes){
         const replace=button("替換 "+role(g,t,true),()=>perform("save",t.id));
         replace.className="swap-echo";options.append(replace);
       }
@@ -234,6 +236,7 @@
   function approach(g,mobile){
     const id=g.level.id,record=mobile?"點倒帶":"按 R 倒帶";
     if(g.yard.running)return null;
+    if(g.level.campus)return g.instructions(mobile);
     if(id===6)return schedule(g,record);
     if(g.yard.done){
       if(id===4&&g.player.use==="c")return cue("載波已穩定","留在 C，"+record,"safe");

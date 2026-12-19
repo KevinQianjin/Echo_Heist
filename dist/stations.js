@@ -10,13 +10,18 @@
     ["#102138","#243554","#436579","#292e49","#a6ffe2","ADMIRALTY"],
     ["#070f26","#313165","#c97694","#152539","#80e4ff","CENTRAL"],
     ["#081c2d","#244763","#7195ab","#1c233e","#ffbe64","KWAI TSING"],
-    ["#080f31","#232455","#c35184","#102945","#58dfff","VICTORIA"]
+    ["#080f31","#232455","#c35184","#102945","#58dfff","VICTORIA"],
+    ["#26568f","#eca477","#ffda9a","#38464f","#ffae60","HKU"],
+    ["#1a6884","#72c1be","#ffedb4","#265764","#8dffd0","CUHK"],
+    ["#164e97","#4eade1","#d0eeff","#215c78","#ff7860","HKUST"],
+    ["#2b2458","#c06493","#ffb97e","#352544","#dbaaff","POLYU"],
+    ["#09183c","#203474","#6a78c8","#22294f","#53ddff","CITYUHK"]
   ];
   function horizon(id){
     const [zenith,mid,edge,floor,light]=schemes[id];
     const w=5120,h=720,c=surface(w,h),rand=seeded(123*id),lights=[];
     gradient(c,0,h,[[0,zenith],[.65,mid],[1,edge]]);
-    const day=id<=2;
+    const day=id<=2||id>=8&&id<=10;
     function dot(x,y,color,r=10){
       glow(c,x,y,r,color);c.fillStyle="#fff9e4";c.fillRect(x-1,y-1,2,2);lights.push({x,y,color});
     }
@@ -40,7 +45,7 @@
       c.fillStyle=day?["#729da1","#557d83"][i]:["#37335a","#252d4a"][i];
       c.fillRect(x,h-ridge+i*47,2,ridge);
     }
-    for(let i=0;i<2;i++)for(let x=-12;x<w;){
+    if(id!==9&&id!==10)for(let i=0;i<2;i++)for(let x=-12;x<w;){
       const width=13+rand()*40,high=(i?24:52)+rand()**2*117;
       const y=h-high;
       c.fillStyle=day?["#7d97a9","#517088"][i]:["#25314e","#111f3d"][i];c.fillRect(x,y,width,high);

@@ -13,16 +13,21 @@
     [[[0,1],[2,2]],[[1,2],[3,2]]],
     [[[0,1],[1,2],[2,2]],[[3,2],[4,3]]],
     [[[0,3],[1,3],[2,4]]],
-    [[[3,2],[4,3],[2,2]],[[5,9]]]
+    [[[3,2],[4,3],[2,2]],[[5,9]]],
+    [[[0,2],[1,2]],[[2,2],[3,2],[1,3]]],
+    [[[2,2],[1,3]],[[3,2],[0,2],[4,3]]],
+    [[[1,2],[3,2],[2,2]],[[4,3],[1,2],[3,2]]],
+    [[[3,2],[1,3],[2,2]],[[4,3],[3,2],[1,3]]],
+    [[[1,3],[2,3],[3,2]],[[5,9]]]
   ];
   // Earliest launch, in seconds after the first wave enters. Shared with ranked playback.
-  const openingDelay=[0,5,3.5,3,2.5,2,1.8,1.5,1.5];
-  const stages=["","吊車守衛","泵站巡防","入口防線","載波守衛","天橋突圍","碼頭防線","核心護送","分身接應"];
+  const openingDelay=[0,5,3.5,3,2.5,2,1.8,1.5,1.5,2,1.9,1.8,1.65,1.5];
+  const stages=["","吊車守衛","泵站巡防","入口防線","載波守衛","天橋突圍","碼頭防線","核心護送","分身接應","鐘樓共鳴","鏡池巡防","日晷陣線","創新工坊","影棚決戰"];
   // Include the reinforcements in both the briefing and the in-game totals.
   const support=[[0,1],[1,1]];
   const rosters=formations.map((waves,stage)=>{
     if(!waves)return null;
-    const all=waves.flat().concat(stage===8?support:[]);
+    const all=waves.flat().concat(stage===8||stage===13?support:[]);
     return {waves:waves.length,count:all.length,hp:all.reduce((sum,[,hp])=>sum+hp,0)};
   });
   // Physical fences in world coordinates, shared by the simulation and both renderers.
@@ -35,7 +40,8 @@
     [.57,6.85,-4.38,3.18],
     [-1.51,2.99,-1.67,1.67],
     [3.95,10.42,-3,3.13],
-    [-.4,10,-5.35,5.35]
+    [-.4,10,-5.35,5.35],
+    ...Array.from({length:5},()=>[-2.21,5.29,-4.6,4.6])
   ];
   const cover=[[1.40,3.04,-3.8,-2.42,1.61],[2.27,3.92,2.6,4.15,1.82],
     [5.10,6.64,-4.38,-3.03,1.85],[6.22,7.79,2.29,3.73,1.52]];
@@ -70,7 +76,7 @@
       this.targets=[];this.nextItem=3;this.serial=0;
     }
     get remaining(){return Math.max(0,(this.total||0)-this.charge);}
-    get defeated(){return this.roster.count-(this.stage===8&&this.phase<2?support.length:0)-this.enemies.length-this.waves.slice(this.wave+1).reduce((n,w)=>n+w.length,0);}
+    get defeated(){return this.roster.count-((this.stage===8||this.stage===13)&&this.phase<2?support.length:0)-this.enemies.length-this.waves.slice(this.wave+1).reduce((n,w)=>n+w.length,0);}
     get preparation(){return this.running&&!this.wave?Math.max(0,openingDelay[this.stage]-this.elapsed):0;}
     get ratio(){return this.total?Math.min(1,this.charge/this.total):0;}
     get enemies(){return this.running?this.bots.filter(b=>b.hp>0):[];}
@@ -96,7 +102,7 @@
       this.field=bounds[g.level.id];
       if(this.depot)this.floor=g.level.upper;
       if(g.route?.path.some(q=>!this.permits(q.x,q.z)))g.route=null;
-      this.stage=g.level.id+(g.released?1:0);this.waves=formations[this.stage];
+      this.stage=g.level.id+((g.level.campus||g.released)?1:0);this.waves=formations[this.stage];
       this.policy=EchoGuards[this.stage];
       this.roster=rosters[this.stage];
       this.total=this.roster.hp;
@@ -119,7 +125,7 @@
         const b={i,role,name:roles[role],hp,max:hp,flash:0,wait:boss?.62:.48+i*.74,
           tele:0,sleep:0,dodge:0,turn:1,echo:false,guard:0,side:i-(row.length-1)/2};
         if(!wave&&i===0){
-          const warning=(this.stage===1?1.05:.82-.034*this.stage)*this.policy.cue;
+          const warning=(this.stage===1?1.05:.82-.034*Math.min(this.stage,8))*this.policy.cue;
           b.wait=Math.max(b.wait,openingDelay[this.stage]-warning);
         }else if(!wave)b.wait+=Math.max(0,openingDelay[this.stage]-1.1*this.policy.cue-.48);
         if(this.depot)Object.assign(b,{x:boss?8.25:[5.2,6.4,8.67][i],y:boss?4:3.4,z:boss?0:[-1.71,1.2,-.08][i]});
@@ -302,7 +308,7 @@
         g.battle.king=true;this.victory=g.time;
         for(let i=0;i<6;i++)this.pop({x:b.x+Math.cos(i*1.05)*1.3,y:b.y+.4*Math.sin(i*3),z:b.z+Math.sin(i*1.05)*1.3},i%5);
       }
-      this.signal(this.stage===8?"kingWin":"finishYard");
+      this.signal(this.stage===8||this.stage===13?"kingWin":"finishYard");
       if(this.depot){
         if(g.released){g.flags.blue=true;g.lit.blue=g.time;}
         g.say(g.released?"泡泡王散成星光！帶著核心沿加速帶出庫。":"守衛已離開，前往 B 交接。");
@@ -356,10 +362,10 @@
             b.pattern=(b.pattern||0)+1;
             // The ring locks on the ground. Escaping or rolling through it
             // always works, and cover blocks both the pulse and the orbs.
-            if(this.phase>=2&&b.pattern%2===1&&!hidden(b,b.aim))
+            if(this.phase>=2&&b.pattern%2===1&&(!this.depot||!hidden(b,b.aim)))
               this.dangerZone={x:b.aim.x,y:this.floor,z:b.aim.z,at:g.time+1.12,radius:1.32};
           }
-          b.tele=this.stage===1?1.05:boss?(b.fast?.42:.72):r===4?.47:.82-.034*this.stage;
+          b.tele=this.stage===1?1.05:boss?(b.fast?.42:.72):r===4?.47:.82-.034*Math.min(this.stage,8);
           b.tele*=this.policy.cue;
           if(b.echo)g.stats.decoys++;
           this.signal("warningPop");
@@ -367,7 +373,7 @@
       }else{
         b.tele=Math.max(0,b.tele-dt);
         if(!b.tele){
-          const a=b.aim,l=Math.max(.08,gap(a,b)),speed=(boss?5.9:2.6+.32*this.stage+(r===4?.55:0))/l;
+          const a=b.aim,l=Math.max(.08,gap(a,b)),speed=(boss?5.9:2.6+.32*Math.min(this.stage,8)+(r===4?.55:0))/l;
           const dx=(a.x-b.x)*speed,dz=(a.z-b.z)*speed;
           const spin=boss&&this.phase===3&&b.pattern%2===1;
           const fan=spin?[-.75,-.5,-.25,0,.25,.5,.75]:this.phase===3?[-.48,-.24,0,.24,.48]:[-.28,0,.28];
@@ -377,7 +383,7 @@
               dz:dz*Math.cos(angle)+dx*Math.sin(angle),life:1/speed+.22,
               turn:swirl*.64,seeking:boss&&this.phase===2&&angle===0?.57:0,i:b.i,wave:this.wave,slow:r===2,echo:b.echo,reflected:false});
           }
-          b.wait=(boss?(this.phase===3?1.13:b.fast?.88:1.24):3.45-.144*this.stage-(r===4?.6:0))*this.policy.rest;
+          b.wait=(boss?(this.phase===3?1.13:b.fast?.88:1.24):3.45-.144*Math.min(this.stage,8)-(r===4?.6:0))*this.policy.rest;
           if(r===4){
             b.followup=!b.followup;
             if(b.followup)b.wait=.14;
@@ -450,7 +456,7 @@
       for(const b of this.bots)this.advanceBot(g,b,dt,this.targets.at(-1));
       if(this.dangerZone&&g.time>=this.dangerZone.at){
         const zone=this.dangerZone;this.dangerZone=null;
-        if(this.boss&&!hidden(this.boss,body(p)))this.impact(g,{...zone,zone:true});
+        if(this.boss&&(!depot||!hidden(this.boss,body(p))))this.impact(g,{...zone,zone:true});
         this.pop(zone,2);
       }
       const wave=this.wave;

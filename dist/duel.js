@@ -9,7 +9,7 @@
   ];
   class Match{
     constructor(level,sound=()=>{}){
-      this.tier=level-5;this.sound=sound;this.time=0;this.player=0;this.bot=0;
+      this.tier=Math.min(2,level-5);this.sound=sound;this.time=0;this.player=0;this.bot=0;
       this.status="ready";this.lastBall=-10;this.burst=0;this.cooldown=0;this.shield=0;this.next=1.1;
       this.turn=0;this.aim={x:C,y:M};this.balls=[];this.rings=[];this.moveBot();
     }

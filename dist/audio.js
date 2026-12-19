@@ -5,13 +5,16 @@
     {path:"assets/music/warehouse.mp3",bpm:96},{path:"assets/music/pump.mp3",bpm:88},
     {path:"assets/music/reactor.mp3",bpm:116},{path:"assets/music/relay.mp3",bpm:106},
     {path:"assets/music/dry-dock.mp3",bpm:80},{path:"assets/music/observatory.mp3",bpm:128},
-    {path:"assets/music/victoria.mp3",bpm:112}, {path:"assets/music/academy.mp3",bpm:84}
+    {path:"assets/music/victoria.mp3",bpm:112},
+    {path:"assets/music/clock-court.mp3",bpm:100},{path:"assets/music/mirror-pond.mp3",bpm:86},
+    {path:"assets/music/sunflight.mp3",bpm:120},{path:"assets/music/blueprint.mp3",bpm:114},
+    {path:"assets/music/spectrum.mp3",bpm:132},{path:"assets/music/academy.mp3",bpm:84}
   ];
   const calls={2:"assets/music/tram.mp3",3:"assets/music/market.mp3",4:"assets/music/platform.mp3"};
   // Generate independent environmental tracks, so music and effects can be mixed separately.
   function districtBed(c,id){
     const rate=16000,length=rate*18,buffer=c.createBuffer(2,length,rate);
-    const [motor,wind]=[null,[74,.21],[62,.41],[86,.38],[56,.5],[73,.41],[52,.71],[43,.98]][id];
+    const [motor,wind]=[null,[74,.21],[62,.41],[86,.38],[56,.5],[73,.41],[52,.71],[43,.98],[64,.37],[51,.44],[72,.76],[80,.46],[57,.55]][id];
     for(let channel=0;channel<2;channel++){
       const data=buffer.getChannelData(channel);
       let air=0,bass=0;
@@ -238,7 +241,7 @@
     }
     syncStation(){
       const c=this.context,now=c.currentTime,id=this.level;
-      const active=id>=1&&id<=7&&this.mode==="play"&&this.awake&&!this.hidden&&!this.muted&&this.mix.effects>0;
+      const active=id>=1&&id<=12&&this.mode==="play"&&this.awake&&!this.hidden&&!this.muted&&this.mix.effects>0;
       if(this.station&&(!active||this.station.level!==id)){
         const {source,fade,call}=this.station;this.station=null;
         call?.stop(now+.08);
@@ -438,6 +441,10 @@
         case "pickup": hiss(650,1850,.14,.12);tone(216,648,.23,.13);chime([659.25],.08,.085);break;
         case "clamp": hiss(2900,890,.11,.17);tone(195,85,.12,.15,"triangle");hiss(1700,550,.12,.16,.11);tone(392,392,.28,.11,"sine",.16);break;
         case "retrieve": hiss(1050,2700,.16,.14);tone(260,780,.19,.095);chime([440,659.25,880],.083,.12);break;
+        case "bell": chime([587,739,880],.13,.10);tone(294,293,1.37,.11);break;
+        case "scan": tone(620,1240,.14,.073);chime([988,1480],.079,.07);break;
+        case "align": chime([784,1175],.12,.10);break;
+        case "windowTick": tone(660,530,.084,.087,"triangle");break;
         case "switch": hiss(2600,600,.065,.14);tone(455,330,.10,.095,"triangle");break;
         case "gate": hiss(380,1300,.30,.22);tone(115,76,.28,.14,"triangle");hiss(1900,430,.08,.20,.23);break;
         case "cable": tone(118,83,.23,.043,"triangle");hiss(1320,640,.095,.038);break;
@@ -473,6 +480,8 @@
         cable:Math.floor(g.liftY/.56),lifting:g.liftY>.03,docked:id===1?g.liftY===EchoSim.H:id===7&&g.liftY===g.level.upper,powerLoss:g.powerGap>0,
         ready:id===2?g.pressurized:id===3&&g.charge>=.98,
         vent:g.ventTime>0,phase:g.phase,pressure:id===5&&g.phase===1&&g.charge>=.58&&g.charge<=.76,
+        scan:g.level.campus&&((g.flags.p?1:0)|(g.flags.q?2:0)|(g.flags.d?4:0)|(g.flags.e?8:0)),
+        dial:g.level.dial&&g.yard.done&&g.aligned,windowLeft:g.level.window&&Math.ceil(g.timer),
         beat:id===6?EchoCampaign.orbitBeat(g.time).id:"",count:Math.ceil(60-g.time)};
       this.previous=now;
       if(!prev||prev.mission!==g){this.distance=0;this.alarm=-10;return;}
@@ -487,7 +496,10 @@
       if(g.status!=="playing"||prev.state!=="playing"||g.round!==prev.round||g.time<prev.time){
         this.distance=0;this.alarm=-10;return;
       }
-      if(now.pads&~prev.pads)mix.effect("switch");
+      if(now.pads&~prev.pads)mix.effect(id===8?"bell":"switch");
+      if(now.scan&~prev.scan)mix.effect("scan");
+      if(now.dial&&!prev.dial)mix.effect("align");
+      if(now.windowLeft>0&&now.windowLeft<=3&&now.windowLeft<prev.windowLeft)mix.effect("windowTick");
       if(now.gates&~prev.gates)mix.effect("gate");
       if(now.lifting&&!prev.lifting)mix.effect("lift");
       if(now.vent&&!prev.vent)mix.effect("vent");
@@ -522,5 +534,5 @@
       }
     }
   }
-  globalThis.EchoAudio={Mixer,Cues};
+  globalThis.EchoAudio={Mixer,Cues,academyTrack:tracks.length};
 })();

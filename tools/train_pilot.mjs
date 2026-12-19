@@ -6,6 +6,7 @@ import "../dist/expert.js";
 import "../dist/guard-policy.js";
 import "../dist/yard.js";
 import "../dist/transfer.js";
+import "../dist/campus.js";
 import "../dist/records.js";
 import "../dist/quiz.js";
 import "../dist/pilot.js";
@@ -24,7 +25,8 @@ const spaces=[
   {carrierFirst:[0,1],switchAt:[169,250],hold:[0,38]},
   {innerFirst:[0,1],release:[40,245],supply:[45,265],},
   {northFirst:[0,1],swap:[0,1],north:[179,248],south:[179,248]},
-  {hold:[5,24],handoff:[6,30]}
+  {hold:[5,24],handoff:[6,30]},
+  ...Array.from({length:5},()=>({hold:[3,19]}))
 ].map(s=>({...s,priority:[0,3],rest:[0,1],cadence:[15,19],shield:[10,47]}));
 // Unseen start delays and observation cadences exercise timing margins on the unmodified clock.
 const trainingConditions=[{stride:3,delay:0},{stride:4,delay:6}];

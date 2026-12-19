@@ -116,7 +116,7 @@
     if(level.academy)return EchoRooftop.build(kit);
     if(level.car)return buildTransferScene(level,kit);
     function finish(model){
-      const crew=buildDockCrew(kit),station=EchoStations.decorate(kit);
+      const crew=buildDockCrew(kit),station=level.campus?{lamps:[],animate(){}}:EchoStations.decorate(kit);
       const relay=EchoPort.build(kit,station.lamps),yardDraw=buildYard(kit);
       return {fixed,live,lamps:station.lamps,animate(game,time,camera,first,match,aim,orbit){
         yardDraw(game,camera,false);
@@ -126,6 +126,7 @@
         return model.animate(game,time);
       }};
     }
+    if(level.campus)return finish(buildCampus(kit));
     if(level.id>1)return finish(buildFacility(level,kit));
 
     // The cutaway slab and its inset anchor plates.

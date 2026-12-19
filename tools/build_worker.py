@@ -42,12 +42,12 @@ def published_url(match):
 
 entry[2] = re.sub(r'(src|href)="([\w./-]+)(\.js|\.css)"', published_url, entry[2])
 
-rules = [(dist / name).read_text() for name in ["simulation.js", "operations.js", "expert.js", "guard-policy.js", "yard.js", "transfer.js", "records.js"]]
+rules = [(dist / name).read_text() for name in ["simulation.js", "operations.js", "expert.js", "guard-policy.js", "yard.js", "transfer.js", "campus.js", "records.js"]]
 worker = "\n".join((root / "worker" / module).read_text() for module in ("trailer.mjs", "leaderboard.mjs"))
 demo_access = (root / "worker" / "demo-access.mjs").read_text()
 policy = root / "models" / "pilot.json"
-if not policy.is_file():
-    print("Training a local demo pilot for all seven missions...", flush=True)
+if not policy.is_file() or "12" not in json.loads(policy.read_text())["policies"]:
+    print("Training a local demo pilot for all twelve missions...", flush=True)
     subprocess.run(["node", "tools/train_pilot.mjs"], cwd=root, check=True)
 model = json.loads(policy.read_text())
 demo = json.dumps({key: model[key] for key in ("policies", "answers")}, ensure_ascii=False)

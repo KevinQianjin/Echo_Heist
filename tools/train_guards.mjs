@@ -1,4 +1,4 @@
-// Offline policy search for the eight campaign encounters. Test the real
+// Offline policy search for the thirteen campaign encounters. Test the real
 // movement, telegraph and return mechanics separately from the puzzle clock.
 import fs from "node:fs";
 import "../dist/simulation.js";
@@ -7,11 +7,12 @@ import "../dist/expert.js";
 import "../dist/guard-policy.js";
 import "../dist/yard.js";
 import "../dist/transfer.js";
+import "../dist/campus.js";
 
 const {STEP}=EchoSim;
 const results=[null];
 function episode(stage,policy,variant){
-  const level=Math.min(7,stage),game=EchoCampaign.createMission(level);
+  const level=stage>=9?stage-1:Math.min(7,stage),game=EchoCampaign.createMission(level);
   game.start();
   const p=game.player,y=game.yard;
   if(level===7){
@@ -26,7 +27,8 @@ function episode(stage,policy,variant){
     if(stage===6){game.phase=2;game.contacts.add("goal").add("c").add("d");game.time=13.45;}
   }
   const start=game.time,home={x:p.x,z:p.z};
-  y.enter(game);y.policy=policy;y.spawn(game,0);
+  EchoGuards[stage]=policy;
+  y.enter(game);y.spawn(game,0);
   const rookie=variant%2===0;
   let pressure=0,threat=0,emitted=0;
   // Include the second formation in its own right. The player demonstration
@@ -59,16 +61,16 @@ function evaluate(stage,policy,conditions){
   const count=samples.reduce((s,t)=>s+t.emitted,0)/samples.length;
   // Fit a difficulty curve while preserving reaction time. Avoid combinations
   // that repeatedly exhaust all seven hearts and shields in ten seconds.
-  const target=1.15+stage*.5;
+  const target=stage>=9?4.2+(stage-9)*.24:1.15+stage*.5;
   const loss=(rate-target)**2+.001*(near-(22+stage*7))**2+
     .018*(count-(1.5+stage*.93))**2+samples.filter(t=>t.pressure>=7).length+
     .12*Math.abs(policy.cue-1)+.14*Math.abs(policy.drift-1);
   return {policy,loss,rate};
 }
-for(let stage=1;stage<=8;stage++){
+for(let stage=1;stage<=13;stage++){
   const candidates=[];
   // Shorten only the recovery between attacks. The opening and tells stay legible.
-  const restGrid=stage===6?[.72,.75,.78]:stage===7?[.83,.87,.91]:stage===8?[.75,.79,.82]:[.95,1,1.12];
+  const restGrid=stage>=9?[.81,.86,.91]:stage===6?[.72,.75,.78]:stage===7?[.83,.87,.91]:stage===8?[.75,.79,.82]:[.95,1,1.12];
   for(const cue of [1,1.06,1.16])for(const drift of [.92,1,1.09])for(const rest of restGrid){
     candidates.push(evaluate(stage,{cue,drift,rest},[0,1,2,3,4,5,6,7]));
   }
