@@ -577,21 +577,50 @@
   display:flex;flex-flow:column;max-height:calc(100dvh - 34px);min-height:0
 }
 #panel .panel-inner>:not(#panel-body){flex-shrink:0}
-/* Constrain the sheet and its inner layout to the same safe viewport, even
-   while the answer expands or a long translated option wraps at high zoom. */
-.fh-sheet:has(#panel[data-mode=quiz]){
-  --quiz-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)));
-  max-height:var(--quiz-height)
+/* Reserve the feedback space before the first glass capture. Changing
+   questions and opening the editor should only reflow the scrollable body. */
+.fh-sheet:has(#panel:is([data-mode=quiz],[data-mode=settings])){
+  --quiz-height:min(var(--quiz-limit,660px),calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)) - 6px));
+  height:var(--quiz-height)
 }
-.fh-scroll:has(#panel[data-mode=quiz]){max-height:100%;min-width:0}
+.fh-sheet:has(#panel[data-mode=settings]){--quiz-limit:740px}
+.fh-scroll:has(#panel:is([data-mode=quiz],[data-mode=settings])){max-height:100%;min-width:0}
+#panel:is([data-mode=quiz],[data-mode=settings]) .panel-inner{
+  height:calc(var(--quiz-height) - 2px);box-sizing:border-box
+}
+body:has(#panel[data-mode=quiz][open]) #field-ui .fh-clock{visibility:hidden}
 #panel[data-mode=quiz] .panel-inner{
-  box-sizing:border-box;max-height:calc(var(--quiz-height) - 4px);
   display:grid;grid-template-rows:auto auto minmax(0,1fr) auto
 }
 #panel[data-mode=quiz] #panel-body{min-width:0;overflow-x:hidden;overflow-wrap:anywhere}
 #panel[data-mode=quiz] :is(.quiz-choice,.quiz-prompt,.quiz-feedback,.quiz-choice span){min-width:0;overflow-wrap:anywhere}
 #panel[data-mode=quiz] #panel-actions{min-width:0;max-width:100%;align-self:end}
 #panel[data-mode=quiz] #panel-actions button{white-space:normal;max-width:100%}
+#panel .quiz-editor,#panel .quiz-answer{grid-template-columns:minmax(0,1fr)}
+#panel .quiz-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#panel .quiz-item{border-bottom:1px solid #add9f43b;padding:7px 0}
+#panel .quiz-item:last-child,#panel .quiz-item .quiz-row{border:0}
+#panel .quiz-item .quiz-row span,#panel .quiz-file-name,#panel .quiz-confirm{overflow-wrap:anywhere}
+#panel .quiz-item .quiz-tools{margin:3px 0 4px 25px}
+#panel .quiz-tools button{min-width:44px}
+#panel .quiz-tools .quiz-remove{border-color:#ffac986e;color:#ffcebd}
+#panel .quiz-confirm{width:100%;font-size:14px;color:#ffe1cf}
+#panel .quiz-issue,#panel .quiz-error{font-size:14px;color:#ffcfbd;font-weight:600}
+#panel .quiz-issue:empty,#panel .quiz-error:empty,#panel .quiz-note:empty{display:none}
+#panel .quiz-field [aria-invalid=true]{border-color:#ffab99;box-shadow:0 0 0 1px #ffab99}
+#panel .quiz-file-name{font-size:14px;flex:1;min-width:90px}
+#panel .quiz-photo{max-width:100%;max-height:155px;border-radius:10px}
+#panel .quiz-note{font-size:14px;line-height:1.5}
+#panel .quiz-switch .quiz-draft{color:#ffda90;font-weight:700;font-size:14px}
+#panel :is(.quiz-draft,.quiz-photo,.quiz-tools button)[hidden]{display:none}
+#panel .quiz-row{font-size:14px}
+#panel .quiz-field :is(input,select,textarea){font-size:16px}
+#panel .question-list:has(.quiz-item){max-height:clamp(160px,36dvh,320px)}
+@media(max-height:400px){
+  #panel:is([data-mode=quiz],[data-mode=settings]) .dialog-kicker{display:none}
+  #panel[data-mode=settings] .panel-top{position:absolute;right:18px;top:6px}
+  #panel[data-mode=settings] .panel-inner h2{padding-right:42px}
+}
 .fh-scroll:has(#panel[data-mode=guide]){color-scheme:dark;scrollbar-color:#52869c #0c2b4370}
 #panel .volume-status{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}
 #panel .volume-status strong{color:#a2f5e9}

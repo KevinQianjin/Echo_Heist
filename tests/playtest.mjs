@@ -29,6 +29,25 @@ function session(level){
   return {g,run,act,until,at,settle,mark,rewind,save};
 }
 
+test("01 a vent heads-up lasts 0.8 seconds before interaction, independent of fast wait",()=>{
+  for(const fast of [false,true]){
+    const {g,run,act,at,until,mark,rewind}=session(1);
+    at(13);mark("crane");until(()=>g.yard.running);act("pulse");until(()=>g.yard.done);
+    if(!g.player.use)act("use");
+    rewind();mark("lift");
+    let headsUp=0,open=0;
+    while(g.liftY<EchoSim.H&&g.status==="playing"){
+      const extra=fast?Math.min(3,g.waitSteps):0;
+      for(let i=0;i<=extra;i++)run.step(0,0);
+      if(g.ventApproaching()){
+        headsUp++;assert.equal(open,0);assert.notEqual(g.near(),"vent");
+      }
+      if(g.near()==="vent"){open++;assert.ok(!g.ventApproaching());}
+    }
+    assert.equal(headsUp,24);assert.equal(open,54);
+    assert.ok(!g.ventApproaching());
+  }
+});
 function tower(){
   const s=session(1),{g,act,at,until,mark,rewind}=s;
   at(23);mark("crane");until(()=>g.yard.running);act("pulse");until(()=>g.yard.done);
@@ -105,6 +124,7 @@ function airlock(){
   mark("a");at(18.8);mark("clear");rewind();at(21.4);mark("b");rewind();
   mark("gauge");clearField(s);until(()=>g.phase===2);
   assert.equal(g.timer,5);assert.match(EchoLoopUI.approach(g).note,/自動鎖壓/);
+  assert.deepEqual(g.yard.damage,[]);
   return s;
 }
 test("05 repeated E confirms the exit both close to C and after leaving the console",()=>{

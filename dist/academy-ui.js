@@ -90,7 +90,11 @@
       else if(kind==="award"){
         show("unlock","★  "+name+"　已獲得");awardEnd=performance.now()+2400;
       }else if(kind==="stage"){
-        show("title",A.titles[name]);show("count","00　/　特工學院　 "+Math.min(6,name+1)+" / 6");
+        // The first stage event fires inside Training's constructor.
+        const single=lesson>0;
+        show("title",single&&name===6?"練習完成":A.titles[name]);
+        show("count",single?"單項練習 · "+(lesson===3?"反彈":A.titles[lesson]):"00　/　特工學院　 "+Math.min(6,name+1)+" / 6");
+        $("progress").hidden=single;
         $("progress").style.setProperty("--n",Math.min(6,name+1));
         $("intro-skip").hidden=!!name;root.dataset.lesson=String(name);
         rightLook=touchOrbit=false;align={};priorButtons="";

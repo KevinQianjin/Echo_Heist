@@ -48,62 +48,117 @@
   function shuffle(items,rand){
     const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;
   }
+  const hasAnswer=value=>/[^\s,，、;；|]/u.test(value);
+  function readHistory(data){
+    const history=new Map();
+    for(const row of Array.isArray(data)?data:[]){
+      if(!Array.isArray(row))continue;
+      const [id,right,total,saved]=row;
+      if(typeof id==="string"&&Number.isSafeInteger(right)&&right>=0&&Number.isSafeInteger(total)&&right<=total)
+        history.set(id,{right,total,saved:saved===true});
+    }
+    return history;
+  }
   class Library {
     constructor(storage,rand=Math.random){
       this.storage=storage;this.rand=rand;this.key="echo-heist-polyu-v1";
-      let data={};try{data=JSON.parse(storage?.getItem(this.key)||"{}")||{};}catch{}
+      const data=this.read()||{};
       this.settings=cleanSettings(data.settings||{});
       this.own=personal(data.own);
-      // Keep only question ids and counters. Never duplicate private diagrams or answers.
-      this.history=new Map();
-      for(const row of Array.isArray(data.history)?data.history:[]){
-        if(!Array.isArray(row))continue;
-        const [id,right,total,saved]=row;
-        if(typeof id==="string"&&Number.isSafeInteger(right)&&right>=0&&Number.isSafeInteger(total)&&right<=total)
-          this.history.set(id,{right,total,saved:saved===true});
-      }
+      this.history=readHistory(data.history);
+      this.edits=new Map();this.historyChanges=new Set();this.settingsChanged=false;
       this.remaining=[];this.poolKey="";this.previous=null;
+    }
+    read(){
+      try{return JSON.parse(this.storage?.getItem(this.key)||"{}")||{};}catch{return null;}
     }
     entries(settings=this.settings){
       return [...practice,...this.own].filter(q=>(settings.source==="all"||settings.source===q.source)&&(settings.subject==="mixed"||settings.subject===q.subject));
     }
     pool(settings=this.settings){return this.entries(settings).filter(q=>!settings.excluded.includes(q.id));}
+    // Merge only intentional local changes onto the latest bank. An old tab
+    // recording an answer must never put a deleted question back into storage.
+    sync(){
+      if(!this.storage)return;
+      const data=this.read();if(!data)return null;
+      const bank=new Map(personal(data.own).map(q=>[q.id,q]));
+      for(const [id,change] of this.edits){
+        if(change==="delete")bank.delete(id);
+        else if(change==="add"||bank.has(id))bank.set(id,this.own.find(q=>q.id===id));
+      }
+      this.own=[...bank.values()];
+      const history=readHistory(data.history);
+      for(const id of this.historyChanges){
+        history.delete(id);
+        if(this.history.has(id))history.set(id,this.history.get(id));
+      }
+      for(const id of history.keys())if(id.startsWith("u-")&&!bank.has(id))history.delete(id);
+      this.history=history;
+      // Keep the mode of an ongoing run separate from another tab's settings.
+      this.settings=this.usable(this.settings);
+      return this.usable(cleanSettings(data.settings||{}));
+    }
+    usable(settings){
+      const ids=new Set(this.own.map(q=>q.id));
+      const next={...settings,excluded:settings.excluded.filter(id=>!id.startsWith("u-")||ids.has(id))};
+      if(next.enabled&&!this.pool(next).length)return {...next,source:"practice",excluded:[]};
+      return next;
+    }
     persist(){
       if(!this.storage)return false;
       try{
-        let saved;try{saved=JSON.parse(this.storage.getItem(this.key)||"{}");}catch{}
-        const ids=new Set(this.own.map(q=>q.id));
-        for(const q of personal(saved?.own))if(!ids.has(q.id)){this.own.push(q);ids.add(q.id);}
-        this.storage.setItem(this.key,JSON.stringify({settings:this.settings,own:this.own,history:Array.from(this.history,([id,h])=>[id,h.right,h.total,h.saved])}));return true;
+        const latest=this.sync();if(!latest)return false;
+        const settings=this.settingsChanged?this.settings:latest;
+        this.storage.setItem(this.key,JSON.stringify({settings,own:this.own,history:Array.from(this.history,([id,h])=>[id,h.right,h.total,h.saved])}));
+        this.edits.clear();this.historyChanges.clear();this.settingsChanged=false;
+        return true;
       }catch{return false;}
     }
     configure(input){
+      this.sync();
       const next=cleanSettings(input);if(next.enabled&&!this.pool(next).length)return false;
-      this.settings=next;this.persist();return true;
+      this.settings=next;this.settingsChanged=true;this.persist();return true;
     }
-    add(subject,prompt,answers,why="",diagram=""){
+    add(subject,prompt,answers,why="",diagram="",id=null){
       if(!["physics","math"].includes(subject))return null;
-      const accepted=[...new Set(answers.map(s=>s.trim()).filter(Boolean))];if(!prompt.trim()||!accepted.length)return null;
-      const item={id:"u-"+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)),source:"mine",subject,topic:"自選題",prompt:prompt.trim(),answers:accepted,wrong:[],why:why.trim(),diagram:validDiagram(diagram)?diagram:""};
-      this.own.push(item);return item;
+      const accepted=[...new Set(answers.map(s=>s.trim()).filter(hasAnswer))];if(!prompt.trim()||!accepted.length)return null;
+      const index=this.own.findIndex(q=>q.id===id);
+      if(id!==null&&index<0)return null;
+      const item={id:id??("u-"+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2))),source:"mine",subject,topic:"自選題",prompt:prompt.trim(),answers:accepted,wrong:[],why:why.trim(),diagram:validDiagram(diagram)?diagram:""};
+      if(index<0)this.own.push(item);else this.own[index]=item;
+      if(this.edits.get(item.id)!=="add")this.edits.set(item.id,index<0?"add":"edit");
+      this.settings=this.usable(this.settings);
+      return item;
+    }
+    remove(id){
+      const index=this.own.findIndex(q=>q.id===id);
+      if(index<0)return false;
+      this.own.splice(index,1);this.history.delete(id);this.historyChanges.delete(id);
+      this.edits.set(id,"delete");this.settings=this.usable(this.settings);
+      this.remaining=this.remaining.filter(key=>key!==id);
+      if(this.previous===id)this.previous=null;
+      return true;
     }
     next(){
+      this.sync();
       const pool=this.pool(),key=pool.map(q=>q.id).join("|");if(!pool.length)return null;
       if(key!==this.poolKey||!this.remaining.length){
-        this.poolKey=key;this.remaining=shuffle(pool,this.rand);
+        this.poolKey=key;this.remaining=shuffle(pool.map(q=>q.id),this.rand);
         const n=this.remaining.length;
-        if(n>1&&this.remaining[n-1].id===this.previous)[this.remaining[0],this.remaining[n-1]]=[this.remaining[n-1],this.remaining[0]];
+        if(n>1&&this.remaining[n-1]===this.previous)[this.remaining[0],this.remaining[n-1]]=[this.remaining[n-1],this.remaining[0]];
       }
-      const q=this.remaining.pop();this.previous=q.id;
+      this.previous=this.remaining.pop();const q=pool.find(item=>item.id===this.previous);
       return {q,options:q.wrong.length?shuffle([q.answers[0],...q.wrong],this.rand):[]};
     }
     record(q,correct){
+      this.sync();this.historyChanges.add(q.id);
       const h=this.history.get(q.id)||{right:0,total:0,saved:false};
       this.history.delete(q.id);
       this.history.set(q.id,{right:h.right+Number(correct),total:h.total+1,saved:h.saved||!correct});
       return this.persist();
     }
     bookmark(q,saved){
+      this.sync();this.historyChanges.add(q.id);
       const h=this.history.get(q.id)||{right:0,total:0};
       this.history.set(q.id,{...h,saved});return this.persist();
     }
@@ -122,5 +177,5 @@
     }
     correct(q,answer){return q.answers.some(v=>equivalent(answer,v));}
   }
-  globalThis.EchoQuiz={Library,subjects,practice};
+  globalThis.EchoQuiz={Library,subjects,practice,hasAnswer};
 })();

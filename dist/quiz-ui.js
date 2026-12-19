@@ -58,68 +58,166 @@
     }
     tabs.append(saved,all);fold.append(title,tabs,notice,items);draw(true);panel.append(row,fold);return panel;
   }
+  // Native form messages follow the browser locale. Keep the error beside
+  // the offending field and announce it even when the form is scrolled.
+  function validation(form){
+    form.noValidate=true;
+    const message=el("div","quiz-issue");message.setAttribute("role","alert");
+    let target,detail;
+    function clear(){
+      target?.removeAttribute("aria-invalid");target?.removeAttribute("aria-describedby");
+      if(detail!==message)detail?.remove();
+      target=detail=null;message.textContent="";
+    }
+    function fail(control,text){
+      clear();target=control;
+      detail=form.classList.contains("quiz-editor")?el("span","quiz-error",text):message;
+      detail.id="error-"+(control.name||"diagram");
+      control.setAttribute("aria-invalid","true");control.setAttribute("aria-describedby",detail.id);
+      if(detail!==message)(control.closest(".quiz-field")||control).after(detail);
+      message.textContent=text;control.focus({preventScroll:true});control.scrollIntoView({block:"center"});
+    }
+    form.addEventListener("input",clear);
+    return {message,clear,fail};
+  }
+  function editor(subject,onSave){
+    const mine=el("details","quiz-fold"),title=el("summary",null,"新增我的題目"),form=el("form","quiz-editor");
+    mine.append(title,form);
+    const check=validation(form),ownSubject=select([["physics","物理"],["math","數學"]],subject.value==="math"?"math":"physics","own-subject");
+    const prompt=el("textarea");prompt.name="own-prompt";prompt.rows=3;prompt.placeholder="輸入題幹，或附上題目圖片";
+    const photo=el("input");photo.type="file";photo.name="own-diagram";photo.accept="image/png,image/jpeg,image/webp";photo.hidden=true;
+    const pick=button("選擇圖片",()=>photo.click(),"quiz-secondary"),fileName=el("span","quiz-file-name");
+    fileName.setAttribute("role","status");
+    const clearPhoto=button("移除圖片",()=>{setImage("");pick.focus();},"quiz-secondary");
+    const preview=el("img","quiz-photo");preview.alt="題目附圖預覽";
+    const files=el("div","quiz-tools");files.append(pick,fileName,clearPhoto,photo);
+    const answers=el("textarea");answers.name="own-answers";answers.rows=2;answers.required=true;answers.placeholder="例如 9.8 m/s²";
+    const why=el("textarea");why.name="own-why";why.rows=2;
+    const add=el("button","quiz-secondary","儲存並選用這題");add.type="submit";
+    const cancel=button("取消編輯",()=>{reset();title.focus();},"quiz-secondary");
+    const commands=el("div","quiz-tools");commands.append(add,cancel);
+    const note=el("span","quiz-note");note.hidden=true;
+    form.append(field("科目",ownSubject),field("題目",prompt),files,preview,field("可接受的答案（每行一個）",answers),
+      field("解題過程（選填）",why),note,check.message,commands);
+    let editing=null,diagram="",request=0;
+    function setImage(data,name){
+      request++;diagram=data;photo.value="";check.clear();add.disabled=false;
+      preview.hidden=clearPhoto.hidden=!data;
+      if(data)preview.src=data;else preview.removeAttribute("src");
+      fileName.textContent=data?(name||"已保留原圖"):"尚未選擇圖片";
+    }
+    photo.onchange=async()=>{
+      const file=photo.files?.[0];if(!file)return;
+      const task=++request;
+      add.disabled=true;fileName.textContent="正在載入附圖…";
+      try{
+        if(!photo.accept.split(",").includes(file.type))throw Error();
+        const data=await readDiagram(file);
+        if(task===request)setImage(data,file.name);
+      }catch{
+        if(task!==request)return;
+        setImage(diagram);check.fail(pick,"無法讀取圖片，請選用 PNG、JPEG 或 WebP。");
+      }
+    };
+    function reset(q=null){
+      editing=q;title.textContent=q?"編輯我的題目":"新增我的題目";
+      ownSubject.value=q?.subject||(subject.value==="math"?"math":"physics");
+      prompt.value=q?.prompt||"";answers.value=q?.answers.join("\n")||"";why.value=q?.why||"";
+      setImage(q?.diagram||"");add.textContent=q?"儲存修改":"儲存並選用這題";
+      cancel.hidden=!q;mine.open=!!q;note.hidden=!q;
+      note.textContent=q?"保留這題的收藏與作答紀錄。":"";
+    }
+    form.onsubmit=e=>{
+      e.preventDefault();if(add.disabled)return;
+      check.clear();
+      const caption=prompt.value.trim()||(diagram?"依附圖作答。":"");
+      if(!caption)return check.fail(prompt,"請輸入題目或選擇一張圖片。");
+      const rows=answers.value.split(/\r?\n/);
+      if(!rows.some(EchoQuiz.hasAnswer))return check.fail(answers,"請輸入至少一個答案，每行一個。");
+      if(onSave(editing,ownSubject.value,caption,rows,why.value,diagram))reset();
+    };
+    reset();
+    return {mine,edit(q,warn){
+      reset(q);
+      if(warn)note.textContent+=" 更改科目後，現行題庫若無題可抽，將改用同科內建練習。";
+      prompt.focus({preventScroll:true});title.scrollIntoView({block:"start"});
+    },forget(id){if(editing?.id===id)reset();}};
+  }
   function settings({lib,body,actions,apply,close,enable=false}){
+    lib.sync();
     const draft={...lib.settings,excluded:[...lib.settings.excluded]};
     if(enable)draft.enabled=true;
     const enabled=el("input");enabled.type="checkbox";enabled.checked=draft.enabled;enabled.name="quiz-enabled";
-    const toggle=el("label","quiz-switch"),toggleText=el("span");
-    toggleText.append(el("strong",null,"啟用 PolyU 模式"),el("small",null,"首次倒帶與通關各答對一題。作答時，關卡和分身會一起暫停。"));
+    const toggle=el("label","quiz-switch"),toggleText=el("span"),pending=el("small","quiz-draft","尚未套用");
+    pending.setAttribute("role","status");
+    toggleText.append(el("strong",null,"啟用 PolyU 模式"),el("small",null,"首次倒帶與通關各答對一題。作答時，關卡和分身會一起暫停。"),pending);
     toggle.append(enabled,toggleText);
     const subject=select([["mixed","混合物理與數學"],["physics","物理"],["math","數學"]],draft.subject,"quiz-subject");
     const source=select([["practice","內建原創練習"],["mine","我的題庫"],["all","全部題庫"]],draft.source,"quiz-source");
     const filters=el("div","quiz-filters");filters.append(field("科目",subject),field("題目來源",source));
     const bank=el("details","quiz-fold"),bankTitle=el("summary"),list=el("div","question-list");
     bank.append(bankTitle,list);
-    const mine=el("details","quiz-fold"),mineTitle=el("summary",null,"新增我的題目"),form=el("form","quiz-editor");
-    mine.append(mineTitle,form);
-    const ownSubject=select([["physics","物理"],["math","數學"]],draft.subject==="math"?"math":"physics","own-subject");
-    const prompt=el("textarea");prompt.name="own-prompt";prompt.rows=3;prompt.placeholder="輸入題幹，或附上題目圖片";
-    const photo=el("input");photo.type="file";photo.name="own-diagram";photo.accept="image/png,image/jpeg,image/webp";
-    const answers=el("textarea");answers.name="own-answers";answers.rows=2;answers.required=true;answers.placeholder="例如 9.8 m/s²";
-    const why=el("textarea");why.name="own-why";why.rows=2;
-    const add=el("button","quiz-secondary","儲存並選用這題");add.type="submit";
-    const notice=el("div","quiz-note");notice.setAttribute("role","status");
-    form.append(field("科目",ownSubject),field("題目",prompt),field("題目或附圖（選填）",photo),field("可接受的答案（每行一個）",answers),field("解題過程（選填）",why),add);
+    const notice=el("div","quiz-note");notice.setAttribute("role","status");notice.tabIndex=-1;
     const count=el("p","quiz-count");count.setAttribute("aria-live","polite");
-    const save=button("套用設定",()=>{if(lib.configure(draft))apply();});
+    const save=button("套用設定",()=>{if(lib.configure(draft))apply();else rebuild();});
+    let log=notebook(lib);
     function counts(){
-      const n=lib.pool(draft).length;bankTitle.textContent="選擇個別題目（已選 "+n+" 題）";
+      const n=lib.pool(draft).length;
+      const editable=lib.entries(draft).some(q=>q.source==="mine");
+      bankTitle.textContent="選擇個別題目（已選 "+n+" 題）"+(editable?" · 編輯或刪除":"");
       count.textContent=n?"本次可抽 "+n+" 題。同一組題目會先抽完一遍。":draft.source==="mine"&&!lib.own.length?"我的題庫目前是空的。可以在下方新增題目，或選用內建練習。":"目前沒有符合條件的題目。請勾選題目或更換科目。";
       save.disabled=draft.enabled&&!n;
+      pending.hidden=["enabled","source","subject"].every(k=>draft[k]===lib.settings[k])&&
+        draft.excluded.length===lib.settings.excluded.length&&draft.excluded.every(id=>lib.settings.excluded.includes(id));
+    }
+    function refresh(message){
+      const updated=notebook(lib);log.replaceWith(updated);log=updated;
+      rebuild();notice.textContent=message;notice.focus({preventScroll:true});notice.scrollIntoView({block:"nearest"});
+    }
+    const form=editor(subject,(editing,...fields)=>{
+      lib.sync();
+      const item=lib.add(...fields,editing?.id??null);
+      if(!item){refresh("題目已在其他分頁刪除，請重新選題。");return true;}
+      const stored=lib.persist();
+      if(!editing)draft.source=source.value="mine";
+      if(draft.subject!=="mixed")draft.subject=subject.value=item.subject;
+      refresh(stored?(editing?"已儲存修改，作答紀錄已保留。":"已存入我的題庫。套用設定後即可抽到。"):
+        "本機儲存空間不足或無法使用，變更只在本頁生效。");
+      return true;
+    });
+    function lastActive(q){const pool=lib.pool();return lib.settings.enabled&&pool.length===1&&pool[0].id===q.id;}
+    function toolsFor(q){
+      const group=el("div","quiz-tools");
+      const edit=button("編輯",()=>form.edit(q,lastActive(q)),"quiz-secondary");
+      const remove=button("刪除",()=>{
+        const note=el("span","quiz-confirm","同時刪除這題的收藏與作答紀錄？"+(lastActive(q)?" 目前啟用的題庫將改用同科內建練習。":""));
+        const confirm=button("確認刪除",()=>{
+          form.forget(q.id);lib.remove(q.id);
+          draft.excluded=draft.excluded.filter(id=>id!==q.id);
+          refresh(lib.persist()?"已刪除題目和相關紀錄。":"本頁已移除題目，但瀏覽器未能儲存變更。");
+        },"quiz-secondary quiz-remove");
+        const cancel=button("取消",()=>{group.replaceChildren(edit,remove);remove.focus();},"quiz-secondary");
+        group.replaceChildren(note,cancel,confirm);cancel.focus();
+      },"quiz-secondary quiz-remove");
+      group.append(edit,remove);return group;
     }
     function rebuild(){
       const all=lib.entries(draft);list.replaceChildren();
       for(const q of all){
         const label=el("label","quiz-row"),check=el("input");check.type="checkbox";check.checked=!draft.excluded.includes(q.id);check.dataset.question=q.id;
         check.onchange=()=>{draft.excluded=draft.excluded.filter(id=>id!==q.id);if(!check.checked)draft.excluded.push(q.id);counts();};
-        label.append(check,el("span",null,subjects[q.subject]+" · "+q.prompt));list.append(label);
+        label.append(check,el("span",null,subjects[q.subject]+" · "+q.prompt));
+        if(q.source==="mine"){
+          const row=el("div","quiz-item");row.append(label,toolsFor(q));list.append(row);
+        }else list.append(label);
       }
       if(!all.length)list.append(el("span","quiz-note","這個來源目前沒有此科目的題目。"));
       counts();
     }
-    source.onchange=()=>{draft.source=source.value;if(draft.source==="mine"&&!lib.own.length)mine.open=true;rebuild();};
+    source.onchange=()=>{draft.source=source.value;if(draft.source==="mine"&&!lib.own.length)form.mine.open=true;rebuild();};
     subject.onchange=()=>{draft.subject=subject.value;rebuild();};
     enabled.onchange=()=>{draft.enabled=enabled.checked;counts();};
-    form.onsubmit=async event=>{
-      event.preventDefault();if(add.disabled)return;
-      const file=photo.files?.[0],caption=prompt.value.trim()||(file?"依附圖作答。":"");
-      if(!caption||!answers.value.trim()){notice.textContent="請填寫題幹或附圖，並輸入至少一個答案。";return;}
-      let diagram="";
-      if(file){
-        add.disabled=true;notice.textContent="正在載入附圖…";
-        try{diagram=await readDiagram(file);}
-        catch{notice.textContent="無法讀取這張圖。請選用 PNG、JPEG 或 WebP 圖片。";return;}
-        finally{add.disabled=false;}
-      }
-      const item=lib.add(ownSubject.value,caption,answers.value.split(/\r?\n/),why.value,diagram);
-      if(!item)return;
-      const stored=lib.persist();draft.source="mine";source.value="mine";
-      if(draft.subject!=="mixed"){draft.subject=item.subject;subject.value=item.subject;}
-      prompt.value=answers.value=why.value=photo.value="";mine.open=false;
-      notice.textContent=stored?"已存入這個瀏覽器的「我的題庫」。套用設定後即可抽到。":"已加入本次遊戲。瀏覽器目前無法長期儲存這題。";
-      rebuild();
-    };
-    body.append(toggle,notebook(lib),filters,count,bank,mine,notice);actions.append(save,button("返回",close));rebuild();
+    body.append(toggle,log,filters,count,bank,form.mine,notice);actions.append(save,button("返回",close));rebuild();
   }
   function ask({lib,body,actions,goHome,checkpoint,resume,grade,advance}){
     function drawQuestion(){
@@ -136,11 +234,13 @@
         feedback.append(el("strong",null,ok?"答對了":"這次答錯了"),el("span",null,"正確答案為 "+q.answers[0]+(q.why?"。"+q.why:"。")));
         const stored=lib.record(q,ok);
         const toggle=button("",()=>{
-          const persisted=lib.bookmark(q,!lib.history.get(q.id).saved);
+          const persisted=lib.bookmark(q,!lib.history.get(q.id)?.saved);
           label();if(!persisted)warn.hidden=false;
         },"quiz-secondary");
         function label(){
-          const saved=lib.history.get(q.id).saved;
+          const saved=!!lib.history.get(q.id)?.saved;
+          toggle.disabled=q.source==="mine"&&!lib.own.some(item=>item.id===q.id);
+          if(toggle.disabled){toggle.textContent="本題已在其他分頁刪除";return;}
           toggle.textContent=saved?"已收藏 · 移除":"收藏解析";
           toggle.setAttribute("aria-pressed",String(saved));
         }
@@ -162,8 +262,13 @@
       }else{
         const input=el("input");input.name="response";input.type="text";input.required=true;input.autocomplete="off";
         const submitBtn=el("button","quiz-secondary","提交答案");submitBtn.type="submit";
-        entry.append(field("你的答案（依題目單位作答）",input),submitBtn);
-        entry.onsubmit=e=>{e.preventDefault();submit(input.value);};
+        const check=validation(entry);
+        entry.append(field("你的答案（依題目單位作答）",input),check.message,submitBtn);
+        entry.onsubmit=e=>{
+          e.preventDefault();
+          if(!EchoQuiz.hasAnswer(input.value))return check.fail(input,"請先輸入答案。");
+          check.clear();submit(input.value);
+        };
       }
       body.append(meta,prompt);
       if(q.diagram){

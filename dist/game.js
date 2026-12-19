@@ -144,10 +144,17 @@
   mixer.avatar=avatar;
   const coarse=matchMedia("(pointer:coarse)"),reduced=matchMedia("(prefers-reduced-motion:reduce)");
   const narrowScreen=matchMedia("(max-width:870px)"),stickOption=$("#fh-stick");
-  let touchMode=coarse.matches;
+  const anyTouch=matchMedia("(any-pointer:coarse)");
+  let touchMode=coarse.matches,usedTouch=false;
+  function updateMarkerSize(){
+    // Separate finger-sized targets from the optional virtual movement stick.
+    view.touchTargets=!watch&&sim.status==="playing"&&
+      (touchMode||anyTouch.matches||usedTouch||navigator.maxTouchPoints>0||narrowScreen.matches);
+    shell.classList.toggle("touch-targets",view.touchTargets);
+  }
   function refreshInputMode(){
     const enabled=coarse.matches||(narrowScreen.matches&&stickOption.getAttribute("aria-pressed")==="true");
-    if(enabled===touchMode)return;
+    if(enabled===touchMode){updateMarkerSize();return;}
     touchMode=enabled;resetInput();
     $("#launch-mouse").classList.toggle("is-touch",touchMode);
     $("#fh-message").hidden=true;
@@ -800,7 +807,8 @@
       para("每輪有 60 秒。W 前進，S 後退，A、D 側移。方向鍵和手機搖桿也可移動。探索時按 R 倒帶，戰鬥中按 R 或點「重試」會先暫停確認，保留分身。");
       if(level===7){
         para("按住 Shift 奔跑。J、L 左右轉向，I、K 調整高低。手機左手搖桿移動，右手滑動轉向、輕點發球。");
-        para("C 回正至前進方向，V 切換背後與第一人稱。右上角「⋯」可選俯視或等角。橙色箭頭提示後方來球，鏡頭由你控制。");
+        para("按 C 把鏡頭轉回前進方向。按 V 從背後進入第一人稱，再按一次回到背後。俯視與等角請在右上角「⋯」選取。橙色箭頭提示後方來球。");
+        para("管理分身 · 本關兩段錄影分別負責 A 供電和 B 交接，無法單獨重錄。重試本輪會保留已錄好的分身。");
       }else para("按 V 或點右上角「⋯」切換背後、第一人稱、俯視和等角。拖動畫面或按 J、L 左右轉向。按 I、K 抬頭或低頭，按 W 朝視線方向前進。虛線框表示標記在畫面外，也能點選前往。");
       if(level===1)para("站在貨櫃上等待分身時，看到「加速等待」就可按住它或按住 T，以四倍速度等候。鬆開即可恢復。");
       if(level!==7)para("已有分身時，打開「暫停」再展開「管理分身」，選擇要重錄的分身。儲存新錄影前，仍可在暫停選單還原舊分身。");
@@ -808,7 +816,7 @@
       const steps=element("ol","guide-list");for(const step of (sim.status==="ready"?levels[previewId-1]:sim.level).guide)steps.append(element("li",null,step));b.append(steps);
       para(EchoRecordsUI.target(sim.status==="ready"?previewId:sim.level.id));
       para("黃色屏障升起後，擊退全部守衛才能離開。區內任何位置都可以擊退守衛。清場後若需回到機關，按 E 或點「返回機關」。");
-      para("探索時按 R 倒帶，最多保留兩個分身。時間耗盡會暫停，讓你選擇重試或儲存。暫停可重錄分身。封鎖期間只有確認重試後才會重置本輪守衛，原有分身會保留。");
+      para("探索時按 R 倒帶，最多保留兩個分身。時間耗盡會暫停，讓你選擇重試或儲存。封鎖期間只有確認重試後才會重置本輪守衛，原有分身會保留。");
       a.append(btn("明白了",closePanel));
     }else if(mode==="confirmRetry"){
       para("戰鬥已暫停。重試會回到本輪起點，守衛重新出現，保留已錄好的 "+sim.tapes.length+" 個分身。");
@@ -1196,10 +1204,14 @@
     $("#station-return").hidden=!returning;
     const guidedPad=sim.level.id===5&&near==="gauge"||$(".fh-brief").dataset.guided==="true"&&!!near&&(dock||sim.level.id===5||sim.level.id===4);
     ctx.hidden=returning||guidedPad||!!watch||!playing||sim.level.id===1&&held||(!near&&!assist)||sim.ventTime>0||!!sim.route||!!usedStation||!!sim.shotTarget&&!sim.level.car;
-    if(!ctx.hidden){
+    const soon=playing&&!watch&&sim.level.id===1&&view.ventUnlocked&&sim.ventApproaching();
+    if(soon){
+      ctx.hidden=false;ctx.firstElementChild.textContent="即將抵達";
+      ctx.lastElementChild.textContent="右側維修風管";
+    }else if(!ctx.hidden){
       const plate=sim.level.id===3&&!!sim.level.controls[near]||sim.level.expert&&sim.level.pads.includes(near)&&!sim.level.actions.includes(near);
       const storedHere=near==="shelf"&&sim.cargo==="shelf"&&!sim.released;
-      ctx.firstElementChild.textContent=held||plate||storedHere?"R":"E";
+      ctx.firstElementChild.textContent=held||plate||storedHere?"R":touchMode&&near==="vent"?"互動":"E";
       ctx.lastElementChild.textContent=held?"記錄並倒帶":assist?"走近"+sim.level.marks.find(m=>m.id===assist).name:storedHere?"倒帶，讓核心留在 B":plate?"記錄這段踏板路線":sim.level.expert?(sim.promptFor?.(near)||sim.level.prompts[near]):sim.player.use?"放開"+sim.level.controls[near]:sim.level.prompts[near];
     }
     if(sim.serial!==lastSerial){lastSerial=sim.serial;if(playing&&!watch)showMsg(sim.message);}
@@ -1246,7 +1258,7 @@
         badge.classList.toggle("anchored",sim.cargo==="shelf");
       }
       const touch=!watch&&touchMode&&playing;shell.classList.toggle("touching",touch);
-      view.touchTargets=touch;
+      updateMarkerSize();
       $("#touch-move").hidden=!touch;$("#touch-use").hidden=!touch;
     }
     if(watch){paintWatch();return;}
@@ -1574,6 +1586,10 @@
     query.delete("camera");query.delete("avatar");
     try{window.history.replaceState(null,"",window.location.pathname+(query.size?"?"+query:"")+(window.location.hash||""));}catch{}
   }
+  document.addEventListener("pointerdown",e=>{
+    if(!usedTouch&&e.pointerType==="touch"){usedTouch=true;updateMarkerSize();}
+  },{capture:true,passive:true});
+  anyTouch.addEventListener?.("change",updateMarkerSize);
   coarse.addEventListener?.("change",refreshInputMode);
   narrowScreen.addEventListener?.("change",refreshInputMode);updateSound();hud(true);
   if(watchLink){

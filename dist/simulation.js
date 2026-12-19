@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const H = 3.35, DURATION = 60, STEP = 1 / 30, COUNTDOWN_MS = 5000;
-  const WINDUP=1.65, LIFT_SPEED=.71, ASCENT=WINDUP+H/LIFT_SPEED;
+  const WINDUP=1.65, LIFT_SPEED=.71, ASCENT=WINDUP+H/LIFT_SPEED, VENT_ENTRY=1.04;
   const DOOR_PASS=.74, DOOR_SPEED=1.2, OPEN_DELAY=DOOR_PASS/DOOR_SPEED, LOCK_BY=47;
   // Allow a first-time player four seconds to cross the deck and operate B.
   const lateCrane=at=>at!=null&&at+ASCENT+4>LOCK_BY;
@@ -176,12 +176,16 @@
       if(this.level.expert)return this.level.pads.includes(id)?.76:.98;
       return id==="goal"?1:this.level.id===3?id==="entry"?.83:.79:.96;
     }
+    ventApproaching(){
+      return this.level?.id===1&&this.player.layer==="lift"&&!this.ventUsed&&this.ventTime<=0&&
+        this.liftY>VENT_ENTRY-.8*LIFT_SPEED&&this.liftY<=VENT_ENTRY&&dist(this.player,spots.vent)<this.radiusFor("vent");
+    }
     near() {
       const a=this.player;
       if(a.layer==="ground" && dist(a,spots.crane)<this.radiusFor("crane"))return "crane";
       if(a.layer==="upper" && dist(a,spots.lock)<this.radiusFor("lock"))return "lock";
       if(a.layer==="upper" && dist(a,spots.core)<this.radiusFor("core") && a.z<-2.38)return "core";
-      if(a.layer==="lift" && this.liftY>1.04 && this.liftY<2.30 && dist(a,spots.vent)<this.radiusFor("vent"))return "vent";
+      if(a.layer==="lift" && this.liftY>VENT_ENTRY && this.liftY<2.30 && dist(a,spots.vent)<this.radiusFor("vent"))return "vent";
       return null;
     }
     // Proximity assistance only walks to valid points, using the same gates and

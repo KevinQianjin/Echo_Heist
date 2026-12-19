@@ -184,6 +184,7 @@
       const rate=this.charge<.56?.14:.052;
       this.charge=clamp(this.charge+dt*(sealed?rate:-.30),0,held?.56:1);
       if(sealed&&this.yard.done&&this.near()==="gauge"&&this.charge>=.58&&this.charge<=.76){
+        this.yard.damage.length=0;
         this.phase=2;this.timer=this.exitWindow;this.say("已自動鎖壓，立即點天橋出口。");
       }
       if(this.charge>=.94)this.fail("艙壓超限","壓力升過安全帶。下次清場後站在 C，艙壓達 58% 至 76% 時會自動鎖壓。");
