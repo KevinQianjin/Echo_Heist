@@ -33,12 +33,16 @@
       form.querySelector("[data-file-note]").hidden=false;
     }
     form.querySelector("[data-cancel]").onclick=onCancel;
+    input.oninput=()=>{input.removeAttribute("aria-invalid");error.textContent="";};
     signal.addEventListener("abort",()=>{input.value="";form.remove();},{once:true});
     form.onsubmit=async event=>{
       event.preventDefault();
       if(submit.disabled||signal.aborted)return;
       const password=input.value.trim();
-      if(!password){error.textContent="請輸入本小時的密碼。";input.focus();return;}
+      if(!password){
+        error.textContent="請輸入本小時的示範密碼。";
+        input.setAttribute("aria-invalid","true");input.focus();return;
+      }
       const selected=Number(select.value);
       select.disabled=submit.disabled=true;submit.textContent="驗證中…";error.textContent="";input.removeAttribute("aria-invalid");
       try{

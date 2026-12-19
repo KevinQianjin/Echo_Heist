@@ -117,6 +117,16 @@
     if(!r.timeout&&r.late)actions.append(back);
     if(r.timeout)actions.append(button("重玩本關",restart));
   }
+  // Mission messages are shared by the simulation, replay and all input devices.
+  function touchMessage(text){
+    return text.replace(/按 R(?: 倒帶)?/g,"點「倒帶」").replace(/按 E/g,"點「互動」")
+      .replace(/按住 T ?/g,"按住「加速等待」").replace(/按左鍵或 F/g,"點「輔助發球」");
+  }
+  function completed(g){
+    const first=g.level.id===1;
+    const total=first?(g.ventUsed?2:5):g.level.tasks.length;
+    return {heading:g.level.won,note:first&&g.ventUsed?"秘密通道完成":"行動完成",step:total+" / "+total};
+  }
   // Identify the route from live echoes, never from the number printed after LOOP.
   function guide(g,mobile){
     const p=g.player,top=g.liftY>=EchoSim.H-.001,aboard=p.layer==="lift",up=p.layer==="upper";
@@ -290,5 +300,5 @@
     if(aim==="wait")return "金色護盾亮起，先等一下";
     return aim==="hit"?"中央準星已變紅 · 左鍵或 F 發球":"移動滑鼠，讓中央準星變紅 · 左鍵或 F 發球";
   }
-  globalThis.EchoLoopUI={manage,review,reviewTitle,guide,approach,pressure,aimText,role,stamp};
+  globalThis.EchoLoopUI={manage,review,reviewTitle,guide,approach,pressure,aimText,role,stamp,completed,touchMessage};
 })();

@@ -24,7 +24,7 @@
     {id:"allSeven",name:"香港全線",hint:"完成全部七關。"},
     {id:"goldSeven",name:"七站全金",hint:"七關各取得一枚金章。"},
     {id:"parry",name:"以球還球",hint:"迎球前 0.2 秒內開啟反彈護罩，並完成關卡。"},
-    {id:"untouched",name:"毫髮無傷",hint:"完成一場沒有損失生命或護盾的戰鬥並通關。"},
+    {id:"untouched",name:"毫髮無傷",hint:"通關前，至少一場守衛戰全程沒有損失生命或護盾。允許重試。"},
     {id:"eight",name:"勢不可擋",hint:"在一場戰鬥中打出八連擊並通關。"},
     {id:"king",name:"維港之星",hint:"擊敗泡泡王並完成第七關。"},
     {id:"dragon",name:"奶龍特工",hint:"使用奶龍完成全部七關。"}

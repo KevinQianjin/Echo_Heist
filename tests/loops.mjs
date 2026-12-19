@@ -30,6 +30,25 @@ function session(level=1,quiz=false){
   return {g,run,act,until,mark,settle,crane,rewind,lift,lock,win};
 }
 
+test("completed routes keep their own final objective instead of the opening instructions",()=>{
+  const {g,crane,rewind,lock,win}=session();
+  crane();rewind();lock();rewind();win();
+  assert.deepEqual(EchoLoopUI.completed(g),{heading:g.level.won,note:"行動完成",step:"5 / 5"});
+  const secret=EchoLoopUI.completed({level:g.level,ventUsed:true});
+  assert.equal(secret.step,"2 / 2");assert.match(secret.note,/秘密通道/);
+  for(const level of EchoCampaign.levels.slice(1)){
+    const result=EchoLoopUI.completed({level});
+    assert.equal(result.heading,level.won);
+    assert.equal(result.step,level.tasks.length+" / "+level.tasks.length);
+  }
+});
+test("touch prompts name buttons and preserve station letters",()=>{
+  assert.match(EchoLoopUI.touchMessage(EchoCampaign.levels[0].welcome),/點「倒帶」/);
+  assert.equal(EchoLoopUI.touchMessage("站在 E，按 E"),"站在 E，點「互動」");
+  assert.equal(EchoLoopUI.touchMessage("按住 T 四倍快轉"),"按住「加速等待」四倍快轉");
+  assert.equal(EchoLoopUI.touchMessage("站在 A 按 R 倒帶。"),"站在 A 點「倒帶」。");
+});
+
 test("ten consecutive timeouts preserve the same A and B echoes, then allow a verified clear",()=>{
   const {g,run,act,until,crane,lock,rewind,win}=session();
   crane();rewind();lock();rewind();

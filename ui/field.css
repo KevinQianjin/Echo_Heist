@@ -38,9 +38,19 @@
 #field-ui #home{margin:0;color:#fff;background:none;border:0}
 #field-ui .fh-tools #yard-retry[hidden]{display:none}
 #field-ui #fh-options{
-  right:var(--fx);top:calc(var(--fy) + 65px);width:min(345px,92vw);padding:14px;
-  max-height:calc(100% - var(--fy) - 75px);overflow:auto;z-index:11;pointer-events:auto;touch-action:pan-y;
+  right:var(--fx);top:calc(var(--fy) + 65px);width:min(345px,92vw);
+  z-index:11;pointer-events:auto;touch-action:pan-y;
 }
+#fh-dismiss{position:absolute;inset:0;z-index:9;pointer-events:auto;touch-action:manipulation}
+/* The glass canvas bleeds past the rim. Only menu contents should ever scroll. */
+#field-ui .fh-menu-glass{position:absolute;inset:0;overflow:clip;pointer-events:none}
+.fh-menu-scroll{
+  position:relative;max-height:calc(100dvh - var(--fy) - 65px - var(--fb));padding:14px;
+  overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;
+  border-radius:24px;scrollbar-width:thin;scrollbar-color:#80bac8aa transparent;
+}
+.fh-menu-state{display:flex;gap:8px;align-items:center;padding:5px 12px 10px;font-size:14px;color:#ffdc98}
+.fh-menu-scroll button{min-width:0;overflow-wrap:anywhere}
 .fh-views,.fh-menu{display:grid;grid-template-columns:repeat(2,1fr);gap:3px}
 .fh-views{padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #c2e3fa33}
 #fh-options button{display:flex;align-items:center;gap:10px;min-height:44px;padding-inline:12px;border-radius:18px;font-size:15px;text-align:left}
@@ -152,7 +162,7 @@
 #stage:has(#fh-warning:not([hidden])){box-shadow:inset 0 0 42px 6px #fa4f2788}
 #fh-context kbd,#fh-caption{color:#ffe0a2}
 #fh-mouse{font-size:14px;color:#def0ff}
-.fh-instruction:has(#fh-mouse[data-passive=true]:not([hidden])):not(:has(>div:not(#fh-mouse,[hidden]))){bottom:calc(var(--fb) + var(--fh-bh) + 12px);font-weight:500}
+.fh-instruction:where(:has(#fh-mouse[data-passive=true]:not([hidden])):not(:has(>div:not(#fh-mouse,[hidden])))){bottom:calc(var(--fb) + var(--fh-bh) + 12px);font-weight:500}
 #shot-feedback{bottom:calc(145px + 3dvh);right:2.25vw}
 #field-ui #bot-controls{left:var(--fx);bottom:var(--fb)}
 #field-ui #bot-controls button{min-height:44px;padding-inline:14px}
@@ -251,6 +261,17 @@
 #field-ui .fh-tools :is(#home,#sound,#fh-more){width:44px;padding:0}
 #field-ui #yard-retry,#field-ui #pause{min-width:44px}
 #field-ui #fh-options{overscroll-behavior:contain}
+/* Let the timeline yield width to both controls, including longer view names. */
+@media(min-width:871px) and (min-height:541px) and (pointer:fine){
+  .fh-dock{
+    position:absolute;inset:auto var(--fx) var(--fb);display:grid;gap:12px;align-items:center;
+    grid-template-columns:minmax(max-content,1fr) minmax(0,min(45vw,700px)) minmax(max-content,1fr);
+  }
+  #field-ui .fh-dock :is(.fh-keys,.fh-timeline,.fh-actions){position:relative;inset:auto;transform:none;width:auto}
+  .fh-dock .fh-keys{grid-column:1;justify-self:start}
+  .fh-dock .fh-timeline{grid-column:2;min-width:0}
+  .fh-dock .fh-actions{grid-column:3;justify-self:end}
+}
 #fh-warning{max-width:330px}
 .fh-instruction:has(#fh-warning:not([hidden])){z-index:12}
 @media(max-width:1260px){
@@ -291,7 +312,9 @@
   .fh-tapes,#field-ui #slots,#fh-protected,#track-state{font-size:13px;gap:6px}
   #field-ui #slots{gap:10px}
   #field-ui #fh-protected{font-size:0;gap:0}
-  #field-ui .fh-keys{padding:10px 12px;gap:5px}
+  #field-ui .fh-keys{padding:6px 9px;gap:5px}
+  .fh-keys>div+div{padding-top:3px}
+  #field-ui .click-hint{max-width:96px;text-align:center;text-wrap:balance}
   #field-ui .fh-keys kbd{padding:1px 3px}
   #field-ui .fh-actions{gap:6px}
   #field-ui .fh-actions button,#field-ui #relay-cheer{font-size:14px;padding-inline:12px;min-height:46px;gap:5px}
@@ -396,6 +419,7 @@
   #game-shell #stage #touch-move{bottom:calc(97px + env(safe-area-inset-bottom));left:16px}
   #field-ui #fast-wait,#field-ui #station-return{bottom:calc(var(--fb) + 198px);padding-inline:12px;font-size:13px}
   #field-ui .fh-instruction{bottom:calc(var(--fb) + 196px);padding:7px 11px;max-width:91%;font-size:13px}
+  #field-ui #fh-mouse{font-size:13px}
   #field-ui .fh-opponents{padding:9px 14px 12px;min-height:0;border-radius:23px}
   .fh-opponents>div:first-of-type{display:none}
   #yard-phase{margin:0 0 4px}
@@ -454,6 +478,8 @@
 #field-ui .fh-ammo button{white-space:nowrap}
 #field-ui .fh-vitals{font-variant-numeric:tabular-nums}
 #field-ui #fh-audio,#field-ui #fh-return,#field-ui #fh-cheer{display:none}
+.watching #field-ui #fh-stick{display:none}
+@media(min-width:871px),(pointer:coarse){#field-ui #fh-stick{display:none}}
 #game-shell #stage #flow-chain{right:var(--fx,2.5vw);bottom:calc(150px + 5dvh)}
 #game-shell #stage .fh-ammo:has(#relay-fire[hidden]){display:none}
 @media(max-width:720px){#field-ui #fh-audio,#field-ui #fh-cheer:not([hidden]){display:flex}}
@@ -551,6 +577,26 @@
   display:flex;flex-flow:column;max-height:calc(100dvh - 34px);min-height:0
 }
 #panel .panel-inner>:not(#panel-body){flex-shrink:0}
+/* Constrain the sheet and its inner layout to the same safe viewport, even
+   while the answer expands or a long translated option wraps at high zoom. */
+.fh-sheet:has(#panel[data-mode=quiz]){
+  --quiz-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)));
+  max-height:var(--quiz-height)
+}
+.fh-scroll:has(#panel[data-mode=quiz]){max-height:100%;min-width:0}
+#panel[data-mode=quiz] .panel-inner{
+  box-sizing:border-box;max-height:calc(var(--quiz-height) - 4px);
+  display:grid;grid-template-rows:auto auto minmax(0,1fr) auto
+}
+#panel[data-mode=quiz] #panel-body{min-width:0;overflow-x:hidden;overflow-wrap:anywhere}
+#panel[data-mode=quiz] :is(.quiz-choice,.quiz-prompt,.quiz-feedback,.quiz-choice span){min-width:0;overflow-wrap:anywhere}
+#panel[data-mode=quiz] #panel-actions{min-width:0;max-width:100%;align-self:end}
+#panel[data-mode=quiz] #panel-actions button{white-space:normal;max-width:100%}
+.fh-scroll:has(#panel[data-mode=guide]){color-scheme:dark;scrollbar-color:#52869c #0c2b4370}
+#panel .volume-status{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}
+#panel .volume-status strong{color:#a2f5e9}
+#panel .volume-status:has([aria-pressed=false]) strong{color:#ffdc99}
+#panel .volume-status button{min-height:44px;padding:6px 14px;color:#f5fbff;border:1px solid #a3dcef6b;border-radius:18px;background:#08244277}
 #panel:is([data-mode=levels],[data-mode=awards],[data-mode=ranks],[data-mode=settings],[data-mode=quiz],[data-mode=cast]) #panel-body{
   overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-color:#8bc4d5aa transparent;scrollbar-width:thin;
   padding:3px 6px 4px;margin:0 -6px;touch-action:pan-y;scroll-padding-block:9px

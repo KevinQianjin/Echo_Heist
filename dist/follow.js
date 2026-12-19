@@ -507,13 +507,41 @@
       const p=game.player;
       return Math.abs(wrap(Math.atan2(1.4-p.x,p.z-.67)-this.yaw))<.26&&Math.abs(this.tilt-.27)<.40;
     }
-    markers(game,buttons,panels=[],ventUnlocked=true){
+    // Touch labels use the same centred hit box on all four cameras. Test the
+    // edges of nearby obstacles so an aligned group moves only as far as needed.
+    static touchPoint(x,y,w,h,panels,placed){
+      const dx=w<=680&&h<520?24:48,dy=25;
+      const left=dx+4,right=w-left,top=dy+4,bottom=h-top;
+      x=clamp(x,left,right);y=clamp(y,top,bottom);
+      const blocks=[...panels,...placed];
+      const free=(a,b)=>!blocks.some(r=>a+dx>r.left&&a-dx<r.right&&b+dy>r.top&&b-dy<r.bottom);
+      let bestX=x,bestY=y;
+      if(!free(x,y)){
+        const xs=[x,left,right],ys=[y,top,bottom];
+        for(const box of blocks){
+          xs.push(box.left-dx,box.right+dx);ys.push(box.top-dy,box.bottom+dy);
+        }
+        let distance=Infinity;
+        for(const a of xs)for(const b of ys){
+          if(a<left||a>right||b<top||b>bottom)continue;
+          const d=(a-x)**2+(b-y)**2;
+          if(d<distance&&free(a,b)){distance=d;bestX=a;bestY=b;}
+        }
+      }
+      placed.push({left:bestX-dx,right:bestX+dx,top:bestY-dy,bottom:bestY+dy});
+      return {x:bestX,y:bestY};
+    }
+    markers(game,buttons,panels=[],ventUnlocked=true,touch=false){
       const compact=this.h<350&&!this.narrow;
       const left=this.narrow?8:Math.min(this.w*.29,285);
       const right=this.w-8,top=this.narrow?Math.min(138,this.h*.34):10;
       const bottom=this.h-(this.narrow?Math.min(142,this.h*.31):compact?62:94);
       const width=this.w<=680?69:84,height=this.w<=680?29:32;
-      const occupied=[];
+      const occupied=[],placed=[];
+      if(touch&&this.first&&game.cargo==="carried"){
+        const radius=this.h*.15;
+        panels=panels.concat({left:this.centerX-radius,right:this.centerX+radius,top:this.h*.6,bottom:this.h});
+      }
       const camera=this.camera,goal=FollowCamera.objective(game);
       const markers=game.level.marks.map((mark,i)=>({mark,el:buttons[i]}));
       markers.sort((a,b)=>Number(b.mark.id===goal)-Number(a.mark.id===goal));
@@ -536,7 +564,9 @@
           ||this.first&&game.cargo==="carried"&&Math.abs(x-this.centerX)<this.h*.15+width/2&&y>this.h*.60;
         // The silhouette and other controls stay clear, even when several stations line up.
         if(Math.abs(x-this.centerX)<width*.83&&y>this.centerY-18&&(!this.first||y<this.centerY+20))y=Math.max(top+height/2,this.centerY-height-18);
-        if(blocked(x,y)){
+        if(touch){
+          ({x,y}=FollowCamera.touchPoint(x,y,this.w,this.h,panels,placed));
+        }else if(blocked(x,y)){
           let distance=Infinity,bestX=x,bestY=y;
           for(let cy=top+height/2;cy<=bottom-height/2;cy+=height){
             for(let cx=left+width/2;cx<=right-width/2;cx+=width){

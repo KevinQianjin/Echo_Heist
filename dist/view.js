@@ -396,9 +396,10 @@
           const r=Math.abs(y-this.project(b.x,b.y+(b.role===5?1.4:.79),b.z).y);
           return {left:x-r,right:x+r,top:y-r-21,bottom:y+r};
         }):[];
-        this.follow.markers(g,this.markerEls,panels.concat(occupied),!!this.ventUnlocked);
+        this.follow.markers(g,this.markerEls,panels.concat(occupied),!!this.ventUnlocked,this.touchTargets);
         return;
       }
+      const placed=[];
       for(const [i,e] of (this.markerEls||[]).entries()){
         const mark=(g.level||EchoCampaign.levels[0]).marks[i],id=mark.id;
         e.hidden=(id==="vent"&&!this.ventVisible())
@@ -412,6 +413,11 @@
         }
         const x=parseFloat(e.style.left),head=this.mode==="overhead"?20:13;
         let y=parseFloat(e.style.top)-head;
+        if(this.touchTargets){
+          const label=FollowCamera.touchPoint(x,y-12,this.w,this.h,panels,placed);
+          e.style.left=label.x.toFixed(1)+"px";e.style.top=label.y.toFixed(1)+"px";
+          continue;
+        }
         for(const box of panels){
           if(x<box.left-43||x>box.right+43||y<box.top-16||y>box.bottom+16)continue;
           const above=box.top-19,below=box.bottom+19;

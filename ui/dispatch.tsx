@@ -139,7 +139,7 @@ function MissionCard({mission: m, actions}: {mission: Mission, actions: Actions}
         </div>
         <p><span id="dispatch-note" role="status" hidden/><span>{m.short}</span></p>
       </div>
-      <GlassActionButton id="launch" material="tinted" size="lg" className="eh-gold justify-center"
+      <GlassActionButton id="launch" aria-label={m.medal?'再次挑戰':'開始行動'} material="tinted" size="lg" className="eh-gold justify-center"
         resetKey={m.id} pendingLabel="準備中" onAction={start}>{m.medal?'再次挑戰':'開始行動'}</GlassActionButton>
     </GlassCard>
   </article>

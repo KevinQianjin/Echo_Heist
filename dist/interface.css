@@ -222,6 +222,15 @@ dialog{max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
 #game-shell #stage:is([data-camera="follow"],[data-camera="first"]) .marker.is-current{color:#ffe4a7;border-color:#ffc572;background:#342915ef}
 #game-shell #stage:is([data-camera="follow"],[data-camera="first"]) .marker.anchored{color:#acfae0;border-color:#70e1c0;background:#103934f5}
 #game-shell #stage:is([data-camera="follow"],[data-camera="first"]) .marker.offscreen{border-style:dashed}
+/* The layout engine reserves 96 × 50 for each target, plus room for the HUD. */
+#game-shell.touching #stage #markers .marker{
+  width:max-content;min-width:44px;max-width:92px;height:44px;box-sizing:border-box;
+  padding:3px 6px;gap:4px;justify-content:center;border-radius:12px;font-size:12px;
+  transform:translate(-50%,-50%)
+}
+#game-shell.touching #markers .marker span{white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+#game-shell.touching #markers .marker::before{content:none}
+#game-shell.touching #markers .marker::after{pointer-events:none}
 #game-shell #stage:is([data-camera="follow"],[data-camera="first"]) .marker:hover{background:#2b4752}
 :is([data-camera="follow"],[data-camera="first"]) #world{cursor:grab}
 :is([data-camera="follow"],[data-camera="first"]) #world:active{cursor:grabbing}

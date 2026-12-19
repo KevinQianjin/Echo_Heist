@@ -43,26 +43,32 @@ function Controls(){
       <Split/>
       <Item id="pause" title="暫停（Esc）" aria-label="暫停"><Icon icon={PauseIcon}/><span>暫停</span><kbd>Esc</kbd></Item>
     </Group>
-    <GlassCard id="fh-options" {...pane} tint={.66} hidden role="group" aria-label="視角與選項">
-      <div className="fh-views">
-        <button data-camera-mode="follow">背後</button><button data-camera-mode="first">第一人稱</button>
-        <button data-camera-mode="overhead">俯視</button><button data-camera-mode="isometric">等角</button>
+    <div id="fh-dismiss" aria-hidden="true" hidden/>
+    <div id="fh-options" hidden role="group" aria-label="視角與選項">
+      <GlassCard className="fh-menu-glass" {...pane} tint={.66} aria-hidden="true"/>
+      <div className="fh-menu-scroll">
+        <div className="fh-menu-state" role="status"><Icon icon={PauseIcon}/>時間已暫停</div>
+        <div className="fh-views">
+          <button data-camera-mode="follow">背後</button><button data-camera-mode="first">第一人稱</button>
+          <button data-camera-mode="overhead">俯視</button><button data-camera-mode="isometric">等角</button>
+        </div>
+        <div className="fh-menu">
+          <button id="fh-return"><Icon icon={Home03Icon}/>返回首頁</button>
+          <button id="fh-audio"><span id="fh-menu-speaker"/><span id="fh-audio-label">音效</span></button>
+          <button id="fh-stick" aria-pressed="false"><Icon icon={GameController01Icon}/><span>開啟搖桿</span></button>
+          <button id="fh-cheer" hidden><Icon icon={UserIcon}/>賣萌</button>
+          <button id="recenter" hidden><Icon icon={Target01Icon}/>回正</button>
+          <button id="duel" hidden><Icon icon={GameController01Icon}/><span>光球對戰</span></button>
+          <button id="cast"><Icon icon={UserIcon}/>角色</button>
+          <button id="polyu" aria-pressed="false"><Icon icon={BookOpen01Icon}/>PolyU</button>
+          <button id="levels"><Icon icon={Layers01Icon}/>選關</button>
+          <button id="help"><Icon icon={HelpCircleIcon}/>操作指南</button>
+          <button id="screen" aria-label="全螢幕"><Icon icon={MaximizeScreenIcon}/>全螢幕</button>
+          <button id="watch-bot"><Icon icon={Robot01Icon}/>機器人示範</button>
+          <button id="records"><Icon icon={Award01Icon}/>獎章與排名</button>
+        </div>
       </div>
-      <div className="fh-menu">
-        <button id="fh-return"><Icon icon={Home03Icon}/>返回首頁</button>
-        <button id="fh-audio"><Icon icon={VolumeHighIcon}/>音效</button>
-        <button id="fh-cheer" hidden><Icon icon={UserIcon}/>賣萌</button>
-        <button id="recenter" hidden><Icon icon={Target01Icon}/>回正</button>
-        <button id="duel" hidden><Icon icon={GameController01Icon}/><span>光球對戰</span></button>
-        <button id="cast"><Icon icon={UserIcon}/>角色</button>
-        <button id="polyu" aria-pressed="false"><Icon icon={BookOpen01Icon}/>PolyU</button>
-        <button id="levels"><Icon icon={Layers01Icon}/>選關</button>
-        <button id="help"><Icon icon={HelpCircleIcon}/>操作指南</button>
-        <button id="screen" aria-label="全螢幕"><Icon icon={MaximizeScreenIcon}/>全螢幕</button>
-        <button id="watch-bot"><Icon icon={Robot01Icon}/>機器人示範</button>
-        <button id="records"><Icon icon={Award01Icon}/>獎章與排名</button>
-      </div>
-    </GlassCard>
+    </div>
   </>
 }
 
@@ -108,17 +114,19 @@ function Explore(){
   return <>
     <Mission/>
     <div id="fh-explore">
-      <GlassCard {...pane} className="fh-keys">
-        <div><kbd>WASD</kbd> 移動 <kbd>E</kbd> 互動 <kbd>Alt</kbd> 點選</div>
-        <div><Icon icon={Mouse01Icon}/><span className="click-hint">滑鼠轉向</span><kbd>V</kbd><span id="fh-view"/></div>
-      </GlassCard>
-      <Timeline/>
-      <div className="fh-actions">
-        <GlassButton material="tinted" id="relay-cheer" size="lg" tint={.39} pull={false} hidden>賣萌 <kbd>C</kbd></GlassButton>
-        <GlassButton material="tinted" id="primary" size="lg" tint={.44} pull={false} title="記錄並倒帶（R）">
-          <Icon icon={RewindIcon}/><span><span className="fh-record">記錄並</span>倒帶</span><kbd>R</kbd>
-        </GlassButton>
-        <GlassButton id="touch-use" material="tinted" className="eh-gold" size="lg" pull={false} hidden>互動</GlassButton>
+      <div className="fh-dock">
+        <GlassCard {...pane} className="fh-keys">
+          <div><kbd>WASD</kbd> 移動 <kbd>E</kbd> 互動 <kbd>Alt</kbd> 點選</div>
+          <div><Icon icon={Mouse01Icon}/><span className="click-hint">滑鼠轉向</span><kbd>V</kbd><span id="fh-view"/></div>
+        </GlassCard>
+        <Timeline/>
+        <div className="fh-actions">
+          <GlassButton material="tinted" id="relay-cheer" size="lg" tint={.39} pull={false} hidden>賣萌 <kbd>C</kbd></GlassButton>
+          <GlassButton material="tinted" id="primary" size="lg" tint={.44} pull={false} title="記錄並倒帶（R）">
+            <Icon icon={RewindIcon}/><span><span className="fh-record">記錄並</span>倒帶</span><kbd>R</kbd>
+          </GlassButton>
+          <GlassButton id="touch-use" material="tinted" className="eh-gold" size="lg" pull={false} hidden>互動</GlassButton>
+        </div>
       </div>
       <GlassButton material="tinted" id="fast-wait" size="lg" tint={.39} pull={false} hidden><kbd>T</kbd>按住加速等待 <b>×4</b></GlassButton>
       <GlassButton material="tinted" id="station-return" size="lg" tint={.39} pull={false} hidden>返回機關 <kbd>E</kbd></GlassButton>
@@ -309,7 +317,7 @@ export function mountPanel(host:HTMLElement,panel:HTMLElement,dismiss:()=>void){
       <GlassDialog open={open} dismissible={dismissible} closeOnOutsidePress={outside}
         onOpenChange={value=>{if(!value&&active)dismiss()}}>
         <GlassDialogContent keepMounted initialFocus={focus} aria-labelledby="panel-title"
-          className="fh-sheet dark" tint={.64} optics={optics} blur={7} dim={open ? .34 : 0}>
+          className="fh-sheet dark" tint={.64} optics={optics} blur={7} dim={open ? panel.dataset.mode==='pause' ? .52 : .34 : 0}>
           <div className="fh-scroll" ref={attach}/>
           <PanelButtons active={open}/>
         </GlassDialogContent>

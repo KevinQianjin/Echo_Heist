@@ -214,6 +214,34 @@ test("perspective fallback clips a surface straddling the near plane and invalid
   assert.equal(coverage(),0);
 });
 
+test("touch targets stay clear of each other, mission prompts and the joystick",()=>{
+  const panels=[
+    {left:10,right:380,top:10,bottom:170},
+    {left:16,right:112,top:651,bottom:747},
+    {left:260,right:380,top:645,bottom:752},
+    {left:10,right:380,top:763,bottom:834},
+    {left:50,right:340,top:604,bottom:638},
+  ];
+  for(const {id} of EchoCampaign.levels){
+    const {game,follow}=createRig(390,844,id);
+    const buttons=game.level.marks.map(()=>({style:{},classList:{toggle(){}}}));
+    for(const first of [true,false]){
+      follow.reset(first);follow.resize(390,844,false);
+      for(let i=0;i<12;i++){
+        follow.yaw=i*Math.PI/6;follow.update(game,i/12);
+        follow.markers(game,buttons,panels,true,true);
+        const blocks=panels.slice();
+        for(const el of buttons.filter(el=>!el.hidden)){
+          const x=parseFloat(el.style.left),y=parseFloat(el.style.top);
+          const r={left:x-46,right:x+46,top:y-22,bottom:y+22};
+          assert.ok(r.left>=0&&r.right<=390&&r.top>=0&&r.bottom<=844);
+          for(const b of blocks)assert.ok(r.left>=b.right||r.right<=b.left||r.top>=b.bottom||r.bottom<=b.top,"overlap in level "+id);
+          blocks.push(r);
+        }
+      }
+    }
+  }
+});
 test("first-person and shoulder controls keep all available markers distinct across the campaign",()=>{
   for(const {id} of EchoCampaign.levels){
     for(const [w,h] of [[320,355],[390,635],[844,238],[1280,585]]){
