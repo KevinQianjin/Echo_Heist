@@ -4,7 +4,7 @@ import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
 import {HugeiconsIcon as Icon} from '@hugeicons/react'
 import {
-  ArrowDown01Icon, Award01Icon, BookOpen01Icon, ChartColumnIcon, GameController01Icon,
+  ArrowDown01Icon, Award01Icon, BookOpen01Icon, Camera01Icon, ChartColumnIcon, GameController01Icon,
   HelpCircleIcon, MaximizeScreenIcon, Medal01Icon, MinimizeScreenIcon, Mortarboard01Icon,
   PlayCircleIcon, Robot01Icon, VolumeHighIcon, VolumeMute01Icon,
 } from '@hugeicons/core-free-icons'
@@ -27,7 +27,7 @@ type Actions = {
   choose(id: number): void, launch(id: number): boolean, selectMode(polyu: boolean): void,
   map(canvas: HTMLCanvasElement, route: SVGPathElement, dash: SVGPathElement, campus: boolean): void,
   portrait(canvas: HTMLCanvasElement, id: string): void,
-  settings(): void, cast(): void, sound(): void, help(): void, screen(): void, academy(): void,
+  settings(): void, cast(): void, sound(): void, help(): void, screen(): void, academy(): void, motion(): void,
   demo(): void, medals(): void, ranks(): void, trailer(): void, practice(): void,
 }
 type Props = {view: View, actions: Actions}
@@ -135,6 +135,8 @@ function MissionCard({mission: m, actions}: {mission: Mission, actions: Actions}
       <div className="eh-art" data-district={m.district}>
         {art.map((src, i) => <img key={src} alt="" width="680" height="396" src={src}
           hidden={i+1!==m.id} onError={e=>{ e.currentTarget.style.display='none' }}/>)}
+        {m.id===1 && <GlassButton id="dispatch-motion" size="md" tint={.55} aria-haspopup="dialog"
+          aria-controls="motion-setup" onClick={actions.motion}><Icon icon={Camera01Icon}/>體感遊玩</GlassButton>}
       </div>
       <div className="eh-copy" aria-live="polite" aria-atomic="true">
         <div className="eh-code"><b>{number(m.id)}　/　{m.english.toUpperCase()}</b><span>{m.district}</span></div>

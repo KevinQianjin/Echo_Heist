@@ -1,7 +1,7 @@
 /* Standalone training UI. The ordinary game stays at the map while this is open. */
 (()=>{
   "use strict";
-  const A=EchoAcademy;
+  const A=EchoAcademy,motion=EchoMotion.camera;
   function instructor(mixer){
     let version=0,source;
     function stop(){version++;if(source){source.stop();source.disconnect();source=null;}}
@@ -28,6 +28,9 @@
     const handlers=new AbortController();
     const bind=(target,evt,fn)=>target.addEventListener(evt,fn,{signal:handlers.signal});
     const show=(key,value)=>{const node=$(key);if(node.textContent!==value)node.textContent=value;};
+    motion.onLost=text=>{
+      pause();show("tracking",text);
+    };
     const controls={
       node:field,
       clear(){rightLook=false;},
@@ -56,21 +59,23 @@
       if(exited)return;
       exited=true;cancelAnimationFrame(raf);handlers.abort();release();screen?.dispose();
       field.replaceChildren();root.hidden=true;book.write("academy/seen",true);
+      if(!next)motion.stop();
       exit(next);
     }
     function pause(){
       if(!s||paused||done)return;
+      show("tracking","");motion.suspend(true);
       paused=true;release();$("menu").hidden=false;$("resume").focus();
     }
     function resume(){
       if(!paused)return;
-      $("menu").hidden=true;paused=false;last=performance.now();audioGame.status="playing";
+      motion.suspend(false);$("menu").hidden=true;paused=false;last=performance.now();audioGame.status="playing";
       mixer.unlock();mixer.follow(audioGame);field.focus();
-      if(!touch)mouse.use(controls);
+      if(!touch&&!motion.active)mouse.use(controls);
     }
     function finish(){
       show("subtitle","");
-      done=true;release();
+      done=true;release();motion.suspend(true);
       $("finish").hidden=false;show("next-name",nextName);
       show("result",s.short?"練習完成":"新晉特工");
       const list=$("results");list.replaceChildren();
@@ -109,7 +114,7 @@
       screen=new EchoRooftop.Renderer(canvas,$("sky"),avatar,software);
       field.focus();mixer.unlock();mixer.follow(audioGame);
       s=new A.Training(book,event,lesson||0);
-      if(!touch)mouse.use(controls);
+      if(!touch&&!motion.active)mouse.use(controls);
       last=performance.now();raf=requestAnimationFrame(frame);
     }
     function act(action){
@@ -124,6 +129,7 @@
     }
     const mapping={KeyQ:"orbit",KeyV:"view",KeyC:"centre",KeyF:"fire",Space:"jump",KeyX:"block",KeyZ:"roll",KeyR:"rewind"};
     function key(e,down){
+      if(motion.configuring)return;
       if(e.code==="Escape"&&down&&!e.repeat){
         e.preventDefault();
         if(!s||done)dispose(false);else if(paused)resume();else pause();
@@ -176,6 +182,25 @@
       }
       if(!l)guide=touch?"輕點略過開場":"空白鍵略過開場";
       if(s.orbit)hint=touchOrbit?touch?"再點一下環顧回位":"再按 Q 回到身後":touch?"再點一下環顧回位":"放開右鍵回到身後";
+      if(motion.active){
+        const forward=motion.full?"原地踏步前進":"左手抬到胸口前進";
+        if(l===1){
+          hint=!s.reached?forward+"，走到光圈":!s.turned?"右手在胸前移動，轉向奶龍":
+            !s.sprinted?(motion.full?"加快原地踏步奔跑":"左手抬到肩高奔跑"):
+            s.orbit?"放低左手回位":"向左平伸左手，試試環顧";
+          guide=forward+"　身體左右傾斜移動　右手轉向";
+        }else if(l===3){
+          const move=s.dodged?"雙臂在胸前交叉反彈":motion.full?"屈膝翻滾或輕跳":"左手向左平伸翻滾";
+          hint=(s.incoming?.progress>(s.dodged?.72:.83)?"現在！":"泡泡靠近時，")+move;
+          guide="放下雙手再做下一個動作";
+        }else if(s.enemy){
+          hint=align.on?"已瞄準！抬左手發球":"右手在胸前移動，讓中央準星變紅";
+          guide=(l===2?"氣球 "+s.hits+" / 3　":"")+(s.t<s.readyAt?"冷卻中":"左手抬到胸口發球，放低再抬");
+        }else if(l>=4){
+          hint=hint.replace("按 R","雙手舉高一秒");
+          guide=forward+"　雙手舉高一秒倒帶";
+        }else guide="放鬆雙手，準備開始";
+      }
       show("hint",hint);show("keys",guide);
       show("subtitle",now<capEnd?"奶龍　"+caption:"");
       const audio=$("audio"),enabled=String(!mixer.muted);
@@ -183,7 +208,7 @@
         audio.setAttribute("aria-pressed",enabled);
         show("audio-state",mixer.muted?"聲音關":"聲音開");
       }
-      show("lock",touch?"":mouse.alt?"放開 Alt 返回訓練":mouse.retry?"點一下場景重新鎖定滑鼠":
+      show("lock",motion.active?(motion.full?"全身體感":"上半身體感")+" · 右手轉向":touch?"":mouse.alt?"放開 Alt 返回訓練":mouse.retry?"點一下場景重新鎖定滑鼠":
         mouse.fallback?"視窗內轉向　J / L 左右　I / K 高低　C 對準":"Esc 暫停　Alt 選單");
       $("unlock").hidden=now>awardEnd;
       const cursor=$("sight");cursor.hidden=!l||!!s.orbit;
@@ -216,11 +241,16 @@
       if(paused||document.hidden)return;
       const dt=(now-last)/1000;last=now;
       const held=(...codes)=>+codes.some(code=>keys.has(code));
+      const phase=!s.lesson||s.rewindTime||s.beat?"idle":s.lesson===3?"defence":
+        s.enemy?"fight":s.lesson===1?"training":"walk";
+      const pose=motion.read(phase);
+      if(paused)return;
+      if(pose.event)act(pose.event==="reflect"?"block":pose.event);
       const input={
-        forward:held("KeyW","ArrowUp")-held("KeyS","ArrowDown")+jz,
-        right:held("KeyD","ArrowRight")-held("KeyA","ArrowLeft")+jx,
-        run:held("ShiftLeft","ShiftRight")||Math.hypot(jx,jz)>.84,
-        orbit:rightLook||touchOrbit,turn:held("KeyL")-held("KeyJ"),tilt:held("KeyK")-held("KeyI")
+        forward:pose.forward+held("KeyW","ArrowUp")-held("KeyS","ArrowDown")+jz,
+        right:pose.right+held("KeyD","ArrowRight")-held("KeyA","ArrowLeft")+jx,
+        run:pose.run||held("ShiftLeft","ShiftRight")||Math.hypot(jx,jz)>.84,
+        orbit:pose.orbit||rightLook||touchOrbit,turn:pose.turn+held("KeyL")-held("KeyJ"),tilt:pose.tilt+held("KeyK")-held("KeyI")
       };
       s.update(dt,input);audioGame.time=s.t;
       if(s.lesson===6){finish();return;}
@@ -254,6 +284,10 @@
     for(const [id,fn] of Object.entries({start,skip:()=>dispose(false),home:()=>dispose(false),
       map:()=>dispose(false),leave:()=>dispose(false),next:()=>dispose(true),resume,pause,
       audio:()=>mixer.toggle(),"intro-skip":()=>act("skip")}))bind($(id),"click",fn);
+    const adjust=()=>motion.open(0,()=>{if(s)resume();else start();});
+    bind($("motion"),"click",adjust);
+    bind($("adjust"),"click",adjust);
+    bind($("controls"),"click",()=>{pause();adjust();});
     root.hidden=false;root.classList.toggle("ac-mobile",touch);$("menu").hidden=$("finish").hidden=true;
     $("stage").hidden=true;$("invite").hidden=false;
     if(lesson!=null)start();else $("start").focus({preventScroll:true});

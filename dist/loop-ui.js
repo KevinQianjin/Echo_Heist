@@ -130,9 +130,9 @@
     return {heading:g.level.won,note:first&&g.ventUsed?"秘密通道完成":"行動完成",step:total+" / "+total};
   }
   // Identify the route from live echoes, never from the number printed after LOOP.
-  function guide(g,mobile){
+  function guide(g,mobile,motion=false){
     const p=g.player,top=g.liftY>=EchoSim.H-.001,aboard=p.layer==="lift",up=p.layer==="upper";
-    const record=mobile?"點倒帶":"按 R 倒帶",use=mobile?"點互動，":"按 E ";
+    const record=motion?"雙手舉高一秒倒帶":mobile?"點倒帶":"按 R 倒帶",use=motion?"左手平伸，":mobile?"點互動，":"按 E ";
     const a=g.craneStart,b=g.hasOtherRole("lock");
     const lift=g.liftY,wait=a==null?0:Math.max(0,a-g.time);
     const station=p.use==="crane"||p.use==="lock";
@@ -159,7 +159,7 @@
       }else if(aboard&&top||up){
         if(!b&&p.use!=="lock"){
           const moving=g.route?.action==="lock",left=EchoSim.LOCK_BY-g.time;
-          note=moving?"正前往 B，到達後自動接通":"立即點 B 門鎖台 · 避開橙色扇形";
+          note=moving?"正前往 B，到達後自動接通":motion?"左手平伸前往 B · 避開橙色扇形":"立即點 B 門鎖台 · 避開橙色扇形";
           if(left<=6)note+=left>0?" · 建議 "+Math.ceil(left)+" 秒內接通":" · 接通後檢查時間";
           voice="deck";
         }
@@ -180,6 +180,11 @@
         voice="stay";
         if(g.time>EchoSim.LOCK_BY&&g.describeRecording().late)note="B 接通較晚 · "+record+"檢查時間";
       }
+    }
+    if(motion&&!station&&!g.ventUsed&&!g.route){
+      if(!note&&a==null&&!g.yard.done)note="左手向左平伸，前往 A 吊車台";
+      else if(!note&&a!=null&&!up&&!aboard)note="左手向左平伸，登上貨櫃";
+      else if(b&&top&&g.doorWait<=0&&index===3)note="左手平伸前往核心 · 避開橙色扇形";
     }
     if(g.ventTime>0){note="正在穿越維修風管";voice="";}
     return {title:retry+title,steps,index,note:note||steps[index],progress,voice,

@@ -53,6 +53,8 @@
   <script defer src="city-map.js"></script>
   <script defer src="academy.js"></script>
   <script defer src="academy-scene.js"></script>
+  <script defer src="motion.js"></script>
+  <script defer src="motion-camera.js"></script>
   <script defer src="academy-ui.js"></script>
   <script defer src="loop-ui.js"></script>
   <script defer src="dispatch.js"></script>
@@ -124,6 +126,51 @@
     <div class="rewind-fx"></div>
   </main>
  </div>
+ <dialog id="motion-setup" class="dark" aria-labelledby="mc-title" aria-describedby="mc-privacy">
+   <div class="mc-sheet">
+     <div class="mc-top">
+       <div><small>FIELD LAB　/　MOTION</small><h2 id="mc-title">體感控制</h2></div>
+       <button type="button" id="mc-close" aria-label="取消並關閉">×</button>
+     </div>
+     <div id="mc-select">
+       <div id="mc-target" aria-label="選擇體感關卡" role="group">
+         <button type="button" id="mc-training" aria-pressed="false">00　特工學院</button>
+         <button type="button" id="mc-first" aria-pressed="true">01　彩虹邨</button>
+       </div>
+       <div class="mc-choices" role="group" aria-label="選擇動作範圍">
+         <button type="button" id="mc-upper" aria-pressed="true"><strong>上半身</strong><span>可坐著玩 · 拍到腰部</span></button>
+         <button type="button" id="mc-full" aria-pressed="false"><strong>全身</strong><span>站立遊玩 · 拍到腳踝</span></button>
+       </div>
+       <p id="mc-tip"></p>
+       <dl class="mc-guide">
+         <dt>移動</dt><dd id="mc-walk"></dd>
+         <dt>轉向</dt><dd>右手在胸前移動，放低停止轉向。</dd>
+         <dt>互動</dt><dd>向左平伸左手。雙手舉過肩，保持一秒倒帶。</dd>
+         <dt>戰鬥</dt><dd>左手從腰間抬至胸前發一球，放低再抬。交叉雙臂反彈，左手平伸翻滾。雙臂張開後收攏發動技能。</dd>
+       </dl>
+     </div>
+     <div id="mc-calibrate" hidden>
+       <div class="mc-feed">
+         <video muted playsinline id="mc-video"></video>
+         <canvas id="mc-overlay" width="640" height="480" aria-hidden="true"></canvas>
+         <span id="mc-badge"></span>
+       </div>
+       <progress id="mc-progress" max="1" value="0" aria-label="站姿校準進度"></progress>
+     </div>
+     <strong id="mc-info" role="status"></strong>
+     <p id="mc-privacy">只開啟攝像頭，不開啟麥克風。影像和骨架只在此裝置即時處理，不儲存、不上傳。返回選關就會關閉攝像頭。<span id="mc-download">首次啟用需下載約 18 MB 的程式及模型。</span></p>
+     <div class="mc-actions">
+       <button type="button" id="mc-enable">啟用攝像頭並校準</button>
+       <button type="button" id="mc-manual">改用鍵鼠或觸控</button>
+     </div>
+   </div>
+ </dialog>
+ <aside id="motion-live" class="dark" aria-label="體感追蹤" hidden>
+   <button type="button" id="mc-collapse" aria-label="收起或展開體感骨架" aria-expanded="true">
+     <canvas id="mc-skeleton" width="208" height="156" aria-hidden="true"></canvas>
+     <span id="mc-state"></span>
+   </button>
+ </aside>
  <section id="academy" aria-label="特工學院" role="dialog" aria-modal="true" hidden>
    <div id="ac-invite" class="ac-overlay">
      <article class="ac-ticket">
@@ -134,6 +181,7 @@
          <p>在維港天台練習移動、發球和閃避，再跟過去的自己合作開門。</p>
          <div class="ac-meta">約 90 秒　·　不限時　·　粵語配音</div>
          <button class="ac-main" id="ac-start">開始新手訓練</button>
+         <button class="ac-link" id="ac-motion">開啟體感訓練</button>
          <button class="ac-link" id="ac-skip">跳過，直接選關</button>
        </div>
      </article>
@@ -147,8 +195,9 @@
      <div id="ac-fx"></div>
      <div id="ac-stick" aria-label="移動搖桿"><i></i></div>
      <div id="ac-menu" class="ac-overlay" hidden>
-       <div class="ac-dialog"><div class="ac-kicker">TRAINING ACADEMY</div><h2>訓練暫停</h2>
+       <div class="ac-dialog"><div class="ac-kicker">TRAINING ACADEMY</div><h2>訓練暫停</h2><p id="ac-tracking" role="status"></p>
        <button class="ac-main" id="ac-resume">繼續訓練</button>
+       <button class="ac-link" id="ac-adjust">體感設定與校準</button>
        <button class="ac-link" id="ac-leave">結束訓練，返回選關</button></div>
      </div>
      <div id="ac-finish" class="ac-overlay" hidden>

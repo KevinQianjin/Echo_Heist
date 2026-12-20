@@ -24,7 +24,7 @@
     card.dataset.medal=r.medal;copy.append(el("strong",null,R.medals[r.medal].name),el("small",null,r.personalBest?"本機最佳紀錄":"本次通關"));
     card.append(badge(r.medal),copy);body.append(card);
     const stats=el("div","result-stats");
-    for(const [label,value] of [["總行動時間",R.duration(r.ticks)],["重試次數",String(r.retries)],["模式",R.modes[r.mode]]]){
+    for(const [label,value] of [["總行動時間",R.duration(r.ticks)],["重試次數",String(r.retries)],["模式",R.modes[r.mode]+(r.motion?" · 體感":"")]]){
       const item=el("div");item.append(el("strong",null,value),document.createTextNode(label));stats.append(item);
     }
     body.append(stats,el("p","record-note",target(r.level)));
@@ -33,10 +33,10 @@
       const style=r.hits?"光球 "+r.points+" 分 · 最高連擊 ×"+r.combo+" · 命中 "+r.hits+"/"+(r.hits+r.misses):
         r.misses?"光球未命中":"反彈與分身協作";
       body.append(el("p","record-note",style+(r.paired?" · 光橋已接通":"")));
-    }else body.append(el("p","record-note","反擊時刻榜 · "+(r.misses?"失手 "+r.misses+" 次":"全數命中")));
+    }else body.append(el("p","record-note",(r.motion?"體感控制榜 · ":"反擊時刻榜 · ")+(r.misses?"失手 "+r.misses+" 次":"全數命中")));
     if(online()){
       const position=el("p","my-rank","正在比對線上排名…");position.setAttribute("aria-live","polite");body.append(position);
-      fetch("/api/standings?level="+r.level+"&mode="+r.mode+"&ticks="+r.ticks+"&retries="+r.retries,{credentials:"same-origin",cache:"no-store"})
+      fetch("/api/standings?level="+r.level+"&mode="+r.mode+"&ticks="+r.ticks+"&retries="+r.retries+(r.motion?"&motion=1":""),{credentials:"same-origin",cache:"no-store"})
         .then(response=>{if(!response.ok)throw new Error();return response.json();})
         .then(data=>{position.textContent="本次成績試排第 "+data.placement+" 名。點「查看排名」可用暱稱登榜。";})
         .catch(()=>{position.textContent="排名暫時無法連線，本機成績已保留。";});
@@ -93,17 +93,18 @@
     for(const [id,title] of options){const opt=el("option",null,title);opt.value=String(id);opt.selected=String(id)===String(value);select.append(opt);}
     wrap.append(el("span",null,label),select);return {wrap,select};
   }
-  function board(body,book,initialLevel,initialMode){
+  function board(body,book,initialLevel,initialMode,motion=false){
     const controls=el("div","board-filters");
     const stage=filter("關卡","rank-level",EchoCampaign.levels.map(l=>[l.id,l.id+" · "+l.title]),initialLevel);
     const mode=filter("模式","rank-mode",Object.entries(R.modes),initialMode);
-    const edition=filter("玩法","rank-edition",[["current","反擊時刻"],["guard","守衛行動 · 舊版"],["yard","貨櫃對戰 · 舊版"],["bridge","雙色光橋 · 舊版"],["relay","光球接力 · 舊版"],["legacy","原版紀錄"]],"current");
+    const edition=filter("玩法","rank-edition",[["current","反擊時刻"],["guard","守衛行動 · 舊版"],["yard","貨櫃對戰 · 舊版"],["bridge","雙色光橋 · 舊版"],["relay","光球接力 · 舊版"],["legacy","原版紀錄"],["motion","體感控制"]],motion&&initialLevel===1?"motion":"current");
     const content=el("div","board-content");content.setAttribute("aria-live","polite");
     controls.append(stage.wrap,mode.wrap,edition.wrap);
     body.append(controls,el("p","record-note","每人每關保留一筆最佳成績。總行動時間越短排名越前，同時則比較重試次數，兩者相同並列。暫停和答題不計時。"),content);
     let generation=0;
     const hosted=online();
-    function personal(best){
+    function personal(best,motion=false){
+      if(motion)content.append(el("p","record-note","體感榜包括上半身、全身和中途轉用其他控制的體感場次。只驗證遊戲操作紀錄，不收集影像。"));
       if(!best)return;
       const row=el("div","personal-record");
       row.append(badge(best.medal),el("strong",null,"本機最佳"),el("span",null,R.duration(best.ticks)+" · "+best.retries+" 次重試"));
@@ -126,24 +127,27 @@
       const [current,,yard,bridge]=edition.select.children;
       yard.hidden=bridge.hidden=level!==7;
       if(level!==7&&["yard","bridge"].includes(edition.select.value))current.selected=true;
+      const motionOption=edition.select.querySelector('option[value="motion"]');
+      motionOption.hidden=level!==1;
+      if(level!==1&&motionOption.selected)current.selected=true;
       const value=edition.select.value;
       const legacy=value==="legacy"?true:value!=="current"?value:false;
       const best=book.best(level,selected,legacy);
-      content.replaceChildren();personal(best);
+      content.replaceChildren();personal(best,value==="motion");
       if(!hosted){
-        const link=el("a","record-button","開啟線上版");link.href=live+"/?ranks="+level+"&mode="+selected;
+        const link=el("a","record-button","開啟線上版");link.href=live+"/?ranks="+level+"&mode="+selected+(legacy==="motion"?"&motion=1":"");
         content.append(el("p","record-note","離線版的獎章與成就儲存在本機。到線上版遊玩，即可與其他裝置的玩家同榜。"),link);return;
       }
       const status=el("p","record-note","正在讀取線上排名…");content.append(status);
       try{
-        const response=await fetch("/api/standings?level="+level+"&mode="+selected+(legacy==="guard"?"&legacy=5":legacy==="yard"?"&legacy=4":legacy==="bridge"?"&legacy=3":legacy==="relay"?"&legacy=2":legacy?"&legacy=1":""),{credentials:"same-origin",cache:"no-store"});
+        const response=await fetch("/api/standings?level="+level+"&mode="+selected+(legacy==="motion"?"&motion=1":legacy==="guard"?"&legacy=5":legacy==="yard"?"&legacy=4":legacy==="bridge"?"&legacy=3":legacy==="relay"?"&legacy=2":legacy?"&legacy=1":""),{credentials:"same-origin",cache:"no-store"});
         if(!response.ok)throw new Error();
         const data=await response.json();if(ticket!==generation||!content.isConnected)return;
         status.remove();table(data,legacy);
         if(data.mine)content.append(el("p","my-rank","你的線上排名　#"+data.mine.rank+"　"+R.duration(data.mine.ticks)));
-        if(legacy||!best)return;
+        if((legacy&&legacy!=="motion")||!best)return;
         if(!data.signedIn){
-          const link=el("a","record-button","登入後上榜");link.target="_top";link.href="/signin-with-chatgpt?return_to="+encodeURIComponent("/?ranks="+level+"&mode="+selected);
+          const link=el("a","record-button","登入後上榜");link.target="_top";link.href="/signin-with-chatgpt?return_to="+encodeURIComponent("/?ranks="+level+"&mode="+selected+(legacy==="motion"?"&motion=1":""));
           content.append(link);return;
         }
         const form=el("form","rank-entry"),label=el("label","board-filter"),input=el("input");
@@ -162,7 +166,7 @@
               note.textContent=({"nickname":"請使用 1 至 16 個可顯示的字。","invalid-run":"這筆通關紀錄未能通過驗證，可重玩本關再提交。","too-large":"這段錄影過長，可再挑戰一次。","sign-in":"登入已過期，請重新登入。"})[reply.error]||"暫時無法上榜，本機最佳已保留。";
               if(posted.status===401)content.append(button("重新整理",render));return;
             }
-            book.write("nickname",name);content.replaceChildren();personal(best);table(reply);
+            book.write("nickname",name);content.replaceChildren();personal(best,value==="motion");table(reply);
             content.append(el("p","my-rank","個人最佳已登榜　#"+reply.mine.rank+"　"+R.duration(reply.mine.ticks)));
           }catch{note.textContent="暫時無法連線，本機最佳已保留，可再次提交。";}
           finally{submit.disabled=false;}

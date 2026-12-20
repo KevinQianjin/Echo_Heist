@@ -92,21 +92,21 @@
       const g=this.game;
       if(g.status!=="won")return null;
       const retries=this.retries+(g.stats?.returns||0);
-      return {level:g.level.id,mode:g.quizEnabled?"polyu":"classic",ticks:this.ticks,retries,
+      return {...(this.motion?{motion:true}:{}),level:g.level.id,mode:g.quizEnabled?"polyu":"classic",ticks:this.ticks,retries,
         medal:medalFor(g.level.id,this.ticks,retries),vent:g.ventUsed,perfect:!!g.quizEnabled&&g.quizCorrect===2&&g.quizAttempts===2,
         misses:g.misses,paired:!!g.paired,
         ...(g.level.car?{hits:g.hits,combo:g.maxCombo,points:g.stylePoints,...g.stats}:{})};
     }
-    proof(){return {version:7,level:this.game.level.id,quiz:this.initialQuiz,events:this.events};}
+    proof(){return {...(this.motion?{motion:true}:{}),version:7,level:this.game.level.id,quiz:this.initialQuiz,events:this.events};}
   }
   function verify(proof){
     const reject=()=>{throw new Error("invalid-run");};
-    if(!proof||proof.version!==7||!validLevel(proof.level)||typeof proof.quiz!=="boolean"||
+    if(!proof||proof.version!==7||(proof.motion!==undefined&&(proof.motion!==true||proof.level!==1))||!validLevel(proof.level)||typeof proof.quiz!=="boolean"||
       !Array.isArray(proof.events)||proof.events.length>12000)reject();
     const g=EchoCampaign.createMission(proof.level);
     // Existing 1.4 proofs use the old airlock, relay review and dock timings.
     g.quizEnabled=proof.quiz;g.start();
-    const run=new Attempt(g);
+    const run=new Attempt(g);run.motion=!!proof.motion;
     let remainingTicks=108000,paths=0;
     for(const event of proof.events){
       if(!Array.isArray(event)||g.status==="won")reject();
@@ -177,7 +177,7 @@
       try{this.storage?.setItem(prefix+key,JSON.stringify(value));this.unsaved.delete(key);}catch{this.unsaved.add(key);}
     }
     best(level,mode,legacy=false){
-      const bucket=legacy===true?"best/":legacy==="relay"?"relay/":legacy==="bridge"?"bridge/":legacy==="yard"?"yard/":legacy==="guard"?"guard/":"counter/";
+      const bucket=legacy==="motion"?"motion/":legacy===true?"best/":legacy==="relay"?"relay/":legacy==="bridge"?"bridge/":legacy==="yard"?"yard/":legacy==="guard"?"guard/":"counter/";
       const entry=this.read(bucket+level+"/"+mode);
       return entry&&Number.isInteger(entry.ticks)&&entry.ticks>0&&Number.isInteger(entry.retries)&&entry.proof?entry:null;
     }
@@ -206,9 +206,9 @@
     }
     finish(attempt,completed,avatar){
       const result=attempt.result(),previous=this.earned(completed),{level,mode,medal}=result;
-      const before=this.medal(level,mode),best=this.best(level,mode);
+      const before=this.medal(level,mode),best=this.best(level,mode,result.motion?"motion":false);
       const personalBest=!best||compare(result,best)<0;
-      if(personalBest)this.write("counter/"+level+"/"+mode,{...result,proof:attempt.proof()});
+      if(personalBest)this.write((result.motion?"motion/":"counter/")+level+"/"+mode,{...result,proof:attempt.proof()});
       if(!before||medals[medal].order>medals[before].order)this.write("medal/"+level+"/"+mode,medal);
       completed.add(level);
       const earned=this.earned(completed);

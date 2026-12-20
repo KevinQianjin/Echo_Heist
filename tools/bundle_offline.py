@@ -3,6 +3,9 @@ from base64 import b64encode
 from pathlib import Path
 import re
 import sys
+import hashlib
+import json
+from urllib.request import urlopen
 
 dist = Path(__file__).resolve().parents[1] / "dist"
 output = Path(sys.argv[1])
@@ -24,9 +27,28 @@ scripts = re.findall(r'<script defer src="([^"]+)"></script>', html)
 html = re.sub(r' *<script defer src="[^"]+"></script>\n', "", html)
 licenses = "\n".join(path.read_text() for path in (
     dist.parent / "LICENSE", dist.parent / "THIRD_PARTY_NOTICES.md",
-    dist / "vendor/dispatch.LICENSE.txt", dist / "vendor/three.LICENSE.txt", dist / "assets/barlow-license.txt",
+    dist / "vendor/mediapipe.LICENSE.txt", dist / "vendor/dispatch.LICENSE.txt", dist / "vendor/three.LICENSE.txt", dist / "assets/barlow-license.txt",
 ))
 blocks = ['<script type="text/plain" id="licenses">' + licenses + "</script>"]
+# Keep ordinary builds network-free. Release ZIPs carry the exact pinned
+# runtime so file:// play never needs to download a model or start a server.
+if "--motion" in sys.argv[2:]:
+    runtime = (dist / "motion-camera.js").read_text()
+    manifest = json.loads(re.search(r"const files=(\[.*?\]);", runtime, re.S)[1])
+    cache = dist.parent / "build" / "motion"
+    cache.mkdir(parents=True, exist_ok=True)
+    for i, (name, digest) in enumerate(manifest):
+        asset = cache / Path(name).name
+        if not asset.exists() or hashlib.sha256(asset.read_bytes()).hexdigest() != digest:
+            key = "model" if name.endswith(".task") else "cdn"
+            base = re.search(r'const ' + key + r'="([^"]+)";', runtime)[1]
+            with urlopen(base + name, timeout=75) as response:
+                content = response.read()
+            if hashlib.sha256(content).hexdigest() != digest:
+                raise ValueError("Unexpected MediaPipe release file " + name)
+            asset.write_bytes(content)
+        payload = b64encode(asset.read_bytes()).decode("ascii")
+        blocks.append(f'<script id="motion-file-{i}" type="application/octet-stream">{payload}</script>')
 for path in scripts:
     code = (dist / path).read_text()
     if path == "dispatch.js":

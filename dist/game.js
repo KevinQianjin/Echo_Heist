@@ -122,6 +122,25 @@
     coach.stop();captionUntil=0;$("#fh-caption").hidden=true;
   }
   let academy=null,lastFailure=null;
+  const motion=EchoMotion.camera;
+  let pose=EchoMotion.idle();
+  function motionInterrupted(reason){
+    pose=EchoMotion.idle();
+    if(sim.status==="countdown"){goHome();return;}
+    if(!modal.open&&sim.status==="playing")dialog("pause");
+    if(panelMode==="pause")$("#panel-body").prepend(element("p","record-note",reason));
+  }
+  function adjustMotion(){
+    closePanel(false);mouse.use(null);resetInput();pose=EchoMotion.idle();
+    motion.open(1,enabled=>{
+      if(enabled){
+        attempt.motion=true;
+        if(!view.perspective)chooseCamera("follow");
+      }
+      last=performance.now();accumulator=0;hud(true);
+      $("#stage").focus({preventScroll:true});
+    },false,()=>dialog("pause"));
+  }
   const failures=new Map(),offered=new Set();
   const movementKeys=new Set(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft","ShiftRight"]);
   function startAcademy(lesson=null,returnId=1){
@@ -130,12 +149,18 @@
     if(modal.open)closePanel(false);
     const retry=lesson>0&&sim.status==="caught";
     if(!retry&&sim.status!=="ready")goHome();
+    motion.suspend(false);
     mouse.use(null);mouse.hold(false);resetInput();shell.inert=true;
     academy=EchoAcademy.open({mouse,mixer,book,avatar,lesson,software:!!view.soft,
       nextName:(retry?"重試本輪 · ":"前往 ")+String(returnId).padStart(2,"0")+" "+levels[returnId-1].title,
       exit(next){
-        academy=null;shell.inert=false;last=performance.now();accumulator=0;
+        academy=null;motion.onLost=motionInterrupted;shell.inert=false;last=performance.now();accumulator=0;
         if(retry&&next){
+          if(motion.active&&sim.level.id!==1)motion.stop();
+          if(motion.active){
+            attempt.motion=true;
+            if(!view.perspective)chooseCamera("follow");
+          }
           attempt.act("retry");hud(true);$("#stage").focus({preventScroll:true});
         }else if(next)changeLevel(returnId);
         else{goHome();dispatch();hud(true);$("#dispatch-academy").focus({preventScroll:true});}
@@ -196,7 +221,7 @@
   // Suspend the fixed-step clock without altering the mission or a demo's own pause state.
   function showOptions(open){
     if(open===(menuSince!==null))return;
-    expand(options,open);dismiss.hidden=!open;
+    expand(options,open);dismiss.hidden=!open;motion.suspend(open);
     trackStatus();
     for(const node of fieldInputs)node.inert=open;
     resetInput();
@@ -273,7 +298,8 @@
   function paintCountdown(){
     const value=String(Math.ceil(sim.countdownMs/1000));
     for(const k of $$("#launch-mouse kbd"))k.classList.toggle("held",keys.has(k.dataset.move));
-    $("#launch-lock").textContent=!view.perspective?"點選場景標記前往機關":touchMode?"左手移動　右手滑動轉向":mouse.locked?"滑鼠已鎖定　Alt 點選　Esc 暫停":
+    $("#launch-lock").textContent=motion.active?(motion.full?"原地踏步前進":"左手抬至胸前前進")+"　右手轉向":
+      !view.perspective?"點選場景標記前往機關":touchMode?"左手移動　右手滑動轉向":mouse.locked?"滑鼠已鎖定　Alt 點選　Esc 暫停":
       mouse.fallback?"視窗內轉向　J / L 左右　I / K 高低":"滑鼠轉向　Alt 點選　Esc 暫停";
     $("#fh-count-progress").value=sim.countdownMs/EchoSim.COUNTDOWN_MS;
     if(seconds.textContent!==value){
@@ -331,7 +357,7 @@
     tip.hidden=false;modeNote=setTimeout(()=>{tip.hidden=true;},2600);
   }
   function returnToMap(id){
-    closePanel(false);
+    motion.stop();pose=EchoMotion.idle();closePanel(false);
     // Reuse the current scene when leaving it. Rebuilding a hidden 3D level slows down Home.
     if(id===sim.level.id){resetInput();sim.reset();fxTime=0;}
     else{
@@ -352,10 +378,12 @@
   $("#fh-return").onclick=$("#home").onclick=$("#port-home").onclick=goHome;
   function changeLevel(id){
     if(watch||!EchoRecords.canPlay(id))return;
-    const lens=sim.status==="ready"&&id===opening&&linkedCamera;
+    if(id!==1&&motion.active)motion.stop();
+    motion.onLost=motionInterrupted;motion.suspend(false);pose=EchoMotion.idle();
+    const lens=motion.active?(view.mode==="first"?"first":"follow"):sim.status==="ready"&&id===opening&&linkedCamera;
     closePanel(false);stopCoach();offered.clear();
     previewId=id;sim=createMission(id);sim.quizEnabled=library.settings.enabled;
-    sim.beginCountdown();attempt=new EchoRecords.Attempt(sim);receipt=null;dispatch();
+    sim.beginCountdown();attempt=new EchoRecords.Attempt(sim);attempt.motion=motion.active;receipt=null;dispatch();
     presentMission(0,lens||(sim.level.car||view.game.level.car?savedCamera():view.mode));
     writeHash();saveProgress(id);hud(true);
     $("#stage").focus?.({preventScroll:true});
@@ -560,10 +588,10 @@
   };
   function syncMouse(){
     if(port)return;
-    view.follow.centered=!watch&&!touchMode&&view.perspective;
+    view.follow.centered=!watch&&(!touchMode||motion.active)&&view.perspective;
     const play=view.follow.centered&&menu.hidden&&!modal.open&&!document.hidden&&
       ["playing","countdown","rewinding"].includes(sim.status);
-    mouse.use(play?controls:null);
+    mouse.use(play&&!motion.active&&!motion.configuring?controls:null);
   }
   function forgetAim(){
     pressedGuard=null;lockRing.hidden=true;
@@ -571,6 +599,7 @@
     reticle.hidden=true;shell.classList.remove("free-aim");
   }
   function cursorAt(){
+    if(motion.active&&view.perspective)return centre;
     if(mouse.owner===controls)return mouse.active?centre:null;
     return view.mouse&&view.pointerAt(view.mouse.x,view.mouse.y);
   }
@@ -600,7 +629,7 @@
     reticle.dataset.aim=!fight?"dot":flash?"flash":!aim?.aligned?"free":aim.available===false?"wait":"hit";
   }
   function trackAim(e){
-    if(mouse.owner===controls||view.follow.orbit?.held)return;
+    if(motion.active||mouse.owner===controls||view.follow.orbit?.held)return;
     if(e.pointerType==="touch"){view.mouse=null;reticle.hidden=true;shell.classList.remove("free-aim");return;}
     view.mouse={x:e.clientX,y:e.clientY};
     paintCursor();
@@ -627,7 +656,7 @@
     if(id!==null&&pad.hasPointerCapture?.(id))pad.releasePointerCapture(id);
   }
   let holdingWait=false;
-  function resetInput(){holdingWait=false;forgetAim();keys.clear();resetStick();if(view)view.follow.cancelLook();}
+  function resetInput(){pose=EchoMotion.idle();holdingWait=false;forgetAim();keys.clear();resetStick();if(view)view.follow.cancelLook();}
   const speedButton=$("#fast-wait");
   speedButton.onpointerdown=e=>{
     if(!sim.waitSteps||e.button!==0)return;
@@ -651,6 +680,7 @@
     $("#fh-view").textContent=$("[data-camera-mode][aria-pressed=true]").textContent;
   }
   function chooseCamera(mode){
+    if(motion.active&&!["follow","first"].includes(mode)){showMsg("體感支援背後與第一人稱。可在暫停選單改用鍵鼠。");return;}
     forgetAim();view.setCamera(mode);cameraButtonsState();syncMouse();paintCursor();
     if(watch){parked.demoMode=view.mode;return;}
     if(!sim.level.car)try{storage?.setItem(cameraKey,view.mode);}catch{}
@@ -707,7 +737,7 @@
     if(watch||academy||sim.status==="countdown")return;
     stopCoach();
     if(modal.open){if(panelMode===mode)return;closePanel(false);}
-    fold();mouse.use(null);resetInput();panelMode=mode;panel.dataset.mode=mode;
+    fold();motion.suspend(true);mouse.use(null);resetInput();panelMode=mode;panel.dataset.mode=mode;
     const info={
       review:[sim.review?.timeout?"TIME LOOP ENDED":"ECHO RECORDING",
         EchoLoopUI.reviewTitle(sim)],
@@ -753,7 +783,7 @@
     }else if(mode==="awards"){
       EchoRecordsUI.awards(b,book,completed,boardLevel,sim.quizEnabled?"polyu":"classic",polyuCompleted);a.append(btn("返回",closePanel));
     }else if(mode==="ranks"){
-      EchoRecordsUI.board(b,book,boardLevel,boardMode);a.append(btn("返回",closePanel));
+      EchoRecordsUI.board(b,book,boardLevel,boardMode,receipt?.motion||query?.get("motion")==="1");a.append(btn("返回",closePanel));
     }else if(mode==="intro"){
       para("首次倒帶與通關時，各答對一題。作答時倒數、守衛與分身會一起暫停。");
       para("普通模式的進度會保留。PolyU 的通關紀錄與排行榜分開計算，錯題會在這台裝置自動收藏。");
@@ -825,6 +855,10 @@
       a.append(resume,btn("確認重試本輪",()=>perform("retry")));
     }else if(mode==="pause"){
       para(sim.yard.running?"封鎖區內的時間與分身已暫停。重試本輪會重置守衛並保留先前的分身。":"時間與分身同步暫停。");volumeControls(b);
+      if(sim.level.id===1){
+        if(motion.active)para("右手轉向，左手平伸互動，雙手舉高一秒倒帶。戰鬥時左手抬至胸前發一球，平伸翻滾，交叉雙臂反彈。雙臂張開後收回施放能量技能。");
+        b.append(btn(motion.active?"體感校準 · 切換控制":"啟用體感控制",adjustMotion));
+      }
       const prev=attempt.lastRetry;
       if(prev)para("上次重試 · "+prev.reason+" · 時間軸 "+format(prev.time)+" · 剩 "+prev.health+" 心");
       EchoLoopUI.manage(sim,b,element,btn,perform);
@@ -888,7 +922,7 @@
   function movement(){
     const x=(keys.has("KeyD")||keys.has("ArrowRight")?1:0)-(keys.has("KeyA")||keys.has("ArrowLeft")?1:0)+stick.x;
     const y=(keys.has("KeyS")||keys.has("ArrowDown")?1:0)-(keys.has("KeyW")||keys.has("ArrowUp")?1:0)+stick.y;
-    return view.keyboardVector(x,y);
+    return view.keyboardVector(x+pose.right,y-pose.forward);
   }
   function useSkill(key){
     if(!sim.yard||watch||port||modal.open||sim.status!=="playing")return;
@@ -979,7 +1013,7 @@
     write("#yard-count","擊退 "+y.defeated+"/"+y.roster.count+" 台");
     $("#yard-opening").hidden=y.preparation<=0||!!watch;
     if(y.preparation>0)write("#yard-opening","可先發球 · 守衛 "+y.preparation.toFixed(1)+" 秒後反擊");
-    write("#yard-heat",view.perspective&&!touchMode?"準星發球　左鍵 / F":y.until.fury>t?"爆發 · 雙倍威力 "+(y.until.fury-t).toFixed(1)+"s":
+    write("#yard-heat",motion.active?"左手抬起發球":view.perspective&&!touchMode?"準星發球　左鍵 / F":y.until.fury>t?"爆發 · 雙倍威力 "+(y.until.fury-t).toFixed(1)+"s":
       y.comboPower?"下一球 · 雙倍威力":sim.hot?"正在冷卻 · 留意來球":
       sim.burst===2?"再發一球，冷卻 1.5 秒":"連發 3 球後冷卻 1.5 秒");
     panel.dataset.ready=String(y.preparation>0);
@@ -994,12 +1028,15 @@
     const aim=$("#yard-aim");
     const aimed=sim.shots.some(s=>s.applied);
     aim.hidden=!!watch||aimed&&reticle.dataset.aim!=="wait";
-    if(!aim.hidden)write("#yard-aim",EchoLoopUI.aimText(touchMode,view.perspective,reticle.dataset.aim));
+    if(!aim.hidden)write("#yard-aim",motion.active?
+      (reticle.dataset.aim==="hit"?"已瞄準 · 左手從腰間抬到胸口發球":"右手移動中央準星 · 變紅後抬左手"):
+      EchoLoopUI.aimText(touchMode,view.perspective,reticle.dataset.aim));
     const incoming=y.enemies.some(b=>b.tele&&!b.echo)||y.orbs.some(o=>{
       const x=sim.player.x-o.x,z=sim.player.z-o.z;
       return !o.reflected&&!o.echo&&x*o.dx+z*o.dz>0&&Math.hypot(x,z)<(y.boss?4.5:3.3);
     });
-    const warning=y.until.reflect>t?"反彈護罩生效":touchMode?"來球！跳躍或反彈":
+    const warning=y.until.reflect>t?"反彈護罩生效":motion.active?
+      (y.ready.reflect>t?"來球！左手平伸翻滾":"來球！交叉雙臂反彈"):touchMode?"來球！跳躍或反彈":
       y.ready.reflect>t?"來球！空格跳躍":"來球！按 X 反彈或空格跳躍";
     const zone=y.dangerZone&&Math.hypot(sim.player.x-y.dangerZone.x,sim.player.z-y.dangerZone.z)<y.dangerZone.radius+.18;
     const threat=$("#fh-threat");
@@ -1076,7 +1113,7 @@
     const label=fire.querySelector("span");
     if(label.textContent!==text)label.textContent=text;
     const shortcut=fire.querySelector("kbd");
-    shortcut.hidden=touchMode;
+    shortcut.hidden=motion.active||touchMode;
     const keysHint=directAim?"Alt 點選":"F";
     if(shortcut.textContent!==keysHint)shortcut.textContent=keysHint;
     const panel=$("#yard-hud"),input=touchMode?"touch":directAim?"aim":"point";
@@ -1097,7 +1134,7 @@
       if(p.z>=-1&&p.z<=1&&Math.hypot(dx,dy)>24)$("#yard-alert").textContent="偏離目標　準星往"+(Math.abs(dx)>Math.abs(dy)?dx<0?"左":"右":dy<0?"上":"下")+"移";
     }
     if(missed&&reticle.dataset.aim!=="hit"){
-      $("#yard-alert").textContent=touchMode?"點「輔助發球」自動選敵":view.perspective?"按住 Alt 點「輔助發球」可自動選敵":"按 F 自動瞄準最近的守衛";
+      $("#yard-alert").textContent=motion.active?"右手調整準星 · 變紅時抬左手":touchMode?"點「輔助發球」自動選敵":view.perspective?"按住 Alt 點「輔助發球」可自動選敵":"按 F 自動瞄準最近的守衛";
     }
   }
   function loopGuide(playing){
@@ -1105,7 +1142,7 @@
     if(!playing||watch||modal.open||performance.now()>=captionUntil)$("#fh-caption").hidden=true;
     const on=playing&&!watch&&!modal.open&&!port&&!duel&&!sim.yard.running;
     const first=on&&sim.level.id===1;
-    const hint=first?EchoLoopUI.guide(sim,touchMode):on?EchoLoopUI.approach(sim,touchMode):null;
+    const hint=first?EchoLoopUI.guide(sim,touchMode,motion.active):on?EchoLoopUI.approach(sim,touchMode):null;
     $("#early-fight").hidden=!(on&&sim.canEngage);
     cue.dataset.guided=String(!!hint);plan.hidden=!first;$("#objectives").hidden=first;
     speedButton.hidden=!first||!sim.waitSteps;
@@ -1155,6 +1192,10 @@
     }else if(sim.time>5&&sim.time<12&&!sim.route&&!sim.tapes.length&&!sim.player.walking&&
        Math.hypot(sim.player.x-sim.frames[0].x,sim.player.z-sim.frames[0].z)<.2)
       text=mobile?"推動左側搖桿移動":mouse.locked?"WASD 或方向鍵移動　按住 Alt 點選機關":"WASD 或方向鍵移動　直接點標記前往";
+    if(motion.active){
+      text=y.running?(y.contacts>=2?"交叉雙臂反彈 · 左手平伸翻滾":"右手瞄準 · 左手抬到胸口發球，放低再抬"):
+        sim.player.use?"雙手舉高一秒，讓分身留守":"左手平伸前往機關或互動 · 雙手舉高倒帶";
+    }
     if(text&&!mouse.alt&&!mouse.retry){tip.hidden=false;if(tip.textContent!==text)tip.textContent=text;}
     if(!fieldVoice||avatar!=="nailong"||sim.level.id!==1||!view.perspective||mobile)return;
     if(y.running&&!y.introduced&&!offered.has("aim")){
@@ -1168,6 +1209,7 @@
   function hud(force=false){
     if(academy)return;
     if(port)return;
+    motion.suspend(modal.open||!menu.hidden||!!watch||!["playing","rewinding","countdown"].includes(sim.status));
     syncMouse();
     if(sim.level.id===1&&view.ventUnlocked==null){
       view.ventUnlocked=!!book.read("vent/unlocked")||["classic","polyu"].some(mode=>book.best(1,mode)?.vent===false);
@@ -1212,7 +1254,7 @@
     }else if(!ctx.hidden){
       const plate=sim.level.id===3&&!!sim.level.controls[near]||sim.level.expert&&sim.level.pads.includes(near)&&!sim.level.actions.includes(near);
       const storedHere=near==="shelf"&&sim.cargo==="shelf"&&!sim.released;
-      ctx.firstElementChild.textContent=held||plate||storedHere?"R":touchMode&&near==="vent"?"互動":"E";
+      ctx.firstElementChild.textContent=motion.active?"左手平伸":held||plate||storedHere?"R":touchMode&&near==="vent"?"互動":"E";
       ctx.lastElementChild.textContent=held?"記錄並倒帶":assist?"走近"+sim.level.marks.find(m=>m.id===assist).name:storedHere?"倒帶，讓核心留在 B":plate?"記錄這段踏板路線":sim.level.expert?(sim.promptFor?.(near)||sim.level.prompts[near]):sim.player.use?"放開"+sim.level.controls[near]:sim.level.prompts[near];
     }
     if(sim.serial!==lastSerial){lastSerial=sim.serial;if(playing&&!watch)showMsg(sim.message);}
@@ -1269,8 +1311,24 @@
     if((state==="won"||state==="caught")&&!modal.open)dialog(state);
   }
   let lastAimTime=-1;
+  function poseAction(event){
+    if(!event)return;
+    if(sim.shotTarget){
+      if(event==="fire")fireRelay(centre);
+      else if(event==="power")useSkill(sim.yard.energy>=6?"super":"roar");
+      else if(["jump","roll","reflect"].includes(event))useSkill(event);
+    }else if(event==="rewind")primary();
+    else if(event==="use"){
+      if(sim.canEngage)engage();
+      else{
+        const goal=EchoMotion.destination(sim,EchoSim.H);
+        if(!goal)action();
+        else{attempt.act("mark",goal);hud(true);}
+      }
+    }
+  }
   function loop(now){
-    if(academy){requestAnimationFrame(loop);return;}
+    if(academy||motion.configuring){last=now;requestAnimationFrame(loop);return;}
     // A frame may have been queued before loading the level finished.
     now=Math.max(last,now);
     const previous=last,delta=Math.min((now-previous)/1000,.50);last=now;
@@ -1278,6 +1336,15 @@
     if(port){port.frame(now);requestAnimationFrame(loop);return;}
     if(duel){duel.frame(now);requestAnimationFrame(loop);return;}
     if(!menu.hidden){requestAnimationFrame(loop);return;}
+    if(motion.active&&!watch&&!modal.open&&!document.hidden){
+      pose=motion.read(sim.status!=="playing"?"idle":sim.shotTarget?"fight":"walk");
+      // A marker can keep moving the player even with a neutral stick.
+      // Halt before stepping that route when the camera loses the player.
+      if(!modal.open&&sim.status==="playing"&&sim.route&&motion.stale){
+        motionInterrupted("追蹤已中斷，前往機關的路線已暫停。請回到鏡頭中央再繼續。");
+      }
+      if(!modal.open&&sim.status==="playing")poseAction(pose.event);
+    }else pose=EchoMotion.idle();
     if(sim.status==="countdown"){
       if(!document.hidden){
         sim.advanceCountdown(Math.round(now)-Math.round(previous));
@@ -1294,7 +1361,7 @@
     if(view.perspective&&!modal.open&&!document.hidden){
       const turn=Number(keys.has("KeyL"))-Number(keys.has("KeyJ"));
       const pitch=Number(keys.has("KeyK"))-Number(keys.has("KeyI"));
-      view.follow.look(turn,pitch,delta);
+      view.follow.look(turn+pose.turn,pitch+pose.tilt,delta);
     }
     if(watch){
       if(!document.hidden&&!watch.paused&&!watch.finished){
@@ -1313,7 +1380,7 @@
       while(accumulator>=EchoSim.STEP){
         const extra=!v.x&&!v.z&&(keys.has("KeyT")||holdingWait)?Math.min(3,sim.waitSteps):0;
         for(let i=0;i<=extra;i++){
-          attempt.step(v.x,v.z,keys.has("ShiftLeft")||keys.has("ShiftRight")||!!sim.yard&&Math.hypot(stick.x,stick.y)>.91);
+          attempt.step(v.x,v.z,pose.run||keys.has("ShiftLeft")||keys.has("ShiftRight")||!!sim.yard&&Math.hypot(stick.x,stick.y)>.91);
           replayHistory.capture(sim);
         }
         accumulator-=EchoSim.STEP;
@@ -1407,7 +1474,7 @@
   }
   for(const type of ["pointerdown","touchend","click","keydown"])document.addEventListener(type,wakeSound,{capture:true,passive:true});
   document.addEventListener("keydown",e=>{
-    if(trailer.open||academy)return;
+    if(trailer.open||academy||motion.configuring)return;
     if(!modal.open&&e.code==="Escape"&&(!$("#fh-options").hidden||!$("#fh-route").hidden)){
       e.preventDefault();fold();$("#stage").focus({preventScroll:true});return;
     }
@@ -1476,6 +1543,7 @@
   });
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden&&trailer.open)movie.pause();
+    if(!academy&&sim.status==="countdown")motion.suspend(document.hidden);
     mixer.setHidden(!!document.hidden||trailer.open||!!watch?.paused||!menu.hidden);resetInput();last=performance.now();accumulator=0;
     if(document.hidden){duel?.pause();port?.pause();mouse.use(null);mouse.hold(false);}
     if(port)return;
@@ -1486,7 +1554,7 @@
     resultGuard.clear();
     if(academy)return;
     resetInput();port?.pause();
-    if(mouse.owner===controls&&!modal.open&&["playing","rewinding"].includes(sim.status))dialog("pause");
+    if((motion.active||mouse.owner===controls)&&!motion.configuring&&!modal.open&&["playing","rewinding"].includes(sim.status))dialog("pause");
     mouse.hold(false);
   });
   function selectMarker(el){
@@ -1501,6 +1569,7 @@
     if(sim.status==="playing"){selectMarker(el);hud(true);}
   });
   window.addEventListener("hashchange",()=>{
+    if(motion.configuring)motion.stop();
     academy?.leave();
     const target=linkedLevel();if(!target)return;
     port?.leave();
@@ -1546,7 +1615,7 @@
     const travel=!!sim.level.car;
     if(e.button!==0&&!(travel&&e.button===2))return;
     if(sim.shotTarget&&e.button===0){
-      const cursor=view.pointerAt(e.clientX,e.clientY);
+      const cursor=motion.active?centre:view.pointerAt(e.clientX,e.clientY);
       if(!cursor)return;
       const keep=down?.id===e.pointerId&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<14;
       fireRelay(cursor,keep?down.bot:null);
@@ -1574,6 +1643,10 @@
     launch(id){
       if(id!==previewId||sim.status!=="ready"||modal.open||trailer.open||academy||watch)return false;
       changeLevel(id);return true;
+    },
+    motion(){
+      if(previewId!==1||sim.status!=="ready"||watch||academy||modal.open)return;
+      motion.open(1,(_,level)=>level===0?startAcademy(0):changeLevel(1),true);
     },
     selectMode:switchDispatchMode,settings:()=>dialog("settings"),cast:()=>dialog("cast"),
     screen:()=>$("#screen").click(),help:()=>dialog("guide"),sound:()=>mixer.toggle(),
