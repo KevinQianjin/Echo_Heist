@@ -8,7 +8,19 @@
     if(!map?.image?.getContext)return null;
     if(!textures.has(map)){
       const {width,height}=map.image;
-      textures.set(map,{w:width,h:height,p:map.image.getContext("2d").getImageData(0,0,width,height).data});
+      let level={w:width,h:height,p:map.image.getContext("2d").getImageData(0,0,width,height).data};
+      textures.set(map,level);
+      // The fallback has no GPU mipmaps. Only prefilter fine opaque patterns
+      // that would alias at walking distance, never labels or cutout sprites.
+      if(map.userData?.prefilter){
+        let source=map.image;
+        while(min(source.width,source.height)>8){
+          const w=source.width>>1,h=source.height>>1,c=DepotArt.surface(w,h);
+          c.drawImage(source,0,0,w,h);
+          level=level.next={w,h,p:c.getImageData(0,0,w,h).data};
+          source=c.canvas;
+        }
+      }
     }
     return textures.get(map);
   }
@@ -118,9 +130,9 @@
             shade[k+2]=lm[2]*x+lm[6]*y+lm[10]*z+lm[14];}
         }
         if(perspective&&!visible)return;
-        const tn=idx?idx.length:p.count,tex=texels(m.map),pix=this.img.data,depth=this.depth;
+        const tn=idx?idx.length:p.count,baseTex=texels(m.map),pix=this.img.data,depth=this.depth;
         let coords=uv?.array;
-        if(clip&&tex&&uv){coords=new Float32Array(uv.array.length+4);coords.set(uv.array);}
+        if(clip&&baseTex&&uv){coords=new Float32Array(uv.array.length+4);coords.set(uv.array);}
         const raster=(ia,ib,ic,n0,n1,n2)=>{
           const a=ia*3,b=ib*3,c=ic*3;
           const wa=weights?1/weights[ia]:1,wb=weights?1/weights[ib]:1,wc=weights?1/weights[ic]:1;
@@ -146,6 +158,15 @@
           let R=min(255,cr*brightness*(1-.025*face)),G=min(255,cg*brightness),B=min(255,cb*(brightness+.037*face));
           const bias=m.polygonOffset?(perspective ? .000015 : .00020):0;
           const inv=1/area,z0=verts[a+2]*wa-bias,dz1=verts[b+2]*wb-verts[a+2]*wa,dz2=verts[c+2]*wc-verts[a+2]*wa;
+          // Sample around the texel centre. A steeper receiver needs more
+          // clearance across the four shadow samples than a horizontal roof.
+          const shadowBias=receive ? .001+.00105/max(.17,abs(this.normal.dot(light))) : 0;
+          let tex=baseTex;
+          if(tex?.next&&coords){
+            const u=coords[2*ia],v=coords[2*ia+1];
+            const uvArea=abs((coords[2*ib]-u)*(coords[2*ic+1]-v)-(coords[2*ic]-u)*(coords[2*ib+1]-v));
+            while(tex.next&&uvArea*tex.w*tex.h>abs(area)*2)tex=tex.next;
+          }
           const tr=cr*brightness/255,tg=cg*brightness/255,tb=cb*brightness/255;
           for(let y=ymin;y<=ymax;y++){
             const line=y+.5,ry=line-y0;
@@ -166,11 +187,13 @@
               if(m.depthWrite!==false)depth[di]=z;
               let shadow=0;
               if(receive){
-                const lx=(shade[a]+u1*(shade[b]-shade[a])+u2*(shade[c]-shade[a]))|0;
-                const ly=(shade[a+1]+u1*(shade[b+1]-shade[a+1])+u2*(shade[c+1]-shade[a+1]))|0;
-                const lz=shade[a+2]+u1*(shade[b+2]-shade[a+2])+u2*(shade[c+2]-shade[a+2])-.00155;
+                const sx=shade[a]+u1*(shade[b]-shade[a])+u2*(shade[c]-shade[a])-.5,lx=sx|0;
+                const sy=shade[a+1]+u1*(shade[b+1]-shade[a+1])+u2*(shade[c+1]-shade[a+1])-.5,ly=sy|0;
+                const lz=shade[a+2]+u1*(shade[b+2]-shade[a+2])+u2*(shade[c+2]-shade[a+2])-shadowBias;
                 if(lx>0&&ly>0&&lx<ss&&ly<ss){const si=ly*sh.size+lx,sm=sh.map;
-                  shadow=((lz>sm[si]?1:0)+(lz>sm[si+1]?1:0)+(lz>sm[si+sh.size]?1:0)+(lz>sm[si+sh.size+1]?1:0))*.25;}
+                  const fx=sx-lx,fy=sy-ly;
+                  shadow=((lz>sm[si]?1-fx:0)+(lz>sm[si+1]?fx:0))*(1-fy)+
+                    ((lz>sm[si+sh.size]?1-fx:0)+(lz>sm[si+sh.size+1]?fx:0))*fy;}
               }
               const fog=perspective?min(.89,divisor*divisor*.00026):0;
               const rr=R*(1-.43*shadow)*(1-fog)+40*fog,gg=G*(1-.36*shadow)*(1-fog)+71*fog,bb=B*(1-.29*shadow)*(1-fog)+89*fog;
@@ -187,7 +210,7 @@
             raster(a,b,c,a,b,c);continue;
           }
           if(max(weights[a],weights[b],weights[c])<this.near)continue;
-          const poly=clipTriangle([a,b,c],verts,tex?coords:null,shade,weights,p.count,this.near);
+          const poly=clipTriangle([a,b,c],verts,baseTex?coords:null,shade,weights,p.count,this.near);
           for(let i=2;i<poly.length;i++)raster(poly[0],poly[i-1],poly[i],a,b,c);
         }
       });

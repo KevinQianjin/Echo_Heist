@@ -21,6 +21,12 @@
 
 第 00 關粵語教學、十二個正式關卡、角色選擇、音樂、PolyU 問答與獎章均可離線使用。建議固定檔案位置並使用同一個瀏覽器保存進度。跨裝置排行榜、機器人示範驗證和預告片請使用[網頁版](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/)。
 
+## 1.9.1 · 校園建築外牆
+
+在[第 08 關香港大學](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-08)沿兩側長廊前進，可以斜看拱洞的厚度、紅磚砌法和往後退的木門。走近本部大樓再抬頭，會見到石柱、露台、鐘面和銅綠穹頂。
+
+第 09 至 12 關也更新了天人合一亭的木格柵、科大的弧形窗廊、理大創新樓的連續曲面，以及城大創意媒體中心的斜切窗洞。這些模型按遊戲比例製作，磚、石材和玻璃紋理由程式產生，離線版也能顯示。關卡路線、戰鬥、排行榜和舊進度保持不變。
+
 ## 1.9 · 校園行動
 
 從選關地圖上方進入 **校園篇 08–12**。五關均可直接選擇，城市篇的進度、七站全金與奶龍特工成就繼續保留。
@@ -45,7 +51,7 @@
 
 | 大學與世界排名 | 建築及環境參考 |
 | --- | --- |
-| [港大 11](https://www.topuniversities.com/universities/university-hong-kong) | [本部大樓的拱廊、紅磚立面和鐘樓](https://en.wikipedia.org/wiki/University_of_Hong_Kong) |
+| [港大 11](https://www.topuniversities.com/universities/university-hong-kong) | [本部大樓的拱廊、紅磚立面和鐘樓](https://en.wikipedia.org/wiki/Main_Building,_University_of_Hong_Kong) |
 | [中大 18](https://www.topuniversities.com/universities/chinese-university-hong-kong-cuhk) | [校園景觀](https://www.cuhk.edu.hk/english/campus/campus.html)及[新亞書院天人合一亭](https://en.wikipedia.org/wiki/Chinese_University_of_Hong_Kong) |
 | [科大 33](https://hkust.edu.hk/about/ranking) | [紅鳥日晷與廣場](https://en.wikipedia.org/wiki/Hong_Kong_University_of_Science_and_Technology) |
 | [理大 50](https://www.topuniversities.com/universities/hong-kong-polytechnic-university) | [Zaha Hadid Architects 的賽馬會創新樓](https://www.zha.com/projects/architecture/jockey-club-innovation-tower?disclaimer=true) |
