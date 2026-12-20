@@ -183,22 +183,22 @@
       if(!l)guide=touch?"輕點略過開場":"空白鍵略過開場";
       if(s.orbit)hint=touchOrbit?touch?"再點一下環顧回位":"再按 Q 回到身後":touch?"再點一下環顧回位":"放開右鍵回到身後";
       if(motion.active){
-        const forward=motion.full?"原地踏步前進":"左手抬到胸口前進";
+        const forward=motion.full?"原地輕踏前進":"輕抬左手前進";
         if(l===1){
-          hint=!s.reached?forward+"，走到光圈":!s.turned?"右手在胸前移動，轉向奶龍":
+          hint=!s.reached?forward+"，走到光圈":!s.turned?"轉動肩膀，面向奶龍":
             !s.sprinted?(motion.full?"加快原地踏步奔跑":"左手抬到肩高奔跑"):
             s.orbit?"放低左手回位":"向左平伸左手，試試環顧";
-          guide=forward+"　身體左右傾斜移動　右手轉向";
+          guide=forward+"　左右傾身側移　轉身改變方向";
         }else if(l===3){
           const move=s.dodged?"雙臂在胸前交叉反彈":motion.full?"屈膝翻滾或輕跳":"左手向左平伸翻滾";
           hint=(s.incoming?.progress>(s.dodged?.72:.83)?"現在！":"泡泡靠近時，")+move;
           guide="放下雙手再做下一個動作";
         }else if(s.enemy){
-          hint=align.on?"已瞄準！抬左手發球":"右手在胸前移動，讓中央準星變紅";
+          hint=align.on?"已瞄準！抬左手發球":"轉身對準目標，右手在胸前微調準星";
           guide=(l===2?"氣球 "+s.hits+" / 3　":"")+(s.t<s.readyAt?"冷卻中":"左手抬到胸口發球，放低再抬");
         }else if(l>=4){
           hint=hint.replace("按 R","雙手舉高一秒");
-          guide=forward+"　雙手舉高一秒倒帶";
+          guide=forward+"　轉身改變方向　雙手舉高一秒倒帶";
         }else guide="放鬆雙手，準備開始";
       }
       show("hint",hint);show("keys",guide);
@@ -208,7 +208,7 @@
         audio.setAttribute("aria-pressed",enabled);
         show("audio-state",mixer.muted?"聲音關":"聲音開");
       }
-      show("lock",motion.active?(motion.full?"全身體感":"上半身體感")+" · 右手轉向":touch?"":mouse.alt?"放開 Alt 返回訓練":mouse.retry?"點一下場景重新鎖定滑鼠":
+      show("lock",motion.active?(motion.full?"全身體感":"上半身體感")+" · 轉身 "+motion.turnLabel:touch?"":mouse.alt?"放開 Alt 返回訓練":mouse.retry?"點一下場景重新鎖定滑鼠":
         mouse.fallback?"視窗內轉向　J / L 左右　I / K 高低　C 對準":"Esc 暫停　Alt 選單");
       $("unlock").hidden=now>awardEnd;
       const cursor=$("sight");cursor.hidden=!l||!!s.orbit;
@@ -250,6 +250,7 @@
         forward:pose.forward+held("KeyW","ArrowUp")-held("KeyS","ArrowDown")+jz,
         right:pose.right+held("KeyD","ArrowRight")-held("KeyA","ArrowLeft")+jx,
         run:pose.run||held("ShiftLeft","ShiftRight")||Math.hypot(jx,jz)>.84,
+        yawStep:pose.yawStep,pitchStep:pose.pitchStep,
         orbit:pose.orbit||rightLook||touchOrbit,turn:pose.turn+held("KeyL")-held("KeyJ"),tilt:pose.tilt+held("KeyK")-held("KeyI")
       };
       s.update(dt,input);audioGame.time=s.t;

@@ -148,14 +148,14 @@
     pitchBy(a){
       this.tilt=clamp(this.tilt+a,this.centered?(this.first?-1.24:-.48):this.first?-.58:-.15,this.first?1.3:.86);
     }
-    look(horizontal,vertical,dt){
-      if(this.drag||(!horizontal&&!vertical))return;
+    look(horizontal,vertical,dt,yawStep=0,pitchStep=0){
+      if(this.drag||(!horizontal&&!vertical&&!yawStep&&!pitchStep))return;
       if(this.onLift)this.manualLift=true;
       this.awaitStop=null;
       if(this.orbit)this.cancelLook();
       this.frameRelay=false;this.centering=null;this.manualRoute=this.route;
-      this.yaw+=horizontal*dt*1.95;
-      this.pitchBy(vertical*dt*1.3);
+      this.yaw+=horizontal*dt*1.95+yawStep;
+      this.pitchBy(vertical*dt*1.3+pitchStep);
     }
     end(e){
       if(!this.drag)return false;

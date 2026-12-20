@@ -142,12 +142,28 @@
          <button type="button" id="mc-full" aria-pressed="false"><strong>全身</strong><span>站立遊玩 · 拍到腳踝</span></button>
        </div>
        <p id="mc-tip"></p>
+       <div class="mc-row" role="group" aria-label="身體轉向" aria-describedby="mc-turn-tip">
+         <span>轉身</span>
+         <button type="button" id="mc-immersive" aria-pressed="true">沉浸式　2×</button>
+         <button type="button" id="mc-direct" aria-pressed="false">真實同步　1×</button>
+       </div>
+       <p id="mc-turn-tip" class="mc-detail"></p>
+       <div class="mc-row" role="group" aria-label="前進靈敏度" aria-describedby="mc-sensitivity">
+         <span>前進</span>
+         <button type="button" id="mc-steady" aria-pressed="false">穩定</button>
+         <button type="button" id="mc-light" aria-pressed="true">靈敏</button>
+         <button type="button" id="mc-very" aria-pressed="false">極靈敏</button>
+       </div>
+       <p id="mc-sensitivity" class="mc-detail"></p>
+       <p id="mc-walk"></p>
+       <details class="mc-manual">
+       <summary>查看瞄準、互動和戰鬥手勢</summary>
        <dl class="mc-guide">
-         <dt>移動</dt><dd id="mc-walk"></dd>
-         <dt>轉向</dt><dd>右手在胸前移動，放低停止轉向。</dd>
+         <dt>瞄準</dt><dd>轉動肩膀面向目標。戰鬥時右手在胸前微調準星，放低後可重新抬起。</dd>
          <dt>互動</dt><dd>向左平伸左手。雙手舉過肩，保持一秒倒帶。</dd>
          <dt>戰鬥</dt><dd>左手從腰間抬至胸前發一球，放低再抬。交叉雙臂反彈，左手平伸翻滾。雙臂張開後收攏發動技能。</dd>
        </dl>
+       </details>
      </div>
      <div id="mc-calibrate" hidden>
        <div class="mc-feed">
@@ -169,7 +185,10 @@
    <button type="button" id="mc-collapse" aria-label="收起或展開體感骨架" aria-expanded="true">
      <canvas id="mc-skeleton" width="208" height="156" aria-hidden="true"></canvas>
      <span id="mc-state"></span>
+     <span id="mc-bearing"></span>
+     <progress id="mc-pace" value="0" max="1" aria-label="前進力度"></progress>
    </button>
+   <button type="button" id="mc-tune" aria-label="循環切換前進靈敏度" title="點一下切換前進靈敏度">前進 · 靈敏</button>
  </aside>
  <section id="academy" aria-label="特工學院" role="dialog" aria-modal="true" hidden>
    <div id="ac-invite" class="ac-overlay">

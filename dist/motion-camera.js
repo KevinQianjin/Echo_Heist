@@ -45,7 +45,8 @@
         const {image,t,epoch}=data;
         try{
           const result=detector.detectForVideo(image,t);
-          postMessage({points:result.landmarks[0]||[],aspect:image.width/image.height,t,epoch});
+          postMessage({points:result.landmarks[0]||[],world:result.worldLandmarks?.[0],
+            aspect:image.width/image.height,t,epoch});
         }finally{image.close();}
       }catch{postMessage({error:true});}
     };
@@ -78,10 +79,26 @@
     NotFoundError:"找不到攝像頭。請連接裝置再試。",
     NotReadableError:"無法讀取攝像頭。請關閉其他使用攝像頭的程式再試。"
   };
+  const turns=["immersive","direct"],speeds=["steady","light","very"];
+  const speedLabels={steady:"穩定",light:"靈敏",very:"極靈敏"};
+  const prefKey="echo-heist-motion-controls-v2";
   class Camera {
     constructor(){
       this.epoch=0;this.version=0;this.urls=[];this.mode="upper";this.active=false;
       this.controls=EchoMotion.idle();
+      this.turnMode="immersive";this.sensitivity="light";
+      try{
+        const prefs=JSON.parse(localStorage.getItem(prefKey)||"{}");
+        if(turns.includes(prefs.turn))this.turnMode=prefs.turn;
+        if(speeds.includes(prefs.speed))this.sensitivity=prefs.speed;
+      }catch{}
+      for(const id of turns)$(id).onclick=()=>this.configure(id,this.sensitivity);
+      for(const id of speeds)$(id).onclick=()=>this.configure(this.turnMode,id);
+      $("tune").onclick=()=>{
+        this.configure(this.turnMode,speeds[(speeds.indexOf(this.sensitivity)+1)%speeds.length]);
+        this.tracker?.setSensitivity(this.sensitivity);
+        $("tune").blur();
+      };
       $("upper").onclick=()=>this.select("upper");
       $("full").onclick=()=>this.select("full");
       $("first").onclick=()=>this.target(1);
@@ -98,14 +115,27 @@
     }
     get configuring(){return dialog.open;}
     get full(){return this.mode==="full";}
+    get turnLabel(){return this.turnMode==="direct"?"同步 1×":"沉浸 2×";}
+    configure(turn,speed){
+      this.turnMode=turn;this.sensitivity=speed;
+      for(const id of turns)$(id).setAttribute("aria-pressed",String(id===turn));
+      for(const id of speeds)$(id).setAttribute("aria-pressed",String(id===speed));
+      message("turn-tip",turn==="direct"?"身體轉多少，角色就轉多少。回正時角色也會轉回。":
+        "身體轉 30°，角色約轉 60°。回正時保留新方向，可再次轉身。");
+      message("tune","前進 · "+speedLabels[speed]);
+      $("tune").setAttribute("aria-label","前進靈敏度為"+speedLabels[speed]+"，點按切換");
+      message("sensitivity",speed==="steady"?"適合容易誤走的情況。":speed==="light"?
+        "輕抬左手或小步踏動即可起步。":"細小動作即可起步。若容易誤走，請改用靈敏或穩定。");
+      try{localStorage.setItem(prefKey,JSON.stringify({turn,speed}));}catch{}
+    }
     select(mode){
       this.mode=mode;
       $("upper").setAttribute("aria-pressed",String(!this.full));
       $("full").setAttribute("aria-pressed",String(this.full));
       message("tip",this.full?"請先清空身邊空間，確保雙腳入鏡。可以小幅屈膝代替跳躍。":
         "鏡頭放在螢幕中央，正面有光。坐穩，肩膀、手腕和腰部都要入鏡。");
-      message("walk",this.full?"原地踏步前進，加快踏步奔跑。左右傾身側移，蹲下翻滾。":
-        "左手抬至胸口前進，抬至肩高奔跑，垂下停止。左右傾身側移。");
+      message("walk",this.full?"交替輕抬膝蓋或腳跟前進，左右傾身側移。學院內加快踏步即可奔跑。":
+        "左手輕抬前進，放回原位停止。左右傾身側移。學院內左手抬至肩高即可奔跑。");
     }
     target(id){
       this.level=id;
@@ -116,6 +146,7 @@
       if(dialog.open)return;
       $("download").hidden=!!document.getElementById("motion-file-0");
       this.begin=begin;this.cancel=cancel;this.target(level);this.select(this.mode);
+      this.configure(this.turnMode,this.sensitivity);
       $("target").hidden=!choose;
       this.screen(false);
       dialog.showModal();$("enable").focus({preventScroll:true});
@@ -125,7 +156,7 @@
       $("calibrate").hidden=!calibrating;
       $("info").dataset.error=String(!!error);
       message("info",error);message("title",calibrating?"動作校準":"體感控制");
-      $("progress").value=0;message("badge",this.full?"全身":"上半身");
+      $("progress").value=0;message("badge",(this.full?"全身":"上半身")+" · "+this.turnLabel);
       dialog.scrollTop=0;
     }
     release(){
@@ -195,7 +226,7 @@
         const blob=(part,type="text/javascript")=>{
           const url=URL.createObjectURL(new Blob([part],{type}));this.urls.push(url);return url;
         };
-        this.tracker=new EchoMotion.Tracker(this.mode);
+        this.tracker=new EchoMotion.Tracker(this.mode,this.turnMode,this.sensitivity);
         const worker=this.worker=new Worker(blob("("+poseWorker.toString()+")()"));
         // Keep the CommonJS bundle's private names out of the WASM loader's global scope.
         const library=blob(new Blob(["(function(exports){\n",assets[0],"\n})(self.exports);"]));
@@ -232,10 +263,10 @@
         this.worker.postMessage({image,t,epoch},[image]);
       }).catch(()=>{if(this.version===id)this.fail("攝像頭畫面無法讀取。請重新校準。");});
     }
-    accept({points,aspect,t}){
+    accept({points,world,aspect,t}){
       const now=performance.now();
       if(now-t>320)points=[];
-      const result=this.tracker.sample(points,aspect,t,this.phase);
+      const result=this.tracker.sample(points,aspect,t,this.phase,world);
       if(!this.active){
         skeleton($("overlay"),points,this.full);
         $("progress").value=result.progress;message("info",result.text);
@@ -247,8 +278,14 @@
       this.visible=result.seen;
       const c=result.controls;
       if(c.event){this.note=EchoMotion.actions[c.event];this.noteUntil=now+420;}
+      else if((c.yawStep||c.pitchStep)&&now>=this.noteUntil){
+        this.note=this.phase==="fight"?"瞄準":"轉身";this.noteUntil=now+240;
+      }
       // A render can fall between two samples. Consume each action once.
-      if(result.seen)c.event||=this.controls.event;
+      if(result.seen){
+        c.event||=this.controls.event;
+        c.yawStep+=this.controls.yawStep;c.pitchStep+=this.controls.pitchStep;
+      }
       this.controls=c;
     }
     suspend(paused){
@@ -268,9 +305,12 @@
       const now=performance.now(),lost=this.lost;
       live.hidden=false;live.dataset.lost=String(lost);
       const input=lost?EchoMotion.idle():{...this.controls};
-      this.controls.event="";
+      this.controls.event="";this.controls.yawStep=this.controls.pitchStep=0;
+      const degrees=Math.round(input.bodyAngle*180/Math.PI);
+      message("bearing",this.turnLabel+"　"+(degrees<0?"左 ":degrees>0?"右 ":"")+Math.abs(degrees)+"°");
+      $("pace").value=input.forward;
       const state=input.note||(this.noteUntil>now?this.note:input.run?"奔跑":input.forward?"前進":
-        input.right?"側移":input.turn||input.tilt?"轉向":this.full?"全身":"上半身");
+        input.right?"側移":this.full?"全身":"上半身");
       message("state",lost?"請回到畫面":state);
       if(lost&&now-this.seen>1400&&phase!=="idle"){
         this.suspend(true);this.onLost?.("未能看清身體，已暫停。請回到鏡頭中央再繼續。");

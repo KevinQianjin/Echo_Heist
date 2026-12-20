@@ -298,7 +298,7 @@
   function paintCountdown(){
     const value=String(Math.ceil(sim.countdownMs/1000));
     for(const k of $$("#launch-mouse kbd"))k.classList.toggle("held",keys.has(k.dataset.move));
-    $("#launch-lock").textContent=motion.active?(motion.full?"原地踏步前進":"左手抬至胸前前進")+"　右手轉向":
+    $("#launch-lock").textContent=motion.active?(motion.full?"原地輕踏前進":"輕抬左手前進")+"　轉身 "+motion.turnLabel:
       !view.perspective?"點選場景標記前往機關":touchMode?"左手移動　右手滑動轉向":mouse.locked?"滑鼠已鎖定　Alt 點選　Esc 暫停":
       mouse.fallback?"視窗內轉向　J / L 左右　I / K 高低":"滑鼠轉向　Alt 點選　Esc 暫停";
     $("#fh-count-progress").value=sim.countdownMs/EchoSim.COUNTDOWN_MS;
@@ -856,7 +856,7 @@
     }else if(mode==="pause"){
       para(sim.yard.running?"封鎖區內的時間與分身已暫停。重試本輪會重置守衛並保留先前的分身。":"時間與分身同步暫停。");volumeControls(b);
       if(sim.level.id===1){
-        if(motion.active)para("右手轉向，左手平伸互動，雙手舉高一秒倒帶。戰鬥時左手抬至胸前發一球，平伸翻滾，交叉雙臂反彈。雙臂張開後收回施放能量技能。");
+        if(motion.active)para("身體轉向，右手微調準星。左手平伸互動，雙手舉高一秒倒帶。戰鬥時左手抬至胸前發一球，平伸翻滾，交叉雙臂反彈。雙臂張開後收回施放能量技能。");
         b.append(btn(motion.active?"體感校準 · 切換控制":"啟用體感控制",adjustMotion));
       }
       const prev=attempt.lastRetry;
@@ -1029,7 +1029,7 @@
     const aimed=sim.shots.some(s=>s.applied);
     aim.hidden=!!watch||aimed&&reticle.dataset.aim!=="wait";
     if(!aim.hidden)write("#yard-aim",motion.active?
-      (reticle.dataset.aim==="hit"?"已瞄準 · 左手從腰間抬到胸口發球":"右手移動中央準星 · 變紅後抬左手"):
+      (reticle.dataset.aim==="hit"?"已瞄準 · 左手從腰間抬到胸口發球":"轉身對準目標 · 右手微調準星"):
       EchoLoopUI.aimText(touchMode,view.perspective,reticle.dataset.aim));
     const incoming=y.enemies.some(b=>b.tele&&!b.echo)||y.orbs.some(o=>{
       const x=sim.player.x-o.x,z=sim.player.z-o.z;
@@ -1361,7 +1361,7 @@
     if(view.perspective&&!modal.open&&!document.hidden){
       const turn=Number(keys.has("KeyL"))-Number(keys.has("KeyJ"));
       const pitch=Number(keys.has("KeyK"))-Number(keys.has("KeyI"));
-      view.follow.look(turn+pose.turn,pitch+pose.tilt,delta);
+      view.follow.look(turn+pose.turn,pitch+pose.tilt,delta,pose.yawStep,pose.pitchStep);
     }
     if(watch){
       if(!document.hidden&&!watch.paused&&!watch.finished){

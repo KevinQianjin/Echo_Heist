@@ -4,28 +4,37 @@ import "../dist/motion.js";
 import "../dist/academy.js";
 import "../dist/input.js";
 import "../dist/server/index.js";
+import THREE from "../dist/vendor/three.min.js";
+globalThis.THREE=THREE;
+await import("../dist/follow.js");
+await import("../dist/view.js");
 const {Tracker}=EchoMotion;
+const radians=d=>d*Math.PI/180;
 
 // Synthetic mirrored joint positions in torso lengths. This does not record
 // a player and is independent of MediaPipe, network access and camera hardware.
-function person({lean=0,x=0,left=[0,.94],right=[0,.94],step=0,lift=0,feet=true,scale=.22}={}){
+function person({lean=0,x=0,left=[0,.94],right=[0,.94],step=0,knee=step,ankle=step,lift=0,feet=true,scale=.22,yaw=0,pelvis=yaw}={}){
   const p=Array(33).fill(null);
-  const j=(index,u,v)=>p[index]={x:.5-(x+u)*scale/(4/3),y:.32+(v-lift)*scale,visibility:.96};
+  const j=(index,u,v)=>{
+    const a=radians(index<23?yaw:pelvis);
+    p[index]={x:.5-(x+u*Math.cos(a))*scale/(4/3),y:.32+(v-lift)*scale,
+      z:u*Math.sin(a)*scale/(4/3),visibility:.96};
+  };
   j(11,lean-.36,0);j(12,lean+.36,0);j(23,-.22,1);j(24,.22,1);
   if(left)j(15,lean-.36-left[0],left[1]);
   if(right)j(16,lean+.36+right[0],right[1]);
   if(feet){
-    j(25,-.22,1.8+step);j(26,.22,1.8);
-    j(27,-.22,2.58+step);j(28,.22,2.58);
+    j(25,-.22,1.8+knee);j(26,.22,1.8);
+    j(27,-.22,2.58+ankle);j(28,.22,2.58);
   }
   return p;
 }
-function rig(mode="upper",scale=.22){
+function rig(mode="upper",scale=.22,turn="immersive",speed="light",neutral={}){
   let clock=0;
-  const tracker=new Tracker(mode);
+  const tracker=new Tracker(mode,turn,speed);
   const events=[];
   function sample(pose={},phase="walk",dt=50){
-    const {controls}=tracker.sample(pose===null?[]:person({scale,...pose}),4/3,clock+=dt,phase);
+    const {controls}=tracker.sample(pose===null?[]:person({scale,...neutral,...pose}),4/3,clock+=dt,phase);
     if(controls.event)events.push(controls.event);
     return controls;
   }
@@ -56,8 +65,10 @@ test("neutral drift stays still, left/right and aiming are mirrored at both view
     }
     assert.ok(hold({lean:-.25}).right<-.8);
     assert.ok(hold({lean:.25}).right>.8);
-    const v=hold({right:[.49,.09]});assert.ok(v.turn>.55&&v.tilt<0);
-    assert.equal(sample().turn,0);
+    const walking=hold({right:[.49,.09]});assert.equal(walking.yawStep,0);
+    sample({right:[.06,.31]},"fight");
+    const v=sample({right:[.55,.09]},"fight");assert.ok(v.yawStep>.50&&v.pitchStep<0);
+    assert.equal(sample({},"fight").yawStep,0);sample();
     assert.equal(hold({left:[0,.32]}).forward,1);
     assert.equal(sample().forward,0);
     assert.equal(hold({left:[0,.06]}).run,true);
@@ -106,7 +117,7 @@ test("seated trainee can sprint to the light, look at the guide and orbit withou
     for(let i=0;i<frames;i++)s.update(.05,sample(pose,"training"));
   };
   play({left:[0,.065]},18);assert.ok(s.sprinted&&s.reached);
-  play({right:[.59,.31]},9);assert.ok(s.turned);
+  play({yaw:20},9);assert.ok(s.turned);
   play({left:[.91,.26]},6);play({},30);
   assert.equal(s.lesson,2);
 });
@@ -149,8 +160,10 @@ test("academy pose actions pop balloons, dodge and reflect, replay both pads and
   function approach(to){
     const heading=Math.atan2(to.x-s.player.x,s.player.z-to.z);
     const diff=()=>EchoAcademy.wrap(heading-s.yaw);
-    until(()=>Math.abs(diff())<.055,{right:[.06+.57*Math.sign(diff()),.31]});
-    tick();
+    const yaw=diff()*90/Math.PI;
+    for(let i=0;i<9;i++)tick({yaw});
+    for(let i=0;i<7;i++)tick();
+    assert.ok(Math.abs(diff())<.055,"body turn should aim the walk at the pad");
     until(()=>s.lesson===6||Math.hypot(s.player.x-to.x,s.player.z-to.z)<.64,{left:[0,.33]});
     tick();
   }
@@ -203,4 +216,150 @@ test("both motion modes can navigate 01 with marker reaches, a centred shot and 
     assert.equal(book.best(1,"classic"),null);
     assert.equal(book.best(1,"classic","motion").ticks,run.ticks);
   }
+});
+test("turning the torso turns once, stops at rest and recentres only in direct mode",()=>{
+  for(const mode of ["upper","full"])for(const turn of ["immersive","direct"]){
+    for(const dt of [33,50,80]){
+      const {sample}=rig(mode,.20,turn);
+      let net=0;
+      const stay=(yaw,ms)=>{
+        for(let i=0;i<ms;i+=dt){
+          const c=sample({yaw},"walk",dt);
+          assert.equal(c.right,0);assert.equal(c.forward,0);net+=c.yawStep;
+        }
+      };
+      const check=expected=>assert.ok(Math.abs(net-radians(expected))<radians(1.5),net+" vs "+expected);
+      stay(30,600);check(turn==="direct"?30:60);
+      const stop=net;stay(30,1800);assert.equal(net,stop);
+      stay(0,530);check(turn==="direct"?0:60);
+      stay(-22,580);check(turn==="direct"?-22:16);
+      stay(0,500);check(turn==="direct"?0:16);
+      stay(-22,580);stay(0,550);check(turn==="direct"?0:-28);
+    }
+  }
+});
+test("metric shoulders take priority over image depth, leaning stays separate and noisy rotations never accumulate",()=>{
+  const {sample}=rig("upper",.19,"immersive","light",{yaw:4});
+  const p=person({yaw:-17}),world=person({yaw:30,scale:.42});
+  assert.ok(Math.abs(EchoMotion.body(p,4/3,false,world).yaw-radians(30))<1e-6);
+  for(let i=0;i<600;i++){
+    const c=sample({yaw:4+Math.sin(i*.17)*3,lean:.02*Math.cos(i)});
+    assert.equal(c.yawStep,0);assert.equal(c.forward,0);
+  }
+  for(let i=0;i<7;i++){
+    const lean=sample({lean:.25});
+    assert.equal(lean.yawStep,0);assert.ok(lean.right>.3);
+  }
+  sample(null);
+  for(let i=0;i<14;i++)assert.equal(sample({yaw:-28}).yawStep,0,"reacquisition needs neutral shoulders");
+  sample();sample();
+  let net=0;
+  for(let i=0;i<14;i++)net+=sample({yaw:34,pelvis:4}).yawStep;
+  assert.ok(Math.abs(net-radians(60))<radians(3));
+});
+test("small hand lifts scale to the calibrated rest position with quick release and adjustable sensitivity",()=>{
+  for(const scale of [.17,.31]){
+    const {tracker,hold,sample}=rig("upper",scale,"immersive","light",{left:[0,1.04]});
+    for(let i=0;i<80;i++)assert.equal(sample({left:[0,1.04+.042*Math.sin(i)]}).forward,0);
+    assert.equal(sample({left:[0,.91]}).forward,0);
+    assert.ok(sample({left:[0,.91]},"walk",60).forward>.59);
+    assert.equal(sample().forward,0);
+    tracker.setSensitivity("steady");
+    assert.equal(hold({left:[0,.91]}).forward,0);
+    tracker.setSensitivity("very");
+    assert.ok(hold({left:[0,.96]}).forward>.5);
+    assert.equal(sample().forward,0);
+    assert.equal(hold({left:[0,.31],right:[0,.30]}).forward,0,"two raised hands must not walk");
+    assert.equal(hold({left:[.8,.46]}).forward,0);
+  }
+});
+test("low knee and heel lifts both start a step; a resting foot, a single noisy frame and missing legs cannot drive",()=>{
+  for(const part of ["ankle","knee"]){
+    const {hold,sample,tracker}=rig("full");
+    assert.equal(sample({[part]:.059}).forward,0);
+    assert.equal(sample().forward,0);
+    assert.ok(hold({[part]:.059},100).forward>.6);
+    assert.equal(hold({},235).forward,0);
+    assert.equal(sample({feet:false}).forward,0);
+    assert.ok(hold({[part]:-.060},120).forward>.6);
+    hold({},360);tracker.setSensitivity("steady");
+    assert.equal(hold({[part]:.059},175).forward,0);
+    tracker.setSensitivity("very");assert.ok(hold({[part]:.041},140).forward>.6);
+    for(let i=0;i<80;i++){
+      const c=sample({feet:false});assert.equal(c.forward,0);
+    }
+  }
+});
+test("01 camera and walk direction follow a 30 degree body sweep in both views without a held-wrist drift",()=>{
+  for(const mode of ["follow","first"]){
+    const g=EchoCampaign.createMission(1);g.start();
+    const follow=new FollowCamera();
+    follow.reset(mode==="first");follow.resize(1260,720,false);follow.centered=true;follow.update(g,0);
+    const view=Object.assign(Object.create(WarehouseView.prototype),{game:g,follow,mode,camera:follow.camera});
+    const start=follow.travelYaw,{sample}=rig();
+    for(let i=1;i<=40;i++){
+      const c=sample({yaw:i<=20?30:0,right:[.55,.2]});
+      follow.look(c.turn,c.tilt,.05,c.yawStep,c.pitchStep);follow.update(g,i*.05);
+    }
+    const v=view.keyboardVector(0,-1);
+    assert.ok(Math.abs(follow.travelYaw-start-radians(60))<.035);
+    assert.ok(Math.abs(Math.atan2(v.x,-v.z)-follow.travelYaw)<1e-6);
+    const matrix=follow.camera.matrixWorld.elements;
+    assert.ok(Math.abs(Math.atan2(-matrix[8],matrix[10])-follow.travelYaw)<1e-6);
+  }
+});
+test("perspective during a standing turn does not count as lifting the nearer foot",()=>{
+  const {sample,tracker}=rig("full");
+  sample();let total=0;
+  for(let i=0;i<20;i++){
+    const frame=person({yaw:35,ankle:.11,knee:.065}),world=person({yaw:35});
+    const {controls:c}=tracker.sample(frame,4/3,tracker.last+40,"walk",world);
+    assert.equal(c.forward,0);total+=c.yawStep;
+  }
+  assert.ok(Math.abs(total-radians(70))<.04);
+});
+test("a one-frame yaw outlier cannot leave an immersive turn behind",()=>{
+  const {sample}=rig();
+  for(const yaw of [0,0,23,0,0,0,0,0,0,-24,0,0,0,0,0]){
+    assert.equal(sample({yaw}).yawStep,0);
+  }
+});
+test("actual academy projection accepts torso turns and wrist corrections on all three balloons",async()=>{
+  await import("../dist/academy-scene.js");
+  const camera=new THREE.PerspectiveCamera(56,1280/720,.07,120);
+  const screen=Object.assign(Object.create(EchoRooftop.Renderer.prototype),{camera,w:1280,h:720});
+  const s=new EchoAcademy.Training(new EchoRecords.Book());
+  s.go(2);
+  const {sample}=rig();
+  const play=(pose,n)=>{
+    for(let j=0;j<n;j++){
+      const c=sample(pose,"fight");
+      if(c.event)s.action(c.event,screen.place(s,false));
+      s.update(.05,c);
+    }
+  };
+  const error=()=>{
+    const dx=s.enemy.x-s.player.x,dz=s.player.z-s.enemy.z;
+    return EchoAcademy.wrap(Math.atan2(dx,dz)-Math.asin(.56/Math.hypot(dx,dz))-s.yaw);
+  };
+  for(let hit=1;hit<=3;hit++){
+    play({},10);
+    if(Math.abs(error())>radians(11)){
+      for(let n=0;n<3&&Math.abs(error())>radians(11);n++){
+        play({yaw:Math.max(-36,Math.min(36,error()*90/Math.PI))},8);
+        play({},8);
+      }
+    }
+    const hand={right:[.06,.31]};
+    play(hand,2);
+    const delta=error();
+    const depth=Math.hypot(s.enemy.x-s.player.x,s.player.z-s.enemy.z)+4;
+    const pitch=Math.atan2(2.37-s.enemy.y,depth);
+    const aim={right:[.06+delta/1.65,.31+(pitch-s.pitch)/.91]};
+    play(aim,4);
+    assert.equal(screen.place(s,false).on,true,"red sight for balloon "+hit);
+    play({...aim,left:[0,.22]},2);
+    assert.equal(s.hits,hit);
+  }
+  assert.equal(s.misses,0);
 });

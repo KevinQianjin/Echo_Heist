@@ -129,6 +129,8 @@
     ring(0,-.44,0,.35,.045,orange,bot);
     const ballIn=ball(0,0,0,.28,.28,.28,peach,live),ballOut=ball(0,0,0,.18,.18,.18,teal,live);
     const shield=obj(new T.SphereGeometry(1.15,16,10),new T.MeshBasicMaterial({color:0x5dffe9,wireframe:true,transparent:true,opacity:.23}),0,0,0,live);
+    const steps=new EchoPort.TurnSteps();
+    let lastTime=0,lastRun=null;
     const player=buildDockCrew(kit),coach=EchoCast.make({...kit,avatar:"nailong"},0);
     const colors=[peach,mat(0x4bdcd9),mat(0xf6ac3b)];
     function draw(s){
@@ -139,6 +141,9 @@
         t,l===0||l===6?0:Math.atan2(p.x-cx,p.z-cz),false);
       coach.root.position.y=wave?.055*(1-Math.cos(t*5)):.008*Math.sin(3*t);
       const pose={...p,y:s.jump?1.22*Math.sin(Math.PI*s.jump/.85):0};
+      if(s.player!==lastRun||s.roll||s.first)steps.reset(p.angle);
+      if(!s.roll&&!s.first)steps.update(pose,Math.min(.1,t-lastTime));
+      lastRun=s.player;lastTime=t;
       const root=player(0,l>0&&l<6&&!s.first?pose:null,t,!!e);
       root.rotation.x=s.roll?tau*s.roll/.68:0;
       if(s.roll)root.position.y+=.85*(1-Math.cos(root.rotation.x));

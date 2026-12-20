@@ -16,7 +16,7 @@ function setup(){
       if(!markup.includes('id="'+id+'"'))return null;
       return nodes[id]??={
         open:false,style:{},dataset:{},setAttribute(k,v){this[k]=v;},getAttribute(k){return this[k];},
-        addEventListener(key,fn){listeners[key]=fn;},pause(){},focus(){},
+        addEventListener(key,fn){listeners[key]=fn;},pause(){},focus(){},blur(){},
         showModal(){this.open=true;},close(){this.open=false;},
         getContext(){return {clearRect(){}};}
       };
@@ -74,4 +74,33 @@ test("a motion sample fires once, a phase switch clears the queue and tracking l
   c.suspend(false);assert.equal(h.tracks[0].enabled,true);
   assert.equal(c.read("walk").forward,0);
   h.listeners.pagehide();assert.equal(h.tracks[0].stopped,true);assert.equal(c.active,false);
+});
+test("body turning and low-effort steps are selectable without activating a camera and can be tuned live",()=>{
+  const h=setup(),c=h.camera;
+  h.open();
+  assert.equal(c.turnMode,"immersive");assert.equal(c.sensitivity,"light");
+  h.nodes["mc-direct"].onclick();h.nodes["mc-very"].onclick();
+  assert.equal(c.turnMode,"direct");assert.equal(c.sensitivity,"very");
+  assert.equal(h.nodes["mc-immersive"]["aria-pressed"],"false");
+  assert.equal(h.requests.length,0);
+  c.tracker=new EchoMotion.Tracker("upper",c.turnMode,c.sensitivity);c.finish(true);
+  h.nodes["mc-tune"].onclick();
+  assert.equal(c.tracker.sensitivity,"steady");assert.equal(c.active,true);
+  assert.equal(c.turnMode,"direct");assert.equal(h.requests.length,0);
+});
+test("multiple camera frames are accumulated and angular displacements are consumed only once",()=>{
+  const h=setup(),c=h.camera;
+  const world=[{}];
+  c.tracker={sample(points,aspect,t,phase,metric){
+    assert.equal(phase,"walk");assert.equal(metric,world);
+    return {seen:true,controls:{...EchoMotion.idle(),yawStep:.1,pitchStep:-.02,forward:.8}};
+  }};
+  h.open();c.finish(true);c.read("walk");
+  const packet={points:[],world,aspect:4/3,t:100};
+  c.accept(packet);c.accept(packet);
+  const first=c.read("walk");assert.equal(first.yawStep,.2);assert.equal(first.pitchStep,-.04);
+  const later=c.read("walk");assert.equal(later.yawStep,0);assert.equal(later.pitchStep,0);
+  assert.equal(later.forward,.8);
+  c.accept(packet);
+  assert.equal(c.read("fight").yawStep,0);
 });
