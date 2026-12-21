@@ -209,8 +209,7 @@
       }
       if(!input.orbit)this.orbit*=Math.exp(-dt*13);
       if(Math.abs(this.orbit)<.004)this.orbit=0;
-      if(input.turn||input.tilt||input.yawStep||input.pitchStep)
-        this.look((input.turn||0)*dt*1.95+(input.yawStep||0),(input.tilt||0)*dt*1.3+(input.pitchStep||0),!!input.orbit);
+      if(input.turn||input.tilt)this.look((input.turn||0)*dt*1.95,(input.tilt||0)*dt*1.3,!!input.orbit);
       if(this.align){
         const to=this.enemy||this.align,p=this.player,dx=to.x-p.x,dz=p.z-to.z;
         const d=Math.max(.1,Math.hypot(dx,dz)),shoulder=this.first?0:.56;

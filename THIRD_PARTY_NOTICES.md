@@ -2,10 +2,6 @@
 
 Echo Heist 的[程式碼授權](LICENSE)適用於 CHEN Qianjin 的原創程式碼與文件。以下程式庫、字型、角色及影音素材各有其權利歸屬。MIT 授權不會授予第三方角色或其他素材的使用權。
 
-## MediaPipe 體感控制
-
-特工學院和第 01 關可選用 Google [MediaPipe Tasks Vision 0.10.32](https://www.npmjs.com/package/@mediapipe/tasks-vision/v/0.10.32) 與 [Pose Landmarker Lite（float16，第 1 版）](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker)。MediaPipe Authors 保留著作權，程式庫採用 [Apache License 2.0](dist/vendor/mediapipe.LICENSE.txt)。完整版離線包內含原始推論程式、WebAssembly 和模型。各檔版本與摘要列於 [motion-camera.js](dist/motion-camera.js)。動作判定由本遊戲實作，站姿校準和防抖設計參考了 [Webcam Ski](https://github.com/robinsadeghpour/webcam-ski)。
-
 ## Liquid Glass UI
 
 選關、行動介面與彈窗使用 Bilal Abdullah Gürşen 的 [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass/tree/eb79ea775ff7f099145a2731c4468dc756337fbf/src/components/liquid-glass)，採用 [MIT 授權](ui/liquid-glass/LICENSE)。[ui/liquid-glass/](ui/liquid-glass/) 保留所需上游檔案的原始內容，遊戲銜接和排版位於該目錄之外。

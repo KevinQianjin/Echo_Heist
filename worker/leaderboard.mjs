@@ -22,7 +22,7 @@ const ranked=`WITH ranked AS (
   FROM scores WHERE level=? AND mode=?
 )`;
 // Keep the original depot results as a read-only board. No rank crosses rulesets.
-const boardKey=(level,mode,legacy=false)=>legacy==="motion"?"motion-"+mode:legacy===true?mode:(legacy==="relay"?"relay-":legacy==="bridge"?"bridge-":legacy==="yard"?"yard-":legacy==="guard"?"guard-":"counter-")+mode;
+const boardKey=(level,mode,legacy=false)=>legacy===true?mode:(legacy==="relay"?"relay-":legacy==="bridge"?"bridge-":legacy==="yard"?"yard-":legacy==="guard"?"guard-":"counter-")+mode;
 async function standings(db,level,mode,player,pace=null,legacy=false){
   const key=boardKey(level,mode,legacy);
   const top=db.prepare(ranked+`
@@ -44,7 +44,7 @@ async function api(request,env,url){
   const player=request.headers.get("oai-authenticated-user-id")||null;
   if(url.pathname==="/api/standings"&&request.method==="GET"){
     const level=Number(url.searchParams.get("level")),mode=url.searchParams.get("mode");
-    if(!EchoRecords.validLevel(level)||!Object.hasOwn(EchoRecords.modes,mode))return json({error:"invalid-board"},400);
+    if(url.searchParams.has("motion")||!EchoRecords.validLevel(level)||!Object.hasOwn(EchoRecords.modes,mode))return json({error:"invalid-board"},400);
     let pace=null;
     if(url.searchParams.has("ticks")){
       const ticks=Number(url.searchParams.get("ticks")),retries=Number(url.searchParams.get("retries"));
@@ -52,10 +52,6 @@ async function api(request,env,url){
       pace={ticks,retries};
     }
     const legacy=url.searchParams.get("legacy");
-    if(url.searchParams.has("motion")){
-      if(level!==1||url.searchParams.get("motion")!=="1"||legacy)return json({error:"invalid-board"},400);
-      return standings(env.DB,level,mode,player,pace,"motion");
-    }
     return standings(env.DB,level,mode,player,pace,legacy==="5"?"guard":legacy==="4"?"yard":legacy==="3"?"bridge":legacy==="2"?"relay":legacy==="1");
   }
   if(url.pathname!=="/api/scores"||request.method!=="POST")return json({error:"not-found"},404);
@@ -67,14 +63,17 @@ async function api(request,env,url){
   try{data=await readJSON(request);}catch(e){return json({error:e.message==="too-large"?"too-large":"invalid-json"},e.message==="too-large"?413:400);}
   const name=nickname(data?.nickname);
   if(!name)return json({error:"nickname"},400);
+  // Old clients used the same replay version for a separate leaderboard.
+  // Never credit those runs to a keyboard or touch player.
+  if(data?.proof?.motion!==undefined)return json({error:"invalid-run"},422);
   let score;
   try{score=EchoRecords.verify(data.proof);}catch{return json({error:"invalid-run"},422);}
   const db=env.DB.withSession?.("first-primary")||env.DB;
   await db.prepare(`INSERT INTO scores (player,level,mode,nickname,ticks,retries,medal) VALUES (?,?,?,?,?,?,?)
     ON CONFLICT(player,level,mode) DO UPDATE SET nickname=excluded.nickname,ticks=excluded.ticks,retries=excluded.retries,medal=excluded.medal
     WHERE excluded.ticks<scores.ticks OR (excluded.ticks=scores.ticks AND excluded.retries<=scores.retries)`)
-    .bind(player,score.level,boardKey(score.level,score.mode,score.motion?"motion":false),name,score.ticks,score.retries,score.medal).run();
-  return standings(db,score.level,score.mode,player,null,score.motion?"motion":false);
+    .bind(player,score.level,boardKey(score.level,score.mode),name,score.ticks,score.retries,score.medal).run();
+  return standings(db,score.level,score.mode,player);
 }
 export default {
   async fetch(request,env){

@@ -100,21 +100,15 @@ test("different players share ranks, repeat uploads keep one best, quiz and leve
       assert.equal((await request("/api/scores","prior",{nickname:"舊",proof:old})).status,422);
     }
     assert.deepEqual((await (await request(board,"prior")).json()).entries,[]);
+    // Requests from a cached 1.10 client must not fall back to the current board.
+    assert.equal((await request(board+"&motion=1","prior")).status,400);
+    assert.equal((await request("/api/scores","prior",{nickname:"舊",proof:{...warehouse(),motion:true}})).status,422);
+    assert.deepEqual((await (await request(board,"prior")).json()).entries,[]);
     const first=await entry("晴",4);assert.equal(first.mine.rank,1);
     const second=await entry("雲",0);assert.equal(second.entries.length,2);assert.equal(second.mine.rank,1);
     const tie=await entry("晴",0);assert.deepEqual(tie.entries.map(e=>e.rank),[1,1]);
     const third=await entry("山",0,1);assert.equal(third.mine.rank,3);
     await Promise.all([entry("雲",9),entry("雲",5),entry("雲",0)]);
-    const motionProof={...warehouse(2),motion:true};
-    const played=await request("/api/scores","晴",{nickname:"鏡頭",proof:motionProof});
-    assert.equal(played.status,200);
-    assert.deepEqual((await played.json()).entries.map(x=>x.nickname),["鏡頭"]);
-    const separate=await (await request(board+"&motion=1","晴")).json();
-    assert.equal(separate.mine.ticks,EchoRecords.verify(motionProof).ticks);
-    assert.equal((await request("/api/standings?level=2&mode=classic&motion=1","晴")).status,400);
-    assert.equal((await request(board+"&motion=1&legacy=5","晴")).status,400);
-    assert.throws(()=>EchoRecords.verify({...motionProof,level:2}));
-    assert.throws(()=>EchoRecords.verify({...motionProof,motion:"yes"}));
     const publicBoard=await (await request(board,null)).json();assert.equal(publicBoard.entries.length,3);
     assert.equal(publicBoard.signedIn,false);assert.equal(publicBoard.mine,null);
     assert.ok(publicBoard.entries.every(x=>!Object.hasOwn(x,"player")));

@@ -116,7 +116,6 @@ function Explore(){
     <div id="fh-explore">
       <div className="fh-dock">
         <GlassCard {...pane} className="fh-keys">
-          <span className="fh-motion-keys">左手平伸　互動<br/>雙手高舉　倒帶</span>
           <div><kbd>WASD</kbd> 移動 <kbd>E</kbd> 互動 <kbd>Alt</kbd> 點選</div>
           <div><Icon icon={Mouse01Icon}/><span className="click-hint">滑鼠轉向</span><kbd>V</kbd><span id="fh-view"/></div>
         </GlassCard>
@@ -180,8 +179,6 @@ function AcademyHUD(){
       </GlassCard>
       <Group className="ac-tools" material="tinted" size="lg" aria-label="訓練控制">
         <Item id="ac-audio" aria-label="訓練音效"><Icon icon={VolumeHighIcon}/><Icon icon={VolumeMute01Icon}/><span id="ac-audio-state"/></Item>
-        <Split/>
-        <Item id="ac-controls" aria-label="體感設定">體感</Item>
         <Split/>
         <Item id="ac-pause"><Icon icon={PauseIcon}/>暫停</Item>
         <Split/>
@@ -275,9 +272,9 @@ export function mountField(host:HTMLElement){
   const root=createRoot(host)
   // Reuse the game's academy, training-arena and video markup and event handlers.
   const cards=Array.from(document.querySelectorAll<HTMLElement>(
-    '.mc-sheet,#motion-live,.ac-ticket,.ac-dialog,#port-card,.port-board,.port-tools,.port-power,.trailer-top'
+    '.ac-ticket,.ac-dialog,#port-card,.port-board,.port-tools,.port-power,.trailer-top'
   ))
-  const academyActions=Array.from(document.querySelectorAll<HTMLElement>('#academy .ac-main,#mc-enable'),coat)
+  const academyActions=Array.from(document.querySelectorAll<HTMLElement>('#academy .ac-main'),coat)
   flushSync(()=>root.render(<>
     <Field/>
     <LayerSlots targets={academyActions}/>
