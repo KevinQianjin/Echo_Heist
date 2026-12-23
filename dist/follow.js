@@ -397,7 +397,7 @@
           this.depot=!!game.level.car;
           if(this.w)this.resize(this.w,this.h,this.compact);
         }
-        this.yaw=FollowCamera.heading(game.level.id);
+        this.yaw=this.narrow&&!this.first&&game.level.id===12?1.50:FollowCamera.heading(game.level.id);
         if(nextYaw!=null){this.yaw=nextYaw;this.manualRoute=game.route;this.route=game.route;}
         if(this.depot){
           this.yaw=nextYaw??course(game,this.first);
@@ -419,7 +419,11 @@
         const run=p.walking&&!this.reduced&&!game.yard.running&&(!this.depot||game.sprint||game.boost);
         this.pace+=((run?1:0)-this.pace)*(1-Math.exp(-dt*8));
         this.bob=this.pace*.019*Math.sin(12.5*clock);
-        const base=this.first?(this.narrow?85:68):this.narrow?67:game.level.campus?62:56;
+        // Keep the two wings of CityU's facade in view on tall phones.
+        // Use the normal combat lens and leave the first-person view alone.
+        let base=this.first?(this.narrow?85:68):this.narrow?67:game.level.campus?62:56;
+        if(this.narrow&&!this.first&&game.level.id===12)
+          base=clamp(2*Math.atan(.43/camera.aspect)*180/Math.PI,67,90);
         const goal=this.narrow&&game.yard.running?(this.first?102:81):base+this.pace*3.2;
         if(Math.abs(goal-camera.fov)>.005){
           camera.fov+=snap?goal-camera.fov:(goal-camera.fov)*(1-Math.exp(-dt*7.5));

@@ -6,6 +6,7 @@ import "../dist/pilot.js";
 import "../dist/city-map.js";
 import "../dist/loop-ui.js";
 import model from "../models/pilot.json" with {type:"json"};
+import legacy from "./fixtures/campus-1.10.3.json" with {type:"json"};
 
 function play(id){
   const g=EchoCampaign.createMission(id);
@@ -112,6 +113,48 @@ test("08 north and south bells follow their coordinates, arrival uses continuous
   attempt.act("rewind");
   assert.equal(g.tapes[0].info.at,arrival);
   assert.equal(g.slowTape,null);
+});
+test("HKU's pool and bank rails block both direct movement and map routes, with both bridges usable",()=>{
+  const {g,attempt}=play(8);
+  for(const [bank,dir] of [[-6.05,1],[-2.23,-1]]){
+    Object.assign(g.player,{x:bank-dir,z:0});
+    for(let j=0;j<45;j++)attempt.step(dir,0);
+    assert.ok((bank-g.player.x)*dir>=.4);
+    assert.equal(g.pathTo(bank-dir*.1,0),null);
+    for(const z of [-3,3]){
+      const path=g.pathTo(-4,z);
+      assert.ok(path?.length);
+      assert.ok(path.every(p=>g.valid(p.x,p.z,0)));
+    }
+  }
+  for(let i=-604;i<=-224;i+=2)for(let j=-209;j<=209;j+=2)
+    assert.equal(g.valid(i/100,j/100,0),false);
+});
+test("old 1.10.3 bridge recordings verify at their original times without changing new routes",()=>{
+  for(const {proof,result} of legacy){
+    assert.deepEqual(EchoRecords.verify(proof),result);
+    assert.throws(()=>EchoRecords.verify({...proof,version:8}),/invalid-run/);
+    const {g,attempt,until}=play(proof.level);
+    assert.equal(g.valid(-4,g.level.paths[0][2]+.1,0),false);
+    until(()=>g.status==="won",true);
+    assert.equal(attempt.proof().version,8);
+    assert.deepEqual(EchoRecords.verify(attempt.proof()),attempt.result());
+  }
+});
+test("an early campus rewind identifies the missing step without spending a slot",()=>{
+  for(const id of [8,9,10,11,12]){
+    const {g,go,attempt}=play(id);
+    for(const target of g.level.tracks.a){
+      attempt.act("rewind");
+      assert.match(g.message,/尚未/);
+      assert.ok(g.message.includes(g.level.labels[target]));
+      assert.equal(g.tapes.length,0);
+      assert.equal(g.status,"playing");
+      go(target);
+    }
+    assert.equal(g.rewindBlock,"");
+    attempt.act("rewind");assert.equal(g.tapes.length,1);
+  }
 });
 test("09 bridge assist eases past both edges in either direction, without bypassing a closed gate",()=>{
   for(const sign of [-1,1])for(const dir of [1,-1]){

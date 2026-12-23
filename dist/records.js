@@ -97,14 +97,20 @@
         misses:g.misses,paired:!!g.paired,
         ...(g.level.car?{hits:g.hits,combo:g.maxCombo,points:g.stylePoints,...g.stats}:{})};
     }
-    proof(){return {version:7,level:this.game.level.id,quiz:this.initialQuiz,events:this.events};}
+    proof(){
+      const level=this.game.level;
+      return {version:level.insetRails?8:7,level:level.id,quiz:this.initialQuiz,events:this.events};
+    }
   }
   function verify(proof){
     const reject=()=>{throw new Error("invalid-run");};
-    if(!proof||proof.version!==7||!validLevel(proof.level)||typeof proof.quiz!=="boolean"||
+    if(!proof||![7,8].includes(proof.version)||!validLevel(proof.level)||typeof proof.quiz!=="boolean"||
       !Array.isArray(proof.events)||proof.events.length>12000)reject();
     const g=EchoCampaign.createMission(proof.level);
-    // Existing 1.4 proofs use the old airlock, relay review and dock timings.
+    // Old HKU/CUHK runs include map clicks. Replay those routes against
+    // their original bridge widths, without changing the shared level.
+    if(proof.version===8&&!g.level.insetRails)reject();
+    if(proof.version===7&&g.level.insetRails)g.legacyRails=true;
     g.quizEnabled=proof.quiz;g.start();
     const run=new Attempt(g);
     let remainingTicks=108000,paths=0;

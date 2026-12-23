@@ -301,7 +301,7 @@
     renderDispatch({
       selected:previewId,completed:modeClears().size,
       polyu:sim.quizEnabled,subject:EchoQuiz.subjects[library.settings.subject],
-      avatar,character:EchoCast.names[avatar],audio:!!mixer.Context,sound:!mixer.muted&&mixer.awake,
+      avatar,character:EchoCast.names[avatar],audio:!!mixer.Context,sound:!mixer.muted&&mixer.awake,muted:mixer.muted,
       fullscreen:!!document.fullscreenElement,standalone:document.documentElement.hasAttribute("data-standalone"),
       practice:!watchLink&&query?.get("arena")==="7"&&opening===7,
       missions:levels.map(l=>{
@@ -451,19 +451,20 @@
   }
   function updateSound(){
     const b=$("#sound"),on=!mixer.muted&&mixer.awake;
-    const label=!mixer.Context?"此瀏覽器未支援遊戲音訊":on?"全部靜音":"開啟音樂與音效";
+    const label=!mixer.Context?"此瀏覽器未支援遊戲音訊":mixer.muted?"解除靜音":on?"全部靜音":"開啟音樂與音效";
+    const toggle=!!mixer.Context&&(on||mixer.muted);
     setIcon($("#fh-speaker"),on?"sound":"muted");b.disabled=!mixer.Context;
-    b.setAttribute("aria-pressed",String(on));b.setAttribute("aria-label",label);
-    $("#fh-audio").setAttribute("aria-pressed",String(on));
+    b.setAttribute("aria-label",toggle?"全部靜音":label);
+    if(toggle)b.setAttribute("aria-pressed",String(mixer.muted));else b.removeAttribute("aria-pressed");
     $("#fh-audio").disabled=!mixer.Context;
     setIcon($("#fh-menu-speaker"),on?"sound":"muted");
-    $("#fh-audio-label").textContent=on?"全部靜音":"開啟聲音";
+    $("#fh-audio-label").textContent=mixer.muted?"解除靜音":on?"全部靜音":"開啟聲音";
     const status=$("#volume-status");
     if(status){
       const button=status.querySelector("button");
       status.querySelector("strong").textContent=!mixer.Context?"瀏覽器不支援音訊":mixer.muted?"已全部靜音":on?"聲音已開啟":"聲音尚未開啟";
       button.textContent=mixer.muted?"解除靜音":on?"全部靜音":"開啟聲音";
-      button.disabled=!mixer.Context;button.setAttribute("aria-pressed",String(on));
+      button.disabled=!mixer.Context;status.dataset.playing=String(on);
     }
     b.title=label+"（M）。可在暫停選單分別調整音量。";
     if(view&&sim.status==="ready"&&!watch)paintDispatch();
@@ -489,6 +490,13 @@
   function primary(){
     if(watch||modal.open||sim.status!=="playing")return;
     if(sim.yard.running){dialog("confirmRetry");return;}
+    // A refused recording is guidance, not a new replay event.
+    const reason=sim.rewindBlock;
+    if(reason){
+      showMsg(reason);
+      $("#stage").focus({preventScroll:true});
+      return;
+    }
     attempt.act("rewind");hud(true);
   }
   $("#yard-retry").onclick=primary;
@@ -717,7 +725,7 @@
     if(pausingPanels.has(mode)){resumeStatus=sim.status;if(sim.status==="playing"||sim.status==="rewinding")sim.status="paused";}
     $("#panel-kicker").textContent=info[0];$("#panel-title").textContent=info[1];
     const b=$("#panel-body"),a=$("#panel-actions");b.replaceChildren();a.replaceChildren();b.scrollTop=0;
-    if(mode==="guide")b.tabIndex=0;else b.removeAttribute("tabindex");
+    if(mode==="guide"||mode==="quiz")b.tabIndex=0;else b.removeAttribute("tabindex");
     $("#record-nav").replaceChildren();
     const para=s=>{const p=document.createElement("p");p.textContent=s;b.append(p);};
     $("#close-panel").hidden=["caught","won","quiz","replay","review"].includes(mode);
@@ -883,7 +891,7 @@
     // after a deliberate focus change, even after the debounce has elapsed.
     const title=$("#panel-title");
     title.tabIndex=-1;
-    title.toggleAttribute("autofocus",mode==="caught"||mode==="review"&&sim.review.timeout);
+    title.toggleAttribute("autofocus",mode==="quiz"||mode==="caught"||mode==="review"&&sim.review.timeout);
     if(title.hasAttribute("autofocus"))a.querySelector("[autofocus]")?.removeAttribute("autofocus");
     if(guardedPanels.has(mode))resultGuard.open(performance.now());
     modal.show(pausingPanels.has(mode),pausingPanels.has(mode)||mode==="replay"||mode==="review"&&!sim.review.timeout);
@@ -1413,7 +1421,7 @@
     $("#dispatch-trailer")?.focus({preventScroll:true});
   });
   function wakeSound(e){
-    if(trailer.open||e.target?.closest?.("#sound,#dispatch-sound,#dispatch-trailer")||e.code==="KeyM"||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(trailer.open||e.target?.closest?.("#sound,#fh-audio,#volume-status button,#dispatch-sound,#dispatch-trailer")||e.code==="KeyM"||e.ctrlKey||e.metaKey||e.altKey)return;
     if(e.type==="pointerdown"&&e.pointerType==="touch")return;
     mixer.unlock();
   }

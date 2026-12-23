@@ -416,7 +416,7 @@
 @media(max-width:680px) and (orientation:portrait){
   #field-ui{--fx:10px;--fy:max(10px,env(safe-area-inset-top));--fb:max(10px,env(safe-area-inset-bottom));--fh-bh:71px;--fh-side:calc(100% - 2 * var(--fx))}
   #field-ui .fh-clock{left:var(--fx);transform:none;padding:0 12px;min-height:48px;gap:0}
-  #field-ui .fh-clock svg,.fh-tools [role=separator],#field-ui #sound{display:none}
+  #field-ui .fh-clock svg,.fh-tools [role=separator]{display:none}
   #round{font-size:15px;margin-left:7px;padding-left:8px;letter-spacing:.04em}
   #clock{font-size:26px}
   #field-ui .fh-tools{padding:2px}
@@ -500,6 +500,18 @@
 #game-shell #stage .fh-ammo:has(#relay-fire[hidden]){display:none}
 @media(max-width:720px){#field-ui #fh-audio,#field-ui #fh-cheer:not([hidden]){display:flex}}
 @media(max-width:360px){#field-ui #fh-return{display:flex}}
+/* Keep the speaker within one tap. During combat the retry button takes
+   the home slot on narrow phones. Home remains in the options menu. */
+@media(max-width:425px) and (orientation:portrait){
+  #field-ui:has(#yard-retry:not([hidden])) .fh-tools #home{display:none}
+  #field-ui:has(#yard-retry:not([hidden])) #fh-return{display:flex}
+  #field-ui .fh-clock{padding-inline:8px}
+}
+@media(max-width:360px) and (orientation:portrait){
+  #field-ui .fh-clock{padding-inline:6px}
+  #field-ui #clock{font-size:22px}
+  #field-ui #round{font-size:14px;margin:0;padding:0;border:0}
+}
 @media(max-width:680px) and (orientation:portrait){
   #field-ui .fh-ammo{width:47%;font-size:13px}
   #field-ui #relay-fire svg{width:17px}
@@ -604,14 +616,21 @@
 #panel:is([data-mode=quiz],[data-mode=settings]) .panel-inner{
   height:calc(var(--quiz-height) - 2px);box-sizing:border-box
 }
-body:has(#panel[data-mode=quiz][open]) #field-ui .fh-clock{visibility:hidden}
+/* Keep the live scenery behind the glass, without a second layer of text. */
+body:has(#panel:is([data-mode=quiz],[data-mode=guide])[open])
+  :is(#field-ui,#markers,#guard-labels,#touch-move,#relay-controls){visibility:hidden}
 #panel[data-mode=quiz] .panel-inner{
   display:grid;grid-template-rows:auto auto minmax(0,1fr) auto
 }
 #panel[data-mode=quiz] #panel-body{min-width:0;overflow-x:hidden;overflow-wrap:anywhere}
 #panel[data-mode=quiz] :is(.quiz-choice,.quiz-prompt,.quiz-feedback,.quiz-choice span){min-width:0;overflow-wrap:anywhere}
-#panel[data-mode=quiz] #panel-actions{min-width:0;max-width:100%;align-self:end}
-#panel[data-mode=quiz] #panel-actions button{white-space:normal;max-width:100%}
+#panel[data-mode=quiz] #panel-actions{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-width:0;
+  margin-top:10px;padding-top:10px;border-top:1px solid #a4ecff38
+}
+#panel[data-mode=quiz] #panel-actions .quiz-paused{font-size:14px;line-height:1.35;margin:0}
+#panel[data-mode=quiz] #panel-actions button{white-space:normal;min-width:0;max-width:100%}
+#panel[data-mode=quiz] #panel-actions .quiz-home{padding-inline:14px}
 #panel .quiz-editor,#panel .quiz-answer{grid-template-columns:minmax(0,1fr)}
 #panel .quiz-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 #panel .quiz-item{border-bottom:1px solid #add9f43b;padding:7px 0}
@@ -633,7 +652,9 @@ body:has(#panel[data-mode=quiz][open]) #field-ui .fh-clock{visibility:hidden}
 #panel .quiz-field :is(input,select,textarea){font-size:16px}
 #panel .question-list:has(.quiz-item){max-height:clamp(160px,36dvh,320px)}
 @media(max-height:400px){
-  #panel:is([data-mode=quiz],[data-mode=settings]) .dialog-kicker{display:none}
+  #panel[data-mode=quiz] .panel-top,#panel[data-mode=settings] .dialog-kicker{display:none}
+  #panel[data-mode=quiz] .panel-inner{grid-template-rows:auto minmax(0,1fr) auto}
+  #panel[data-mode=quiz] #panel-actions{padding-top:6px;margin-top:6px}
   #panel[data-mode=settings] .panel-top{position:absolute;right:18px;top:6px}
   #panel[data-mode=settings] .panel-inner h2{padding-right:42px}
 }
@@ -641,17 +662,17 @@ body:has(#panel[data-mode=quiz][open]) #field-ui .fh-clock{visibility:hidden}
 .fh-scroll:has(#panel[data-mode=guide]){color-scheme:dark;min-width:0;width:100%}
 #panel[data-mode=guide] #panel-body>:last-child{margin-bottom:0}
 #panel[data-mode=guide] #panel-actions{margin-top:12px}
-#panel[data-mode=guide] #panel-body:focus-visible{outline:2px solid #84f6e2;outline-offset:1px}
+#panel:is([data-mode=guide],[data-mode=quiz]) #panel-body:focus-visible{outline:2px solid #84f6e2;outline-offset:1px}
 #panel .volume-status{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}
 #panel .volume-status strong{color:#a2f5e9}
-#panel .volume-status:has([aria-pressed=false]) strong{color:#ffdc99}
+#panel .volume-status[data-playing=false] strong{color:#ffdc99}
 #panel .volume-status button{min-height:44px;padding:6px 14px;color:#f5fbff;border:1px solid #a3dcef6b;border-radius:18px;background:#08244277}
 #panel:is([data-mode=levels],[data-mode=awards],[data-mode=ranks],[data-mode=settings],[data-mode=quiz],[data-mode=cast],[data-mode=guide]) #panel-body{
   overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-color:#8bc4d5aa transparent;scrollbar-width:thin;
   padding:3px 6px 4px;margin:0 -6px;touch-action:pan-y;scroll-padding-block:9px
 }
 /* Fade the next partial line, without masking any content at the end. */
-#panel[data-mode=guide] #panel-body{scrollbar-gutter:stable both-edges;overflow-x:hidden;padding-bottom:18px}
+#panel:is([data-mode=guide],[data-mode=quiz]) #panel-body{scrollbar-gutter:stable;overflow-x:hidden;padding-bottom:18px}
 @supports (animation-timeline:scroll(self)){
   @keyframes panel-more{
     0%,99.99%{mask-image:linear-gradient(#000 calc(100% - 16px),transparent)}

@@ -4,6 +4,8 @@
   "use strict";
   const {ExpertMission,levels}=EchoCampaign,{clamp,STEP}=EchoSim;
   const suggestedArrival=20;
+  // Room for the moving character, the inset rail and the width of its posts.
+  const railMargin=.46,bankMargin=.42;
   const pt=(x,z)=>({x,z});
   const sites=[
     {id:8,title:"香港大學",english:"HKU",district:"本部大樓",token:"鐘芯",
@@ -64,15 +66,25 @@
       // Keep the last second of the approach and all of the charge at normal speed.
       return Math.max(0,Math.round((this.lastArrival.info.at-this.time-1)/STEP));
     }
-    // Gentle steering at the ends of the narrow CUHK bridges. Only correct
-    // almost straight manual input. The resulting vector is recorded normally.
+    // Use the same inner edge for walking, map targets and replay pathfinding.
+    // The HKU balustrades extend across both banks between the two bridges.
+    routeValid(x,z){
+      if(!super.routeValid(x,z))return false;
+      const l=this.level;
+      if(!l.insetRails||this.legacyRails)return true;
+      const gap=x<0?0:1,pad=l.id===8&&gap===0?bankMargin:0;
+      if(x<=l.platforms[gap][1]-pad||x>=l.platforms[gap+1][0]+pad)return true;
+      return l.bridges.some(([a,b,c,d])=>x>=a-pad&&x<=b+pad&&z>=c+railMargin&&z<=d-railMargin);
+    }
+    // Ease nearly straight approaches into the opening. Pure strafing keeps
+    // its direction and stops at the rail instead of turning the player.
     bridgeInput(v){
-      if(this.level.id!==9||this.yard.running||!v.x||Math.abs(v.z)>.32*Math.abs(v.x))return v;
+      if(!this.level.insetRails||this.yard.running||!v.x||Math.abs(v.z)>.32*Math.abs(v.x))return v;
       const {x,z}=this.player;
       for(const [a,b,c,d] of this.level.bridges){
         const side=v.x>0?x-a:b-x,offset=z-(c+d)/2;
         if(side<-.72||side>b-a-.3||Math.abs(offset)>(d-c)/2+.55)continue;
-        if(Math.abs(offset)<(d-c)/2-.32||offset*v.z<0&&Math.abs(v.z)>.12)continue;
+        if(Math.abs(offset)<(d-c)/2-railMargin-.04||offset*v.z<0&&Math.abs(v.z)>.12)continue;
         const speed=Math.hypot(v.x,v.z),turn=Math.sign(offset)*.55*speed;
         return {x:Math.sign(v.x)*Math.sqrt(speed*speed-turn*turn),z:-turn};
       }
@@ -119,10 +131,19 @@
 
     // Prevent an early R or timeout from consuming the only remaining slot.
     canChoose(id){return this.readyPad&&super.canChoose(id);}
+    get rewindBlock(){
+      if(this.readyPad||this.yard.running)return "";
+      const label=this.level.labels[this.goal()];
+      if(this.pair)return "已保留兩個分身。"+(this.near()===this.goal()?this.instructions().note:"前往 "+label+"。");
+      const end=this.track.at(-1);
+      return this.goal()===end?"尚未錄到機關。請站上 "+label+" 再倒帶。":
+        "尚未完成路線。先到 "+label+"，再站上 "+this.level.labels[end]+"。";
+    }
     rewind(){
       if(this.status!=="playing")return;
       if(this.yard.running)return super.rewind();
-      if(!this.readyPad){this.say(this.instructions().note);return;}
+      const reason=this.rewindBlock;
+      if(reason){this.say(reason);return;}
       this.player.use=this.near();super.rewind();
     }
     rewindHint(){
@@ -244,7 +265,7 @@
     const tracks={a:scan[0]?["p","a"]:["a"],b:scan[1]?["q","b"]:["b"]};
     const marks=Object.entries(points).map(([key,p])=>({id:key,symbol:key==="goal"?"gem":labels[key][0],
       name:key==="goal"?site.token:labels[key].slice(2),at:[p.x,1.25,p.z]}));
-    levels.push({...site,missionClass:Campus,expert:true,campus:true,points,labels,tracks,marks,spawn:pt(-8.51,0),
+    levels.push({...site,missionClass:Campus,expert:true,campus:true,insetRails:id===8||id===9,points,labels,tracks,marks,spawn:pt(-8.51,0),
       platforms:[[-10.55,-6.05,-5.35,5.35],[-2.23,5.31,-4.62,4.62],[7.36,10.55,-4.7,4.7]],
       bridges:[...site.paths,[5,7.7,gate-.92,gate+.92]],blocks:[],
       gates:[{id:"portal",x:6.36,z:gate,half:.94,wait:"光門旁沒有開關，請先完成 C 區任務。"}],

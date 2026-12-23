@@ -36,6 +36,25 @@ test("the HKU southern bell is visible over the arcade in isometric view, and th
   const peak=new T.Vector3(tower.position.x,bounds.max.y,tower.position.z).project(follow.camera);
   assert.ok(peak.y<.95&&peak.y>.3&&Math.abs(peak.x)<.9);
 });
+test("CityU's folded roof fits the portrait opening in both touch and mouse follow views",()=>{
+  const g=EchoCampaign.createMission(12),{fixed}=buildWarehouse(g.level);
+  const building=fixed.getObjectByName("campus-landmark");
+  for(const centered of [false,true]){
+    const lens=new FollowCamera();lens.centered=centered;lens.setWalls(fixed,12);
+    lens.resize(390,844,false);lens.update(g,0);
+    const p=new T.Vector3();let left=Infinity,right=-Infinity;
+    building.traverse(o=>{
+      const pos=o.geometry?.attributes.position;
+      if(!pos)return;
+      for(let i=0;i<pos.count;i++){
+        p.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+        if(p.y<5.2)continue; // Exclude foreground trees and steps.
+        p.project(lens.camera);left=Math.min(left,p.x);right=Math.max(right,p.x);
+      }
+    });
+    assert.ok(left>-.97&&left<-.7&&right>.7&&right<.97);
+  }
+});
 test("two overlapping Nailong tapes render one body at most and reappear independently as they separate",()=>{
   const g=EchoCampaign.createMission(11);g.start();
   const model=buildWarehouse(g.level,"nailong"),camera=new T.PerspectiveCamera();

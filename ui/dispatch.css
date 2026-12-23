@@ -116,7 +116,10 @@ canvas.eh-avatar {object-position:50% 5%}
 .eh-art {position:relative;overflow:hidden;border-radius:21px;height:clamp(110px,min(15vw,26svh),238px)}
 .eh-art::before {content:attr(data-number) "　/　" attr(data-district);position:absolute;inset:0;display:grid;place-items:center;font-weight:650;letter-spacing:.08em;color:#d8fcff;background:linear-gradient(135deg,#154866,#136775 64%,#2a6376)}
 .eh-art img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.eh-art img[data-active=false]{opacity:0;pointer-events:none}
+.eh-art img[data-active=false],:is(.eh-art,.eh-badge) img:not([data-ready]){opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+  :is(.eh-art,.eh-badge) img{transition:opacity .16s ease-out}
+}
 .eh-card[data-level="7"] .eh-art img {object-position:94% 45%}
 .eh-copy {padding:clamp(15px,2.75svh,33px) var(--pad) 0}
 .eh-code {justify-content:space-between;gap:6px}

@@ -227,6 +227,7 @@
       const meta=el("div","quiz-meta");meta.append(el("b",null,subjects[q.subject]),el("span",null,q.topic+" · "+source));
       const prompt=el("p","quiz-prompt",q.prompt),optionsEl=el("div","quiz-options"),entry=el("form","quiz-answer");
       const feedback=el("div","quiz-feedback");feedback.hidden=true;feedback.setAttribute("role","status");
+      const home=button("返回首頁",goHome,"quiz-home");
       let answered=false;
       function submit(answer,clicked){
         if(answered||!answer.trim())return;answered=true;
@@ -250,9 +251,11 @@
           choice.disabled=true;if(lib.correct(q,choice.dataset.answer))choice.dataset.result="right";else if(choice===clicked)choice.dataset.result="wrong";
         }
         for(const control of entry.querySelectorAll("input,button"))control.disabled=true;
-        actions.replaceChildren();
-        const next=button(ok?(resume==="rewind"?"繼續倒帶":checkpoint==="rewind"?"進入通關題":"完成關卡"):"再答一題",ok?advance:()=>drawQuestion());
-        actions.append(next);feedback.scrollIntoView({block:"nearest"});next.focus?.({preventScroll:true});
+        const next=button(ok?(resume==="rewind"?"繼續倒帶":checkpoint==="rewind"?"進入通關題":"完成關卡"):"再答一題",ok?advance:()=>{
+          drawQuestion();body.focus({preventScroll:true});
+        });
+        actions.replaceChildren(next,home);
+        feedback.scrollIntoView({block:"nearest"});next.focus?.({preventScroll:true});
       }
       if(options.length){
         for(const [i,answer] of options.entries()){
@@ -275,9 +278,9 @@
         const figure=el("figure","quiz-diagram"),img=el("img");img.src=q.diagram;img.alt=q.prompt==="依附圖作答。"?"自選題目圖片":q.prompt;
         figure.append(img);body.append(figure);
       }
-      const paused=el("div","quiz-paused","第 "+(checkpoint==="finish"?2:1)+" / 2 題 · 遊戲時間已暫停");
-      paused.append(button("返回首頁",goHome,"quiz-secondary"));
-      body.append(options.length?optionsEl:entry,feedback,paused);
+      const paused=el("span","quiz-paused","第 "+(checkpoint==="finish"?2:1)+" / 2 題 · 時間已暫停");
+      body.append(options.length?optionsEl:entry,feedback);
+      actions.append(paused,home);
     }
     drawQuestion();
   }

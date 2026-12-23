@@ -538,13 +538,23 @@
         }
       }
     });
+    if(i===0){
+      // Return both handrails along the edge of the HKU reflecting pool.
+      const length=l.paths[1][2]-l.paths[0][3]+.1;
+      for(const x of [l.platforms[0][1],l.platforms[1][0]]){
+        box(x,.052,0,.12,.104,length,stone);
+        for(const s of [-1,0,1])box(x,.246,s*length/2,.11,.5,.11,dark);
+        box(x,.47,0,.107,.07,length+.12,stone);
+        box(x,.29,0,.04,.036,length,brass);
+      }
+    }
     for(const [a,b,c,d] of l.bridges){
       const z=(c+d)/2,x=(a+b)/2,w=b-a;
       box(x,-.19,z,w,.27,d-c,dark);
       for(let u=0;u<14;u++)box(a+(u+.5)*w/14,-.029,z,w/14-.02,.069,d-c-.12,i===1?mat(0x935937):steel);
       for(const edge of [c+.05,d-.05]){
         box(x,.039,edge,w,.084,.084,light);
-        const inset=i===1?.59:.34;
+        const inset=l.insetRails&&(i===1||a>0)?.78:.34;
         for(const xx of [a+inset,b-inset])box(xx,.24,edge,.084,.52,.084,dark);
         box(x,.47,edge,w-2*inset+.08,.064,.065,stone);
       }

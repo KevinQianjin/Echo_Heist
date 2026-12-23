@@ -21,6 +21,13 @@
 
 第 00 關粵語教學、十二個正式關卡、角色選擇、音樂、PolyU 問答與獎章均可離線使用。建議固定檔案位置並使用同一個瀏覽器保存進度。跨裝置排行榜、機器人示範驗證和預告片請使用[網頁版](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/)。
 
+## 1.10.4 · 校園橋欄與操作提示
+
+- [港大](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-08)中庭水池兩岸補上護欄。港大和[中大](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-09)的過橋路線會預留角色身寬，手動側移和點選帶路共用同一條邊界。兩校舊版通關紀錄仍可按原路線驗證。
+- 五校的錄影缺少步驟時，按 **R** 或點「記錄並倒帶」會指出要去的機關，並把鍵盤焦點交回遊戲。失敗或超時後有 0.6 秒防誤觸，焦點停在標題時按空白鍵不會重試。
+- [PolyU 問答](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-08-polyu)和操作指南會暫時收起場上提示。題目與解析可捲動，返回首頁、再答和繼續按鈕留在底部。
+- 手機直向可直接點喇叭靜音。窄螢幕戰鬥時可在「⋯」選單返回首頁。[城大](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-12)的直向背後視角拉闊，開場可看見創意媒體中心的兩側外牆。
+
 ## 1.10.3 · 校園篇盲測修正
 
 - 第 08 至 12 關首次進場用背後視角。按 **V** 切換後，各校會分別記住你的選擇。背後及第一人稱可按住 **Alt** 點選標記，也可按 **N** 自動帶路。

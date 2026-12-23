@@ -20,7 +20,7 @@ type Mission = {
 }
 type View = {
   missions: Mission[], selected: number, completed: number, polyu: boolean, subject: string,
-  avatar: string, character: string, sound: boolean, audio: boolean, fullscreen: boolean,
+  avatar: string, character: string, sound: boolean, muted: boolean, audio: boolean, fullscreen: boolean,
   standalone: boolean, practice: boolean
 }
 type Actions = {
@@ -39,6 +39,9 @@ const art = [
 ]
 const modes = [{value:'normal', label:'普通模式'}, {value:'polyu', label:'PolyU'}] as const
 const number = (id: number) => String(id).padStart(2, '0')
+const reveal = (image: HTMLImageElement | null) => {
+  if (image?.complete && image.naturalWidth) image.dataset.ready = 'true'
+}
 
 function Portrait({view, actions}: Props) {
   const portrait = useRef<HTMLCanvasElement>(null)
@@ -47,12 +50,14 @@ function Portrait({view, actions}: Props) {
   }, [actions, view.avatar])
   return view.avatar === 'nailong'
     ? <span className="eh-avatar eh-badge" aria-hidden>龍<img src="assets/trailer-hero.webp" alt=""
-        fetchPriority="high" decoding="sync" onError={e=>{ e.currentTarget.hidden=true }}/></span>
+        fetchPriority="high" decoding="sync" ref={reveal} onLoad={e=>reveal(e.currentTarget)}
+        onError={e=>{ e.currentTarget.hidden=true }}/></span>
     : <canvas className="eh-avatar" aria-hidden ref={portrait} />
 }
 
 function Tools({view, actions}: Props) {
-  const speaker = !view.audio ? '此瀏覽器未支援遊戲音訊' : view.sound ? '全部靜音' : '開啟音樂與音效'
+  const speaker = !view.audio ? '此瀏覽器未支援遊戲音訊' : view.muted ? '解除靜音' : view.sound ? '全部靜音' : '開啟音樂與音效'
+  const toggle = view.audio && (view.sound || view.muted)
   const screen = view.fullscreen ? '離開全螢幕' : '全螢幕'
   return <>
     <div className="eh-brand">
@@ -75,8 +80,8 @@ function Tools({view, actions}: Props) {
           <Icon icon={ArrowDown01Icon} /></span>
       </GlassButton>
       <GlassButtonGroup aria-label="遊戲設定" material="clear" size="lg" tint={.30}>
-        <Item id="dispatch-sound" aria-label={speaker} title={speaker+'（M）'} disabled={!view.audio}
-          aria-pressed={view.sound} onClick={actions.sound}>
+        <Item id="dispatch-sound" aria-label={toggle ? '全部靜音' : speaker} title={speaker+'（M）'} disabled={!view.audio}
+          aria-pressed={toggle ? view.muted : undefined} onClick={actions.sound}>
           <Icon icon={view.sound ? VolumeHighIcon : VolumeMute01Icon}/></Item>
         <Item aria-label="操作指南" title="操作指南（H）" onClick={actions.help}><Icon icon={HelpCircleIcon}/></Item>
         <Item aria-label={screen} title={screen} onClick={actions.screen}>
@@ -136,7 +141,8 @@ function MissionCard({mission: m, actions}: {mission: Mission, actions: Actions}
       <div className="eh-art" data-district={m.district} data-number={number(m.id)}>
         {art.map((src, i) => <img key={src} alt="" width="680" height="396" src={src}
           fetchPriority={i+1===m.id?'high':'low'} decoding={i+1===m.id?'sync':'async'} loading="eager"
-          data-active={i+1===m.id} onError={e=>{ e.currentTarget.style.display='none' }}/>)}
+          data-active={i+1===m.id} ref={reveal} onLoad={e=>reveal(e.currentTarget)}
+          onError={e=>{ e.currentTarget.style.display='none' }}/>)}
       </div>
       <div className="eh-copy" aria-live="polite" aria-atomic="true">
         <div className="eh-code"><b>{number(m.id)}　/　{m.english.toUpperCase()}</b><span>{m.district}</span></div>

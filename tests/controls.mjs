@@ -76,11 +76,31 @@ test("held Space or Enter cannot activate a result action until released and pre
     guard.open(100);
     assert.ok(guard.key(key,true,true,true,600));
     assert.ok(guard.key(key,false,false,true,650));
+    assert.ok(guard.key(key,true,false,true,690));
+    assert.ok(guard.key(key,false,false,true,699));
     assert.equal(guard.key(key,true,false,true,700),false);
     guard.clear();guard.open(900);
     assert.ok(guard.key(key,true,false,true,1150));
     assert.ok(guard.key(key,false,false,true,1510));
     assert.equal(guard.key("Tab",true,false,true,950),false);
+  }
+});
+test("first-person D and chase-view strafe leave space between the player and either handrail",()=>{
+  for(const id of [8,9])for(const side of [-1,1]){
+    const g=EchoCampaign.createMission(id);g.start();
+    const view=Object.assign(Object.create(WarehouseView.prototype),{
+      game:g,mode:id===8?"first":"follow",follow:{travelYaw:Math.PI/2}
+    });
+    for(const [a,b,c,d] of g.level.paths){
+      Object.assign(g.player,{x:(a+b)/2,z:(c+d)/2+side*.04});
+      for(let n=0;n<45;n++){
+        const v=g.bridgeInput(view.keyboardVector(side,0));
+        g.tick(EchoSim.STEP,v.x,v.z);
+      }
+      const clearance=side>0?d-.05-g.player.z:g.player.z-c-.05;
+      assert.ok(clearance>=.40&&clearance<.56);
+      assert.equal(g.player.walking,false);
+    }
   }
 });
 test("F recognises a missing physical code, respects shortcuts, text input and IME",()=>{

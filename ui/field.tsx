@@ -38,7 +38,7 @@ function Controls(){
         <Icon icon={RefreshCcwIcon}/><span>重試</span><kbd>R</kbd>
       </Item>
       <Split/>
-      <Item id="sound" aria-label="開啟音效" aria-pressed="false"><span id="fh-speaker"/></Item>
+      <Item id="sound" aria-label="開啟音效"><span id="fh-speaker"/></Item>
       <Item id="fh-more" title="視角與選項" aria-label="視角與選項" aria-controls="fh-options" aria-expanded="false"><Icon icon={MoreHorizontalIcon}/></Item>
       <Split/>
       <Item id="pause" title="暫停（Esc）" aria-label="暫停"><Icon icon={PauseIcon}/><span>暫停</span><kbd>Esc</kbd></Item>
@@ -309,6 +309,7 @@ export function mountPanel(host:HTMLElement,panel:HTMLElement,dismiss:()=>void){
     panel.querySelector<HTMLElement>('#close-panel:not([hidden]), #panel-actions button')
   function render(open:boolean, outside=false, dismissible=true){
     active=open
+    const reading=panel.dataset.mode==='quiz'||panel.dataset.mode==='guide'
     panel.toggleAttribute('open',open)
     // Remove the backdrop as soon as controls return. The sheet can still
     // animate out without swallowing the next click on another menu.
@@ -317,7 +318,8 @@ export function mountPanel(host:HTMLElement,panel:HTMLElement,dismiss:()=>void){
       <GlassDialog open={open} dismissible={dismissible} closeOnOutsidePress={outside}
         onOpenChange={value=>{if(!value&&active)dismiss()}}>
         <GlassDialogContent keepMounted initialFocus={focus} aria-labelledby="panel-title"
-          className="fh-sheet dark" tint={.64} optics={optics} blur={7} dim={open ? panel.dataset.mode==='pause' ? .52 : .34 : 0}>
+          className="fh-sheet dark" tint={reading ? .8 : .64} optics={optics} blur={reading ? 12 : 7}
+          dim={open ? reading || panel.dataset.mode==='pause' ? .52 : .34 : 0}>
           <div className="fh-scroll" ref={attach}/>
           <PanelButtons active={open}/>
         </GlassDialogContent>

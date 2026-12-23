@@ -17,7 +17,7 @@
       this.blocked=new Set();
     }
     open(now){
-      this.until=now+450;
+      this.until=now+600;
       this.blocked=new Set(this.held);
       this.press=null;
     }
