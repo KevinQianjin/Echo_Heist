@@ -15,8 +15,63 @@ globalThis.document={createElement(){
 }};
 globalThis.matchMedia=()=>({matches:true});
 for(const name of ["simulation","operations","expert","guard-policy","yard","transfer","campus","harbor",
-  "operative","nailong-mesh","cast","yard-art","campus-facades","campus-scene","warehouse","port-match","port-art","relay-art"])
+  "operative","nailong-mesh","cast","yard-art","campus-facades","campus-scene","warehouse","port-match","port-art","relay-art","follow","view"])
   await import("../dist/"+name+".js");
+
+test("the HKU southern bell is visible over the arcade in isometric view, and the clock tower fits the opening lens",()=>{
+  const game=EchoCampaign.createMission(8),{fixed}=buildWarehouse(game.level);
+  const follow=new FollowCamera();
+  follow.setWalls(fixed,8);
+  const overview=new T.OrthographicCamera(-16,16,10,-10,.1,100);
+  const view=Object.assign(Object.create(WarehouseView.prototype),{
+    game,follow,overview,stage:{dataset:{},style:{setProperty(){}}},scene:{},right:new T.Vector3(),resize(){}
+  });
+  view.setCamera("isometric");
+  const {x,z}=game.level.points.b;
+  const ray=new T.Raycaster(new T.Vector3(x,.13,z),overview.getWorldDirection(new T.Vector3()).negate());
+  assert.equal(ray.intersectObject(fixed,true).length,0);
+  follow.centered=true;follow.resize(1440,900,false);follow.update(game,0);
+  const tower=fixed.getObjectByName("campus-landmark");
+  const bounds=new T.Box3().setFromObject(tower,true);
+  const peak=new T.Vector3(tower.position.x,bounds.max.y,tower.position.z).project(follow.camera);
+  assert.ok(peak.y<.95&&peak.y>.3&&Math.abs(peak.x)<.9);
+});
+test("two overlapping Nailong tapes render one body at most and reappear independently as they separate",()=>{
+  const g=EchoCampaign.createMission(11);g.start();
+  const model=buildWarehouse(g.level,"nailong"),camera=new T.PerspectiveCamera();
+  const visible=i=>model.live.getObjectByName("echo-"+i).visible;
+  g.tapes=[1,2].map(id=>({id,frames:[{...g.player}],duration:1,shots:[],flags:{}}));
+  const draw=first=>model.animate(g,0,camera,first,null,null,null);
+  draw(false);assert.ok(!visible(1)&&!visible(2));
+  for(const t of g.tapes)Object.assign(t.frames[0],g.level.points.a);
+  draw(false);assert.ok(visible(1)&&!visible(2));
+  Object.assign(g.tapes[1].frames[0],g.level.points.b);
+  draw(false);assert.ok(visible(1)&&visible(2));
+  Object.assign(g.player,g.level.points.b);
+  draw(true);assert.ok(visible(1)&&!visible(2));
+  assert.equal(g.tapes.length,2);
+});
+test("PolyU close guards have bounded projected size, stay shootable and leave room for the crosshair",()=>{
+  const g=EchoCampaign.createMission(11);
+  g.start();g.yard.enter(g);g.yard.spawn(g,1);
+  const camera=new T.PerspectiveCamera(62,1.6,.1,100);
+  camera.updateMatrixWorld();
+  const view=Object.assign(Object.create(WarehouseView.prototype),{
+    game:g,mode:"follow",camera,point:new T.Vector3(),w:1440,h:900
+  });
+  const [b]=g.yard.bots;
+  for(const bot of g.yard.bots)Object.assign(bot,{x:0,y:0,z:1});
+  for(const depth of [.4,.9,1.6,3,8]){
+    b.z=-depth;
+    const scale=buildYard.lensScale(camera,b);
+    assert.ok(scale>0&&scale<=1);
+    assert.ok(.77*scale*camera.projectionMatrix.elements[5]/depth<.28);
+    assert.equal(view.shotAt({x:0,y:0}).target,b);
+    const [bar]=view.layoutGuardBars();
+    assert.ok(bar.y+bar.h/2<view.h/2-18);
+  }
+  assert.equal(buildYard.lensScale(camera,b),1);
+});
 
 function landmark(id){
   const {fixed}=buildWarehouse(EchoCampaign.createMission(id).level);

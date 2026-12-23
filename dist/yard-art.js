@@ -2,6 +2,15 @@
 (()=>{
   "use strict";
   const T=THREE,TAU=2*Math.PI;
+  // Limit apparent size at the lens, including when a guard crosses the
+  // shoulder camera boom. Use the same scale for the model, bar and reticle.
+  function lensScale(camera,b){
+    if(!camera.isPerspectiveCamera)return 1;
+    const m=camera.matrixWorldInverse.elements;
+    const depth=-(m[2]*b.x+m[6]*b.y+m[10]*b.z+m[14]);
+    const height=2*depth/camera.projectionMatrix.elements[5];
+    return Math.min(1,Math.max(.001,height*(b.role===5?.137:.18)));
+  }
   function buildFence(kit,base,still){
     const {box,cyl,group,obj,mat}=kit;
     const [west,east,north,south]=EchoYard.bounds[kit.level.id];
@@ -150,7 +159,7 @@
         if(!pivot.visible)return;
         const boss=b.role===5;
         pivot.position.set(b.x,b.y,b.z);shadow.position.set(b.x,floor+.043,b.z);
-        pivot.scale.setScalar(boss?1.57:1);
+        pivot.scale.setScalar((boss?1.57:1)*(kit.level.campus?lensScale(cam,b):1));
         crest.visible=boss;aegis.visible=!!b.guard;aegis.rotation.y=t*2;
         const weak=boss&&g.yard.weakUntil>t;
         core.material=weak?white:g.yard.allows(g,b)?light:sun;
@@ -272,5 +281,6 @@
       });
     };
   }
+  build.lensScale=lensScale;
   globalThis.buildYard=build;
 })();

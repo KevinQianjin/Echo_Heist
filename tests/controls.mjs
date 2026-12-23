@@ -89,6 +89,27 @@ test("F recognises a missing physical code, respects shortcuts, text input and I
   for(const e of [{code:"KeyH",key:"f"},{code:"KeyF",isComposing:true},{key:"f",ctrlKey:true},
     {key:"f",target:{closest:()=>true}}])assert.equal(f(e),false);
 });
+test("reading a loss absorbs repeated fresh jumps long after opening, Tab then a fresh press can activate a button",()=>{
+  const guard=new EchoInput.ResultGuard();
+  guard.open(40);
+  for(const now of [80,600,1400,3300]){
+    assert.ok(guard.key("Space",true,false,true,now,true));
+    assert.ok(guard.key("Space",false,false,true,now+20,false));
+  }
+  assert.ok(!guard.key("Tab",true,false,true,3600,true));
+  assert.ok(!guard.key("Space",true,false,true,3720,false));
+  assert.ok(!guard.key("Space",false,false,true,3780,false));
+});
+test("campus first views ignore city and other campus preferences, then recall the chosen lens on return",()=>{
+  const [city,,,,,,,hku,cuhk]=EchoCampaign.levels;
+  const map=new Map([["echo-heist-view-v2","isometric"]]),storage={getItem:key=>map.get(key)};
+  assert.equal(EchoInput.savedCamera(city,storage),"isometric");
+  assert.equal(EchoInput.savedCamera(hku,storage),"follow");
+  map.set(EchoInput.cameraKey(hku),"overhead");
+  assert.equal(EchoInput.savedCamera(hku,storage),"overhead");
+  assert.equal(EchoInput.savedCamera(cuhk,storage),"follow");
+  assert.equal(EchoInput.savedCamera(city,storage),"isometric");
+});
 function fight(id){
   const s=session(id),{g,act,until,at,mark,rewind}=s;
   if(id===2){mark("alpha");rewind();mark("beta");}

@@ -124,6 +124,10 @@
       }
       if(this.mode==="overhead"){
         this.camera.position.set(0,34.9,9.1);this.camera.lookAt(0,1.1,0);
+      }else if(this.game.level.campus){
+        // Look over the south arcade roof, leaving the B pad and bridge
+        // approaches visible. Keep the original east/right movement basis.
+        this.camera.position.set(10,30.5,24);this.camera.lookAt(0,1.35,0);
       }else{
         this.camera.position.set(16,20.9,28.2);this.camera.lookAt(0,1.95,0);
       }
@@ -172,7 +176,7 @@
       const top=mobile?Math.min(151,h*(overhead?.45:.27)):5, bottom=mobile?48:12;
       const availableW=w-reserved- (mobile?4:14),availableH=h-top-bottom;
       const width=this.game.level.car?(overhead?29.5:32.5):overhead?23.7:(mobile?27.35:26.45);
-      const height=this.game.level.car?(overhead?15.5:19):overhead?(mobile?14:16.6):15.55;
+      const height=this.game.level.car?(overhead?15.5:19):overhead?(mobile?14:16.6):this.game.level.campus?17.4:15.55;
       const unit=Math.max(5,Math.min(availableW/width,availableH/height));
       const cx=(mobile?w*.50:reserved+(w-reserved)*.485)-(this.game.level.car?(overhead?3:2.62)*unit:0);
       const cy=top+availableH*(mobile?.51:.505);
@@ -229,7 +233,8 @@
       const w=this.w<=740?66:84,h=this.w<=740?20:22;
       const positions=this.game.yard.enemies.filter(b=>this.canSeeGuard(b)).map(bot=>{
         const {x,y}=this.project(bot.x,bot.y,bot.z);
-        const head=this.project(bot.x,bot.y+(bot.role===5?1.53:.84),bot.z).y;
+        const scale=this.game.level.campus?buildYard.lensScale(this.camera,bot):1;
+        const head=this.project(bot.x,bot.y+scale*(bot.role===5?1.53:.84),bot.z).y;
         const gap=this.perspective?0:Math.max(18,(bot.role===5?1.2:.76)*this.w/(this.camera.right-this.camera.left));
         return {x,y,bot,top:Math.min(head,y-gap)-h/2-3};
       });
@@ -240,7 +245,8 @@
         const minY=h/2+4,maxY=this.h-minY;
         let y=EchoSim.clamp(p.top,minY,maxY);
         const blocked=cy=>bars.some(q=>Math.abs(q.x-x)<w+3&&Math.abs(q.y-cy)<h+2)||
-          !this.perspective&&positions.some(q=>Math.abs(q.x-x)<w/2+10&&Math.abs(q.y-cy)<h/2+13)||
+          (!this.perspective||this.game.level.campus)&&positions.some(q=>Math.abs(q.x-x)<w/2+10&&Math.abs(q.y-cy)<h/2+13)||
+          this.perspective&&this.game.level.campus&&Math.abs(x-this.w/2)<w/2+18&&Math.abs(cy-this.h/2)<h/2+18||
           panels.some(q=>x+w/2>q.left&&x-w/2<q.right&&cy+h/2>q.top&&cy-h/2<q.bottom);
         if(blocked(y)){
           for(let d=h+3;d<this.h;d+=h+3){
@@ -283,6 +289,10 @@
         const depth=this.point.set(b.x,b.y,b.z).project(this.camera).z;
         if(depth< -1||depth>1||depth>=front)continue;
         const pt=pointAt(depth);
+        if(g.level.campus){
+          const radius=(b.role===5?1.24:.77)*buildYard.lensScale(this.camera,b);
+          if(Math.hypot(pt.x-b.x,pt.y-b.y,pt.z-b.z)>radius+.015)continue;
+        }
         // Send the selected centre so simulation rounding and overlapping guards cannot change the target.
         if(g.yard.pick(g,pt,[0,.29,.20,.13,.09,.07,.04,.015][Math.min(7,g.level.id)])===b){front=depth;match={...this.guardShot(b,cursor),point:pt};}
       }

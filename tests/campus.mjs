@@ -65,6 +65,74 @@ test("retaking a campus track preserves its partner, including a restored scan",
   attempt.act("restore");
   assert.deepEqual(g.tapes,[a,b]);assert.equal(g.goal(),"hub");
 });
+for(const id of [8,9,10,11,12])test("campus "+id+" retries to C with a slow echo, stops before combat and verifies every tick",()=>{
+  const {g,attempt,until}=play(id);
+  until(()=>g.time>=24);
+  until(()=>g.pair&&g.status==="playing",true);
+  assert.equal(g.slowTape.info.role,"a");
+  const tapes=g.tapes.slice();
+  assert.equal(g.waitSteps,0);
+  attempt.act("mark","hub");
+  until(()=>g.waitSteps>0);
+  assert.equal(g.near(),"hub");
+  assert.ok(g.waitSteps>15*30);
+  assert.match(g.instructions().note,/秒後同步/);
+  const firstAt=g.time;
+  until(()=>g.yard.running);
+  assert.equal(g.waitSteps,0);
+  until(()=>g.status==="caught"||g.status==="review");
+  assert.ok(EchoLoopUI.canRetryHub(g));
+  const start=attempt.ticks;
+  EchoLoopUI.retryHub(attempt);
+  assert.equal(attempt.retries,1);
+  assert.equal(g.status,"playing");
+  assert.deepEqual(g.tapes,tapes);
+  assert.equal(g.near(),"hub");
+  assert.ok(g.time>firstAt&&Math.abs(g.time+1-g.slowTape.info.at)<.04);
+  assert.equal(g.yard.active,false);
+  assert.equal(g.waitSteps,0);
+  assert.equal(attempt.ticks-start,Math.round(g.time*30));
+  assert.ok(!EchoLoopUI.canRetryHub(g));
+  until(()=>g.status==="won",true);
+  assert.deepEqual(EchoRecords.verify(attempt.proof()),attempt.result());
+});
+test("08 north and south bells follow their coordinates, arrival uses continuous contact even on a moving pad occupant",()=>{
+  const {g,attempt,go,until}=play(8);
+  assert.equal(g.level.labels.a,"A 北鐘");
+  assert.equal(g.level.labels.b,"B 南鐘");
+  assert.ok(g.level.points.a.z<0&&g.level.points.b.z>0);
+  assert.match(EchoLoopUI.approach(g,false,true).note,/Alt/);
+  assert.doesNotMatch(EchoLoopUI.approach(g,true,true).note,/Alt/);
+  assert.doesNotMatch(EchoLoopUI.approach(g,false,false).note,/Alt/);
+  go("a");
+  const arrival=g.describeRecording().at;
+  until(()=>g.time>23);
+  attempt.step(0,1);
+  assert.equal(g.instructions().tone,"safe");
+  attempt.act("rewind");
+  assert.equal(g.tapes[0].info.at,arrival);
+  assert.equal(g.slowTape,null);
+});
+test("09 bridge assist eases past both edges in either direction, without bypassing a closed gate",()=>{
+  for(const sign of [-1,1])for(const dir of [1,-1]){
+    const {g,attempt}=play(9);
+    Object.assign(g.player,{x:dir===1?-6.12:-2.17,z:sign*1.18});
+    for(let n=0;n<46;n++){
+      const v=g.bridgeInput({x:dir,z:0});
+      assert.ok(Math.abs(Math.hypot(v.x,v.z)-1)<1e-8);
+      attempt.step(v.x,v.z);
+      assert.ok(g.valid(g.player.x,g.player.z,g.player.y));
+    }
+    assert.ok(dir===1?g.player.x>-2:g.player.x<-6.4);
+    Object.assign(g.player,{x:5.19,z:g.level.gate+sign*1.19});
+    assert.deepEqual(g.bridgeInput({x:.5,z:-.5}),{x:.5,z:-.5});
+    for(let n=0;n<50;n++){
+      const v=g.bridgeInput({x:1,z:0});
+      attempt.step(v.x,v.z);
+    }
+    assert.ok(g.player.x>5.4&&g.player.x<g.level.gates[0].x-.33);
+  }
+});
 for(const id of [9,12])test("operation "+id+" re-arms beyond an expired gate with both tapes and the cleared yard intact",()=>{
   const {g,go,until,attempt}=play(id);
   until(()=>g.yard.done,true);

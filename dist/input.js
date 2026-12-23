@@ -2,6 +2,15 @@
 (()=>{
   "use strict";
   const activation=new Set(["Space","Enter","NumpadEnter"]);
+  // Map views from a previous operation must not hide a campus on first arrival.
+  const cameraKey=level=>level.campus?"echo-heist-campus-view-"+level.id:"echo-heist-view-v2";
+  function savedCamera(level,storage){
+    if(!level.car)try{
+      const saved=storage?.getItem(cameraKey(level))??(!level.campus&&storage?.getItem("echo-heist-camera-v1"));
+      if(["overhead","isometric","follow","first"].includes(saved))return saved;
+    }catch{}
+    return "follow";
+  }
   class ResultGuard {
     constructor(){
       this.held=new Set();
@@ -12,11 +21,11 @@
       this.blocked=new Set(this.held);
       this.press=null;
     }
-    key(code,down,repeat,active,now){
+    key(code,down,repeat,active,now,reading=false){
       if(!activation.has(code))return false;
       if(down)this.held.add(code);
       else this.held.delete(code);
-      if(active&&down&&(now<this.until||repeat))this.blocked.add(code);
+      if(active&&down&&(reading||now<this.until||repeat))this.blocked.add(code);
       const prevent=active&&this.blocked.has(code);
       if(!down)this.blocked.delete(code);
       return prevent;
@@ -67,5 +76,5 @@
       return [result,...(this.presses?["發球操作 "+this.presses+" 次"]:[]),...reasons].join("　");
     }
   }
-  globalThis.EchoInput={ResultGuard,isFire,Shots};
+  globalThis.EchoInput={ResultGuard,isFire,Shots,cameraKey,savedCamera};
 })();

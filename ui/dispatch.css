@@ -84,6 +84,8 @@
 .eh-character svg {width:16px}
 .eh-avatar {width:38px;height:38px;border-radius:50%;object-fit:cover}
 canvas.eh-avatar {object-position:50% 5%}
+.eh-badge{position:relative;display:grid;place-items:center;overflow:hidden;background:#ffd580;color:#203652;font-weight:800}
+.eh-badge img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .eh-chart {
   position:absolute;
   inset:6% calc(var(--card-width) + var(--side) - 3%) 6% -3%;
@@ -112,8 +114,9 @@ canvas.eh-avatar {object-position:50% 5%}
 .eh-briefing {grid-area:2/2;min-width:0}
 .eh-card {padding:13px;--pad:clamp(10px,1.05vw,20px)}
 .eh-art {position:relative;overflow:hidden;border-radius:21px;height:clamp(110px,min(15vw,26svh),238px)}
-.eh-art::before {content:attr(data-district);position:absolute;inset:0;display:grid;place-items:center;color:#9bd5e9}
+.eh-art::before {content:attr(data-number) "　/　" attr(data-district);position:absolute;inset:0;display:grid;place-items:center;font-weight:650;letter-spacing:.08em;color:#d8fcff;background:linear-gradient(135deg,#154866,#136775 64%,#2a6376)}
 .eh-art img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.eh-art img[data-active=false]{opacity:0;pointer-events:none}
 .eh-card[data-level="7"] .eh-art img {object-position:94% 45%}
 .eh-copy {padding:clamp(15px,2.75svh,33px) var(--pad) 0}
 .eh-code {justify-content:space-between;gap:6px}

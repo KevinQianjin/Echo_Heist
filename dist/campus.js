@@ -2,14 +2,15 @@
    are part of the player's actual route and therefore part of verified replay. */
 (()=>{
   "use strict";
-  const {ExpertMission,levels}=EchoCampaign,{clamp}=EchoSim;
+  const {ExpertMission,levels}=EchoCampaign,{clamp,STEP}=EchoSim;
+  const suggestedArrival=20;
   const pt=(x,z)=>({x,z});
   const sites=[
     {id:8,title:"香港大學",english:"HKU",district:"本部大樓",token:"鐘芯",
       short:"讓兩個分身奏響鐘樓，在中庭守住第三拍。",brief:"紅磚拱廊下，三道鐘聲才可打開東門。",
-      names:["西鐘","東鐘","中庭"],hue:0xffbe62,gate:-2.9,delay:1.5,
+      names:["北鐘","南鐘","中庭"],hue:0xffbe62,gate:-2.9,delay:1.5,
       paths:[[-6.4,-1.9,-3.9,-2.1],[-6.4,-1.9,2.1,3.9]],
-      guide:"兩段錄影分別留守 A 和 B。第三輪沿任一側拱廊到 C，讓三座鐘共鳴。清場後穿過北面的門領取鐘芯。"},
+      guide:"分別錄下 A 北鐘和 B 南鐘。第三輪沿任一側拱廊到 C，讓三座鐘共鳴。清場後穿過東門領取鐘芯。"},
     {id:9,title:"香港中文大學",english:"CUHK",district:"天人合一亭",token:"水鏡",
       short:"沿池畔帶回倒影，清場後穿過限時水橋。",brief:"先取水印，再用分身把水面和山影連成一線。",
       names:["山影","湖光","鏡池"],hue:0x67ebcb,gate:2.7,delay:1,scan:["水印"],window:7,
@@ -24,7 +25,7 @@
       short:"錄下兩條設計路線，清場後把兩層藍圖拼合。",brief:"沿流線外牆收集圖層，把模型送到成品台。",
       names:["原型","外殼","工坊"],hue:0xc39aff,gate:-2.7,delay:1.3,scan:["描線","掃描"],pieces:["底稿","合版"],
       paths:[[-6.4,-1.9,-3.3,-1.65],[-6.4,-1.9,1.65,3.3]],
-      guide:"第一段從 P 描線到 A，第二段從 Q 掃描到 B。分身到齊後在 C 清場。依次走到 D、E 拼合兩層藍圖，再去北側出口。"},
+      guide:"第一段從 P 描線到 A，第二段從 Q 掃描到 B。到 C 清場，金盾亮起時改打無盾守衛。依次走到 D、E 拼合兩層藍圖，再去東側出口。"},
     {id:12,title:"香港城市大學",english:"CITYUHK",district:"創意媒體中心",token:"光譜",
       short:"同步聲畫，挑戰泡泡王，限時完成最後剪接。",brief:"在多面體影棚裡完成五校聯映。",
       names:["聲軌","畫軌","影棚"],hue:0x72d7ff,gate:2.6,delay:1.8,scan:["收音","取景"],pieces:["分鏡","合成"],window:8,final:true,
@@ -34,9 +35,49 @@
   class Campus extends ExpertMission{
     newRun(){
       super.newRun();this.part=0;this.latched=false;this.autoDial=false;
+      this.standingOn=null;this.standingSince=0;
       this.player.angle=this.frames[0].angle=Math.PI/2;
     }
     get pair(){return this.hasOtherRole("a")&&this.hasOtherRole("b");}
+    describeRecording(){
+      const info=super.describeRecording();
+      // Foot position triggers campus pads, including steps taken on the pad.
+      if(!info.role&&this.readyPad)info.role=this.near();
+      if(info.role){
+        let n=this.frames.length-1;
+        while(n>0&&this.contactAt(this.frames[n-1])===info.role)n--;
+        info.at=n*STEP;
+      }
+      if(info.role)info.slow=info.at>suggestedArrival;
+      return info;
+    }
+    get lastArrival(){
+      return this.tapes.reduce((last,t)=>!last||t.info.at>last.info.at?t:last,null);
+    }
+    get slowTape(){
+      const last=this.lastArrival;
+      return last?.info.slow?last:null;
+    }
+    get waitSteps(){
+      if(this.status!=="playing"||!this.pair||this.route||this.player.walking||
+        this.near()!=="hub"||this.charge||this.yard.active)return 0;
+      // Keep the last second of the approach and all of the charge at normal speed.
+      return Math.max(0,Math.round((this.lastArrival.info.at-this.time-1)/STEP));
+    }
+    // Gentle steering at the ends of the narrow CUHK bridges. Only correct
+    // almost straight manual input. The resulting vector is recorded normally.
+    bridgeInput(v){
+      if(this.level.id!==9||this.yard.running||!v.x||Math.abs(v.z)>.32*Math.abs(v.x))return v;
+      const {x,z}=this.player;
+      for(const [a,b,c,d] of this.level.bridges){
+        const side=v.x>0?x-a:b-x,offset=z-(c+d)/2;
+        if(side<-.72||side>b-a-.3||Math.abs(offset)>(d-c)/2+.55)continue;
+        if(Math.abs(offset)<(d-c)/2-.32||offset*v.z<0&&Math.abs(v.z)>.12)continue;
+        const speed=Math.hypot(v.x,v.z),turn=Math.sign(offset)*.55*speed;
+        return {x:Math.sign(v.x)*Math.sqrt(speed*speed-turn*turn),z:-turn};
+      }
+      return v;
+    }
     get aligned(){return this.time%5>=3.5;}
     get stationReady(){
       return this.pair&&this.charge>=1&&!this.yard.done&&this.near()==="hub"&&!this.route;
@@ -84,7 +125,11 @@
       if(!this.readyPad){this.say(this.instructions().note);return;}
       this.player.use=this.near();super.rewind();
     }
-    rewindHint(){return this.pair?"兩段錄影就緒。前往 C，等分身到位。":"按提示錄下第二段路線。";}
+    rewindHint(){
+      const slow=this.slowTape;
+      if(slow)return this.level.labels[slow.info.role]+" 第 "+Math.ceil(slow.info.at)+" 秒就位，可在暫停選單單獨重錄。";
+      return this.pair?"兩段錄影就緒。前往 C，等分身到位。":"按提示錄下第二段路線。";
+    }
     navigate(x,z,id=null){
       if(id==="goal"&&!this.latched){this.say(this.instructions().note);return;}
       if(id==="hub"&&!this.pair){this.say(this.instructions().note);return;}
@@ -107,6 +152,9 @@
     }
     puzzle(dt){
       const l=this.level,here=this.near();
+      if(here!==this.standingOn){
+        this.standingOn=here;this.standingSince=this.time-dt;
+      }
       if(here==="p"||here==="q")this.flags[here]=true;
       if(!this.pair)return;
       if(!this.yard.done){
@@ -139,20 +187,28 @@
       if(this.level.id===8)this.unlock();
       else this.say(this.instructions().note);
     }
-    instructions(mobile=false){
+    instructions(mobile=false,perspective=false){
       const l=this.level,id=this.goal(),label=l.labels[id],record=mobile?"點倒帶":"按 R 倒帶";
+      const select=mobile||!perspective?"點選 ":"按住 Alt 點選 ";
       const run=this.tapes.length+1;
       if(!this.pair){
-        if(this.readyPad)return {title:label+" 已就緒",note:"留在原地，"+record,tone:"safe"};
-        return {title:"錄影 "+run+" / 2 · "+label,note:"點選 "+label+(this.track.at(-1)===id?"，站穩後"+record:"，再到 "+l.labels[this.track.at(-1)])};
+        if(this.readyPad){
+          const at=this.standingOn===id?this.standingSince:this.time;
+          if(at>suggestedArrival+1e-7)return {title:label+" 就位偏晚",note:record+"保留，或暫停重試本輪",tone:"warn"};
+          return {title:label+" 已就緒",note:"留在原地，"+record,tone:"safe"};
+        }
+        if(this.player.x>4.9)return {title:"光門尚未開啟",note:"門旁沒有開關，先回 "+label,tone:"warn"};
+        return {title:"錄影 "+run+" / 2 · "+label,note:select+label+(this.track.at(-1)===id?"，站穩後"+record:"，再到 "+l.labels[this.track.at(-1)])};
       }
       if(!this.yard.done){
         const roster=EchoYard.rosters[l.id+1];
         const title=l.labels.hub+" · "+roster.waves+" 波 "+roster.count+" 台";
-        const note=this.near()!=="hub"?"到 C，等兩個分身同步":this.charge?"保持站位，準備迎戰":"留在 C 等待 A、B 分身";
+        const at=this.lastArrival.info.at,remaining=Math.max(0,Math.ceil(at-this.time));
+        const note=this.near()!=="hub"?select+"C，與分身同步":this.charge?"保持站位，準備迎戰":
+          remaining?"留在 C · 約 "+remaining+" 秒後同步":"留在 C 等待 A、B 分身";
         return {title,note,progress:this.charge};
       }
-      if(l.dial&&!this.latched)return {title:"日晷 · "+(this.aligned?"光束重合":(3.5-this.time%5).toFixed(1)+" 秒後重合"),note:this.autoDial?"留在 C，重合時自動開門":mobile?"點 C，重合時自動開門":this.aligned?"在 C 按 E 或點 C 對準":"點 C 自動對準，或等青光時按 E",progress:this.time%5/5,tone:this.aligned?"safe":""};
+      if(l.dial&&!this.latched)return {title:"日晷 · "+(this.aligned?"光束重合":(3.5-this.time%5).toFixed(1)+" 秒後重合"),note:this.autoDial?"留在 C，重合時自動開門":mobile?"點 C，重合時自動開門":this.aligned?"在 C 按 E 或"+select+"C 對準":select+"C 自動對準，或等青光時按 E",progress:this.time%5/5,tone:this.aligned?"safe":""};
       const timed=this.timer>0;
       return {title:(timed?"倒數 "+this.timer.toFixed(1)+" 秒":"守衛已清除"),note:"前往 "+label+(id==="goal"?"，自動收取":id==="hub"?" 啟動水橋":id==="d"?"，再到 E":" 完成合成"),tone:timed&&this.timer<3?"warn":"safe",progress:timed?this.timer/l.window:null};
     }
@@ -191,12 +247,12 @@
     levels.push({...site,missionClass:Campus,expert:true,campus:true,points,labels,tracks,marks,spawn:pt(-8.51,0),
       platforms:[[-10.55,-6.05,-5.35,5.35],[-2.23,5.31,-4.62,4.62],[7.36,10.55,-4.7,4.7]],
       bridges:[...site.paths,[5,7.7,gate-.92,gate+.92]],blocks:[],
-      gates:[{id:"portal",x:6.36,z:gate,half:.94,wait:"先完成中庭任務，光門才會打開。"}],
+      gates:[{id:"portal",x:6.36,z:gate,half:.94,wait:"光門旁沒有開關，請先完成 C 區任務。"}],
       actions:Object.keys(points).filter(k=>!["a","b"].includes(k)),pads:["a","b"],controls:{a:labels.a,b:labels.b},prompts:labels,
       receiver:{station:"hub",id:"signal",center:[2.47,1.73,0],prompt:"守住 "+names[2]+"，反彈來球。",success:"校園守衛已撤離。"},
       after:pieces.length?["d","e"]:["hub"],
       tasks:[["a","A","錄下 "+labels.a],["b","B","錄下 "+labels.b],["hub","C","守住"+names[2]],["goal","gem","取得"+site.token]],
-      welcome:site.short,guide:[site.guide,"點擊機關標記或按 N 前往下一站。兩個分身都必須留在各自的終點。途中可在暫停選單管理分身。"],
+      welcome:site.short,guide:[site.guide,"按 N 前往下一站。背後及第一人稱視角要按住 Alt 點選標記。分身留守 A、B，在 C 按住 T 可四倍快轉，計時照常。暫停後可單獨重錄。"],
       won:site.token+"已取得",outcome:site.final?"聲音與影像合而為一，五校聯映正式開始。":site.district+"的訊號已恢復。"});
   }
 })();

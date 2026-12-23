@@ -46,7 +46,8 @@ function Portrait({view, actions}: Props) {
     if (portrait.current) actions.portrait(portrait.current, view.avatar)
   }, [actions, view.avatar])
   return view.avatar === 'nailong'
-    ? <img className="eh-avatar" src="assets/trailer-hero.webp" alt="" />
+    ? <span className="eh-avatar eh-badge" aria-hidden>龍<img src="assets/trailer-hero.webp" alt=""
+        fetchPriority="high" decoding="sync" onError={e=>{ e.currentTarget.hidden=true }}/></span>
     : <canvas className="eh-avatar" aria-hidden ref={portrait} />
 }
 
@@ -132,9 +133,10 @@ function MissionCard({mission: m, actions}: {mission: Mission, actions: Actions}
   }
   return <article className="eh-briefing" data-campus={m.id>7} aria-labelledby="area-name">
     <GlassCard className="eh-card rounded-[32px]" blur={3} tint={.38} data-level={m.id}>
-      <div className="eh-art" data-district={m.district}>
+      <div className="eh-art" data-district={m.district} data-number={number(m.id)}>
         {art.map((src, i) => <img key={src} alt="" width="680" height="396" src={src}
-          hidden={i+1!==m.id} onError={e=>{ e.currentTarget.style.display='none' }}/>)}
+          fetchPriority={i+1===m.id?'high':'low'} decoding={i+1===m.id?'sync':'async'} loading="eager"
+          data-active={i+1===m.id} onError={e=>{ e.currentTarget.style.display='none' }}/>)}
       </div>
       <div className="eh-copy" aria-live="polite" aria-atomic="true">
         <div className="eh-code"><b>{number(m.id)}　/　{m.english.toUpperCase()}</b><span>{m.district}</span></div>
@@ -181,7 +183,7 @@ function Menu({view, actions}: Props) {
 function Dispatch(props: Props){
   const {view}=props
   return <div className="eh-hub dark">
-    <img className="eh-horizon" alt="" src={art[view.selected-1]} />
+    <img className="eh-horizon" alt="" fetchPriority="high" src={art[view.selected-1]} />
     <div className="eh-top"><Tools {...props} /></div>
     <Districts {...props} />
     <MissionCard mission={view.missions[view.selected-1]} actions={props.actions}/>

@@ -285,7 +285,7 @@ export function mountField(host:HTMLElement){
   </>))
   // Only measure when the actual layout changes, never read geometry per frame.
   const panels=Array.from(host.querySelectorAll<HTMLElement>(
-    '.fh-mission,.fh-clock,.fh-tools,.fh-opponents,.fh-timeline,.fh-actions,.fh-instruction,.fh-keys,#station-return,#fast-wait'
+    '.fh-mission,.fh-clock,.fh-tools,.fh-opponents,.fh-timeline,.fh-actions,.fh-instruction,.fh-keys,#station-return,#fast-wait,.fh-count'
   ))
   // The touch joystick lives beside the React mount, but also blocks taps.
   const stick=document.getElementById('touch-move')

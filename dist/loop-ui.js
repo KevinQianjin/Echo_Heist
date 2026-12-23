@@ -15,6 +15,19 @@
     return game.level.expert&&active.length?active[0].toUpperCase()+" 走位":"路線 "+String(tape.id).padStart(2,"0");
   }
   function stamp(tape){return clock(tape.dockAt??tape.info?.at??tape.duration);}
+  // Record the same retry, route and ticks as walking to C and waiting.
+  // Never fast-forward a charge, a fight or a question.
+  function canRetryHub(g){
+    return !!(g.level.campus&&g.pair&&(g.status==="caught"||g.status==="review"&&g.review.timeout)
+      &&g.lastArrival.info.at+g.level.delay<EchoSim.DURATION);
+  }
+  function retryHub(run){
+    const g=run.game;
+    if(!canRetryHub(g))return;
+    run.act("retry");
+    run.act("mark","hub");
+    while(g.status==="playing"&&!g.yard.active&&!g.charge&&(g.route||g.waitSteps))run.step(0,0);
+  }
   function manage(g,body,element,button,perform){
     if(!g.tapes.length&&!g.retaking)return;
     const list=element("div","tape-list");
@@ -40,6 +53,11 @@
       options.append(element("small",null,"重錄會回到本輪起點。儲存新錄影前可還原舊分身。"));
       list.append(options);
     }
+    if(g.level.campus&&g.slowTape&&!g.retaking){
+      const t=g.slowTape,label=g.level.labels[t.info.role];
+      list.append(element("small",null,label+" 就位偏晚。建議在 20 秒內到達，留時間迎戰。"));
+      list.append(button("單獨重錄 "+label,()=>perform("retake",t.id)));
+    }
     body.append(list);
     return options;
   }
@@ -53,7 +71,9 @@
     if(finalRun){
       note("A、B 分身已就位。等綠圈倒數結束，點「取得時間核心」即可自動前往並拾取。");
     }else if(g.level.campus&&!r.blocked){
-      note(full?"兩段錄影都已保留。重試後直接前往 C。":good?"已在指定踏板就位，可儲存本輪錄影。":"本輪未完成指定路線。請重試，"+g.instructions().note+"。");
+      note(full?"兩段錄影都已保留。重試後直接前往 C。":good&&r.slow?
+        "分身到 "+clock(r.at)+" 才就位，留給戰鬥的時間較短。建議重試本輪，在 20 秒內到達踏板。":
+        good?"已在指定踏板就位，可儲存本輪錄影。":"本輪未完成指定路線。請重試，"+g.instructions().note+"。");
     }else if(r.blocked){
       note("還有 "+(g.yard.roster.count-g.yard.defeated)+" 台守衛，共 "+g.yard.remaining+" 格耐久。重試會保留已有分身。");
       if(g.level.id===4)note("建議先前往 C，留 15 秒迎戰三台守衛。清場後在 C 倒帶。");
@@ -233,10 +253,10 @@
     return cue(title,"現在去 "+to+"，在 "+(base+second).toFixed(1)+" 秒前站穩");
   }
   // Brief the player while the gate or echo is still moving. Never show opponents early.
-  function approach(g,mobile){
+  function approach(g,mobile,perspective=false){
     const id=g.level.id,record=mobile?"點倒帶":"按 R 倒帶";
     if(g.yard.running)return null;
-    if(g.level.campus)return g.instructions(mobile);
+    if(g.level.campus)return g.instructions(mobile,perspective);
     if(id===6)return schedule(g,record);
     if(g.yard.done){
       if(id===4&&g.player.use==="c")return cue("載波已穩定","留在 C，"+record,"safe");
@@ -298,10 +318,10 @@
     return null;
   }
   function aimText(mobile,perspective,aim){
+    if(aim==="wait")return "金盾擋球 · 先打無盾守衛或等倒數結束";
     if(mobile)return perspective?"輕點守衛，或點「輔助發球」":"輕點守衛或血條 · 可輔助發球";
     if(!perspective)return "游標點守衛或血條 · F 輔助發球";
-    if(aim==="wait")return "金色護盾亮起，先等一下";
     return aim==="hit"?"中央準星已變紅 · 左鍵或 F 發球":"移動滑鼠，讓中央準星變紅 · 左鍵或 F 發球";
   }
-  globalThis.EchoLoopUI={manage,review,reviewTitle,guide,approach,pressure,aimText,role,stamp,completed,touchMessage};
+  globalThis.EchoLoopUI={manage,review,reviewTitle,guide,approach,pressure,aimText,role,stamp,completed,touchMessage,canRetryHub,retryHub};
 })();

@@ -30,15 +30,7 @@
     const saved=storage?.getItem("echo-heist-avatar-v1");
     if(Object.hasOwn(EchoCast.names,saved))avatar=saved;
   }catch{}
-  const cameraKey="echo-heist-view-v2";
-  function savedCamera(){
-    if(sim.level.car)return "follow";
-    try{
-      const saved=storage?.getItem(cameraKey)??storage?.getItem("echo-heist-camera-v1");
-      if(["overhead","isometric","follow","first"].includes(saved))return saved;
-    }catch{}
-    return "follow";
-  }
+  const savedCamera=()=>EchoInput.savedCamera(sim.level,storage);
   const library=new EchoQuiz.Library(storage),book=new EchoRecords.Book(storage);
   function enableLinkedQuiz(){
     if(!library.configure({...library.settings,enabled:true}))library.configure({enabled:true,subject:"mixed",source:"practice",excluded:[]});
@@ -92,7 +84,8 @@
   const guardedPanels=new Set(["caught","review","won","confirmRetry"]);
   const resultOpen=()=>modal.open&&guardedPanels.has(panelMode);
   for(const event of ["keydown","keyup"])document.addEventListener(event,e=>{
-    if(resultGuard.key(e.code,event==="keydown",e.repeat,resultOpen(),performance.now())){
+    const code=e.code&&e.code!=="Unidentified"?e.code:e.key===" "?"Space":e.key;
+    if(resultGuard.key(code,event==="keydown",e.repeat,resultOpen(),performance.now(),e.target?.id==="panel-title")){
       e.preventDefault();e.stopImmediatePropagation();
     }
   },true);
@@ -230,6 +223,7 @@
     fold();
     modeBadge();
     const l=sim.level;shell.dataset.level=String(l.id);
+    $("#launch-countdown").dataset.campus=String(!!l.campus);
     $("#duel").hidden=!!watch||l.id<5;
     $("#duel").title=l.id===7?"30 秒奶龍氣球練習":"光球對戰";
     $("#duel span").textContent=l.id===7?"光球練習":"光球對戰";
@@ -356,7 +350,8 @@
     closePanel(false);stopCoach();offered.clear();
     previewId=id;sim=createMission(id);sim.quizEnabled=library.settings.enabled;
     sim.beginCountdown();attempt=new EchoRecords.Attempt(sim);receipt=null;dispatch();
-    presentMission(0,lens||(sim.level.car||view.game.level.car?savedCamera():view.mode));
+    const previous=view.game.level;
+    presentMission(0,lens||(sim.level.campus||previous.campus||sim.level.car||previous.car?savedCamera():view.mode));
     writeHash();saveProgress(id);hud(true);
     $("#stage").focus?.({preventScroll:true});
     $("#launch-mouse").hidden=false;
@@ -653,7 +648,7 @@
   function chooseCamera(mode){
     forgetAim();view.setCamera(mode);cameraButtonsState();syncMouse();paintCursor();
     if(watch){parked.demoMode=view.mode;return;}
-    if(!sim.level.car)try{storage?.setItem(cameraKey,view.mode);}catch{}
+    if(!sim.level.car)try{storage?.setItem(EchoInput.cameraKey(sim.level),view.mode);}catch{}
   }
   function centerCamera(){
     if(!sim.level.car||port||modal.open)return;
@@ -722,6 +717,7 @@
     if(pausingPanels.has(mode)){resumeStatus=sim.status;if(sim.status==="playing"||sim.status==="rewinding")sim.status="paused";}
     $("#panel-kicker").textContent=info[0];$("#panel-title").textContent=info[1];
     const b=$("#panel-body"),a=$("#panel-actions");b.replaceChildren();a.replaceChildren();b.scrollTop=0;
+    if(mode==="guide")b.tabIndex=0;else b.removeAttribute("tabindex");
     $("#record-nav").replaceChildren();
     const para=s=>{const p=document.createElement("p");p.textContent=s;b.append(p);};
     $("#close-panel").hidden=["caught","won","quiz","replay","review"].includes(mode);
@@ -813,7 +809,9 @@
       if(level===1)para("站在貨櫃上等待分身時，看到「加速等待」就可按住它或按住 T，以四倍速度等候。鬆開即可恢復。");
       if(level!==7)para("已有分身時，打開「暫停」再展開「管理分身」，選擇要重錄的分身。儲存新錄影前，仍可在暫停選單還原舊分身。");
       para("首頁選擇 PolyU，再從書本圖示選科目、加自訂題或查看錯題。首次倒帶及通關各需答對一題。答題時遊戲暫停，答錯可看解析，再答一題。答對後按「繼續」完成驗證。");
-      const steps=element("ol","guide-list");for(const step of (sim.status==="ready"?levels[previewId-1]:sim.level).guide)steps.append(element("li",null,step));b.append(steps);
+      const steps=element("ol","guide-list");
+      for(const step of levels[level-1].guide)steps.append(element("li",null,step));
+      if(levels[level-1].campus)b.prepend(steps);else b.append(steps);
       para(EchoRecordsUI.target(sim.status==="ready"?previewId:sim.level.id));
       para("黃色屏障升起後，擊退全部守衛才能離開。區內任何位置都可以擊退守衛。清場後若需回到機關，按 E 或點「返回機關」。");
       para("探索時按 R 倒帶，最多保留兩個分身。時間耗盡會暫停，讓你選擇重試或儲存。封鎖期間只有確認重試後才會重置本輪守衛，原有分身會保留。");
@@ -847,8 +845,7 @@
         sim.lockStart!=null?"留在貨櫃綠圈，金庫門打開後再出發。"+(sim.lockStart>EchoSim.LOCK_BY?
           EchoSim.lateCrane(sim.craneStart)?"吊車到站較晚，可以先重錄 A。":"可重錄 B，爭取在時間軸 00:47 前接通。":
           "重試會保留兩個分身。"):"避開橙色扇形，接通 B 後立即倒帶。重試會保留分身。"));
-      const retry=btn("重試本輪",()=>perform("retry"));
-      retry.autofocus=true;a.append(retry);
+      a.append(btn("重試本輪",()=>perform("retry")));
       const practice=lost?(sim.shots.some(ball=>ball.applied)?3:2):4;
       if(lost||failures.get(sim.level.id)>=2)a.append(btn(["","","練習瞄準","練習反彈","練習倒帶"][practice],()=>startAcademy(practice,sim.level.id)));
       if(replayHistory.lastFailure)a.append(btn("回看最後 5 秒",()=>dialog("replay")));
@@ -873,10 +870,24 @@
       a.append(btn("返回首頁",()=>returnToMap(next?.id??sim.level.id)));
       a.append(btn("查看排名",()=>openRecords("ranks")),btn("重玩本關",restart));
     }
+    if((mode==="caught"||mode==="review")&&EchoLoopUI.canRetryHub(sim)){
+      const quick=btn("重試並快轉到 C",()=>{
+        closePanel(false);EchoLoopUI.retryHub(attempt);replayHistory.capture(sim);
+        last=performance.now();accumulator=0;hud(true);$("#stage").focus({preventScroll:true});
+      });
+      a.prepend(quick);
+      para("快轉會保留兩個分身，路程和等待照常計時。");
+    }
     if(mode==="pause"||mode==="caught")a.append(btn("返回首頁",goHome));
+    // Place focus on the result itself. Space can only activate a button
+    // after a deliberate focus change, even after the debounce has elapsed.
+    const title=$("#panel-title");
+    title.tabIndex=-1;
+    title.toggleAttribute("autofocus",mode==="caught"||mode==="review"&&sim.review.timeout);
+    if(title.hasAttribute("autofocus"))a.querySelector("[autofocus]")?.removeAttribute("autofocus");
     if(guardedPanels.has(mode))resultGuard.open(performance.now());
     modal.show(pausingPanels.has(mode),pausingPanels.has(mode)||mode==="replay"||mode==="review"&&!sim.review.timeout);
-    if(resultOpen())(a.querySelector("[autofocus]")||a.querySelector("button"))?.focus({preventScroll:true});
+    if(resultOpen())(panel.querySelector("[autofocus]")||a.querySelector("button"))?.focus({preventScroll:true});
     if(mode==="demo")$("#demo-password").focus();hud(true);
   }
   function openRecords(section){
@@ -888,7 +899,8 @@
   function movement(){
     const x=(keys.has("KeyD")||keys.has("ArrowRight")?1:0)-(keys.has("KeyA")||keys.has("ArrowLeft")?1:0)+stick.x;
     const y=(keys.has("KeyS")||keys.has("ArrowDown")?1:0)-(keys.has("KeyW")||keys.has("ArrowUp")?1:0)+stick.y;
-    return view.keyboardVector(x,y);
+    const vector=view.keyboardVector(x,y);
+    return sim.level.campus?sim.bridgeInput(vector):vector;
   }
   function useSkill(key){
     if(!sim.yard||watch||port||modal.open||sim.status!=="playing")return;
@@ -1105,10 +1117,10 @@
     if(!playing||watch||modal.open||performance.now()>=captionUntil)$("#fh-caption").hidden=true;
     const on=playing&&!watch&&!modal.open&&!port&&!duel&&!sim.yard.running;
     const first=on&&sim.level.id===1;
-    const hint=first?EchoLoopUI.guide(sim,touchMode):on?EchoLoopUI.approach(sim,touchMode):null;
+    const hint=first?EchoLoopUI.guide(sim,touchMode):on?EchoLoopUI.approach(sim,touchMode,view.perspective):null;
     $("#early-fight").hidden=!(on&&sim.canEngage);
     cue.dataset.guided=String(!!hint);plan.hidden=!first;$("#objectives").hidden=first;
-    speedButton.hidden=!first||!sim.waitSteps;
+    speedButton.hidden=!on||!sim.waitSteps;
     if(speedButton.hidden)holdingWait=false;
     speedButton.classList.toggle("running",!speedButton.hidden&&(keys.has("KeyT")||holdingWait));
     if(!hint){cue.dataset.tone="";$("#fh-lift").hidden=true;return;}

@@ -127,6 +127,7 @@
       return {root,body,torso,head,limbs};
     }
     const team=[makeAgent(0),makeAgent(1),makeAgent(2)];
+    team.forEach((agent,i)=>{agent.root.name=i?"echo-"+i:"operative";});
     function pose(agent,p,time,held,spawn,level=7,grips=null){
       const start=spawn&&p.x===spawn.x&&p.z===spawn.z;
       const angle=start?Math.PI-FollowCamera.heading(level):p.angle;
@@ -233,7 +234,12 @@
       for(let i=1;i<team.length;i++){
         const tape=game.tapes?.[i-1],agent=team[i];
         const echo=relay?.[i],p=echo?.player||(tape&&EchoSim.readTape(tape,game.time));
-        agent.root.visible=!!p&&(!eye||Math.hypot(p.x-player.x,p.y-player.y,p.z-player.z)>.64);
+        // Draw a shared starting pose once. The actual tapes and pad contacts
+        // stay independent even while the two recordings follow the same path.
+        const gap=q=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z);
+        agent.root.visible=!!p&&(game.level.campus?
+          gap(player)>.76&&(i===1||!team[1].root.visible||gap(team[1].root.position)>.76):
+          !eye||gap(player)>.64);
         if(agent.root.visible)pose(agent,p,Math.min(game.time,tape.duration),!!echo?.held,echo?null:game.frames[0],game.level.id,echo?.grips);
         if(game.level?.car&&agent.root.visible)actionPose(agent,p);
       }

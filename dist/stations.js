@@ -50,6 +50,17 @@
       const y=h-high;
       c.fillStyle=day?["#7d97a9","#517088"][i]:["#25314e","#111f3d"][i];c.fillRect(x,y,width,high);
       c.fillStyle=day?"#abc7d3":"#293361";c.fillRect(x,y,width*.24,high);
+      if(id===11||id===12){
+        // Recessed plant rooms, stepped roofs and antenna masts on the distant blocks.
+        const step=4+rand()*10;
+        c.fillStyle=i?"#111f3d":"#25314e";
+        c.fillRect(x+width*.13,y-step,width*.68,step);
+        if(width>26)c.fillRect(x+width*.29,y-step-4,width*.35,5);
+        if(high>96){
+          c.fillRect(x+width*.42,y-step-18,1.5,18);
+          dot(x+width*.42,y-step-18,"#ffa799",4);
+        }
+      }
       const color=rand()<.55?"#86defa":"#ffbe81";
       for(let u=x+3;u<x+width-3;u+=5)for(let v=y+4;v<h;v+=6){
         if(rand()<.46)continue;

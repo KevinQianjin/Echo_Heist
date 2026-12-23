@@ -3,7 +3,7 @@
   "use strict";
   const {clamp}=EchoSim;
   const T=THREE;
-  const bearings=[0,-.13,.90,.89,1.02,.84,1.33,.89,1.43,1.44,1.48,1.47,1.45];
+  const bearings=[0,-.13,.90,.89,1.02,.84,1.33,.89,1.28,1.44,1.43,1.47,1.45];
   const portrait=[0,-.58,.46,.36,1.06,.39,.74,.46,1.22,1.22,1.22,1.22,1.22];
   const home=.89,chaseTilt=.185;
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -410,7 +410,7 @@
           }else if(target&&Math.hypot(target.x-p.x,target.z-p.z)>.4)this.yaw=Math.atan2(target.x-p.x,p.z-target.z);
           else this.yaw=Math.PI-p.angle;
         }
-        if(!this.first&&!this.depot)this.tilt=.218;
+        if(!this.first&&!this.depot)this.tilt=game.level.campus?.163:.218;
         this.anchor.set(p.x,p.y+(this.depot?1.18:1.33),p.z);
       }
       const dt=snap?0:clamp(clock-this.clock,0,.15);
@@ -419,7 +419,7 @@
         const run=p.walking&&!this.reduced&&!game.yard.running&&(!this.depot||game.sprint||game.boost);
         this.pace+=((run?1:0)-this.pace)*(1-Math.exp(-dt*8));
         this.bob=this.pace*.019*Math.sin(12.5*clock);
-        const base=this.first?(this.narrow?85:68):(this.narrow?67:56);
+        const base=this.first?(this.narrow?85:68):this.narrow?67:game.level.campus?62:56;
         const goal=this.narrow&&game.yard.running?(this.first?102:81):base+this.pace*3.2;
         if(Math.abs(goal-camera.fov)>.005){
           camera.fov+=snap?goal-camera.fov:(goal-camera.fov)*(1-Math.exp(-dt*7.5));
@@ -476,7 +476,7 @@
       const required=this.avoid(game,dx,dz);
       this.clearance=Math.max(required,this.clearance-dt*1.24);
       const boom=this.centered?clamp(.22+(this.tilt-.22)*.32,.08,.56):this.tilt;
-      const angle=Math.max(boom+.12*this.liftBlend,this.clearance||-.15),radius=(this.narrow?5.1:4.46)+.16*this.pace-1.32*this.liftBlend;
+      const angle=Math.max(boom+.12*this.liftBlend,this.clearance||-.15),radius=(game.level.campus?5.34:this.narrow?5.1:4.46)+.16*this.pace-1.32*this.liftBlend;
       // Move the lens over the shoulder without turning the character away from the centre ray.
       const side=this.centered?(game.yard.running?.84:.64):0;
       this.shoulder+=(side-this.shoulder)*(snap?1:1-Math.exp(-dt*9));

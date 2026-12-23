@@ -25,13 +25,20 @@
       const o=obj(new T.TorusGeometry(r,b,5,arc===tau?36:18,arc),m,x,y,z,parent);
       o.rotation.x=pi/2;return o;
     };
+    const canopy=new T.IcosahedronGeometry(1,1),bark=mat(0x5c4539);
     function tree(x,z,h,parent=fixed){
       const p=group(x,-.4,z,parent);
-      cyl(0,h*.37,0,.096,.22,h*.8,mat(0x5c4539),7,p);
+      p.rotation.y=Math.sin(x*3+z)*1.13;
+      cyl(0,h*.37,0,.078,.16,h*.8,bark,7,p);
       const green=i===3?[0xc46141,0xf39a48,0xaf5242]:i===4?[0x23536a,0x336883,0x4c6884]:[0x27755b,0x5b9652,0x36876d];
-      for(let a=0;a<3;a++){
-        const o=obj(new T.DodecahedronGeometry(1),mat(green[a]),(a-1)*.22*h,(a===1?.98:.79)*h,(a-1)*.08*h,p);
-        o.scale.set(h*.34,h*.35,h*.34);o.rotation.y=x+a;
+      for(let a=0;a<5;a++){
+        const angle=a*2.4,spread=a===4?0:h*(.21+.06*Math.cos(x+a));
+        const dx=spread*Math.cos(angle),dz=spread*Math.sin(angle);
+        const y=h*(a===4?1:.73+.12*Math.sin(z+a*1.3));
+        if(a!==4)beam(0,h*.44,0,dx,y,dz,.072,bark,p);
+        const o=obj(canopy,mat(green[a===4?1:a%3]),dx,y,dz,p);
+        o.scale.set(h*(a===4?.33:.28),h*(.22+.048*Math.sin(x+a)),h*.25);
+        o.rotation.set(.17*Math.sin(a),angle+x,.25*Math.cos(z+a));
       }
     }
     function steps(parent,w,z,n,m){
@@ -472,15 +479,24 @@
     // Traversable floors are generated from the very same rectangles as
     // navigation. Rails only run along the outer edges of the bridges.
     box(2,-.69,0,42,.17,40,sea);
+    const ripples=[],still=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     for(let j=0;j<46;j++){
       const x=12*Math.sin(j*1.902),z=9.53*Math.cos(j*3.994);
-      box(x,-.596,z,.04,.009,.54+.34*Math.sin(j*.4),j%3?mat(0x72989d):mat(0x4c8595));
+      const length=.54+.34*Math.sin(j*.4),drift=!still&&j%3===0;
+      const o=box(x,-.596,z,.04,.009,length,j%3?mat(0x72989d):mat(0x4c8595),drift?live:fixed);
+      if(drift){o.castShadow=false;ripples.push({o,x,length,j});}
     }
     for(const s of [-1,1]){
       for(let j=0;j<6;j++){
         const x=-11+4.2*j,z=(j%2?10.54:9.27)*s;
         box(x,-.58,z,4.2,.95,3.08,grout);
         box(x,-.09,z,4.15,.13,3.04,i===4?steel:jade);
+        if(i===2||i===4){
+          const edge=z-s*1.54;
+          block(x,-.43,edge,4.19,.74,.26,masonry("sandstone"));
+          box(x,-.03,edge,4.2,.11,.44,chalk);
+          for(const offset of [-1.65,0,1.65])cyl(x+offset,-.36,edge-s*.12,.12,.19,.76,steel,8);
+        }
         if(i===2&&s>0){
           cyl(x,1.35,z,.14,.21,2.72,chalk);
           box(x,2.82,z,4.28,.22,2.17,chalk);
@@ -488,11 +504,16 @@
       }
       for(let j=0;j<4;j++){
         const x=-9.18+j*5.58,z=6.84*s;
-        box(x,-.25,z,1.54,.58,1.11,grout);
+        block(x,-.32,z,1.49,.52,1.08,masonry(i===0||i===3?"brick":"sandstone"));
+        box(x,-.036,z,1.55,.112,1.15,stone);
+        cyl(x,.13,z,.14,.22,.26,dark,8);
         cyl(x,1.58,z,.051,.087,3.21,dark,8);cyl(x,3.15,z,.23,.16,.46,sun,8);
         cyl(x,3.45,z,.09,.39,.17,dark,8);
         box(x,2.16,z-s*.48,.048,1.14,.81,mat([0x992d29,0x285e49,0x115188,0x901d3a,0x4542a4][i]));
         box(x,1.71,z-s*.48,.053,.11,.84,light);
+        const banner=label(l.english,x-.026,2.32,z-s*.48,.71,.21,{face:"side",color:"#fff3cf"});
+        banner.rotation.y=-pi/2;
+        box(x-.027,2.06,z-s*.48,.014,.036,.44,brass);
       }
     }
     l.platforms.forEach(([a,b,c,d],zone)=>{
@@ -523,8 +544,9 @@
       for(let u=0;u<14;u++)box(a+(u+.5)*w/14,-.029,z,w/14-.02,.069,d-c-.12,i===1?mat(0x935937):steel);
       for(const edge of [c+.05,d-.05]){
         box(x,.039,edge,w,.084,.084,light);
-        for(const xx of [a+.34,b-.34])box(xx,.24,edge,.084,.52,.084,dark);
-        box(x,.47,edge,w-.6,.064,.065,stone);
+        const inset=i===1?.59:.34;
+        for(const xx of [a+inset,b-inset])box(xx,.24,edge,.084,.52,.084,dark);
+        box(x,.47,edge,w-2*inset+.08,.064,.065,stone);
       }
       for(const s of [-1,1])beam(x-.19,.024,z+.25*s,x+.1,.024,z,.072,cold);
     }
@@ -564,6 +586,14 @@
       if(i===4){
         for(let j=0;j<8;j++){
           const x=-10+j*2.86,z=7.6*s,h=2.35+1.61*Math.cos(j*1.72+s);
+          if((j+(s>0?1:0))%3===0){
+            const plinth=group(x,0,z);
+            plinth.rotation.y=.32*s;
+            for(let layer=0;layer<3;layer++)box(0,layer*.22-.28,0,2.46-layer*.36,.23,1.75-layer*.31,layer===2?steel:grout,plinth);
+            box(0,.19,-s*.59,1.76,.04,.045,cold,plinth);
+            tree(0,0,2.8+.5*Math.sin(j),plinth);
+            continue;
+          }
           const tip=[x+s*.93,h,z-.36*s],a=[x-1.1,-.64,z],b=[x+.77,-.65,z-.87*s];
           face(fixed,j%2?steel:glass,a,b,tip);
           beam(...a,...tip,.058,j%3===0?mat(0xd597ff,true):light);
@@ -602,6 +632,10 @@
       box(.46,0,0,1.16,.044,.079,hot,dial);
     }
     return {animate(g,t){
+      for(const {o,x,length,j} of ripples){
+        o.position.x=x+.19*Math.sin(t*.76+j);
+        o.scale.z=length*(1+.35*Math.sin(t*1.13+j));
+      }
       const open=g.gateOpen[0],next=g.goal();
       grille.position.y=-2.74*open;grille.visible=open<.99;
       for(const led of signals)led.material=g.latched?cold:hot;
