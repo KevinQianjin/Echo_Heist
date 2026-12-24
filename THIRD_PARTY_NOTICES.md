@@ -20,7 +20,13 @@ Echo Heist 的[程式碼授權](LICENSE)適用於 CHEN Qianjin 的原創程式�
 
 遊戲中的校名縮寫章為非官方服裝裝飾。學校名稱與相關標誌的權利歸各校所有，遊戲未獲校方背書。玩家自選圖章只在本機處理，請選用有權使用的圖片。
 
-[六款圖章](dist/assets/patches.webp)、[山景](dist/assets/ridges.webp)、[五校遠景](dist/assets/vistas.webp)、[建材](dist/assets/masonry.webp)、[植被](dist/assets/botany.webp)與[枝葉](dist/assets/branches.webp)使用生成式影像製作。校園建築與植被用於遊戲場景，未經實地測繪。白鯨泡泡槍依據為本遊戲製作的概念圖，以 [Three.js 程式化建模](dist/beluga.js)實作。
+[六款圖章](dist/assets/patches.webp)、[山景](dist/assets/ridges.webp)、[建材](dist/assets/masonry.webp)、[植被](dist/assets/botany.webp)與[枝葉](dist/assets/branches.webp)使用生成式影像製作。校園建築與植被用於遊戲場景，未經實地測繪。白鯨泡泡槍依據為本遊戲製作的概念圖，以 [Three.js 程式化建模](dist/beluga.js)實作。
+
+### 校園天際線與地形
+
+- [環境雲景](dist/assets/clouds.webp)取自 Poly Haven 的 [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)，原作 Greg Zaal，天空處理 Jarod Guest，依 [CC0](https://polyhaven.com/license) 提供。遊戲使用頂部半球，縮放為 6144 × 1536，並按時段調色。雲景屬美術素材，並非香港現場攝影。
+- [山脊明暗與距離資料](dist/assets/relief.webp)取材自 [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) 的香港區域。Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data courtesy of the U.S. National Oceanic and Atmospheric Administration. [資料來源及署名](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。
+- 開發者可將 [Terrarium](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/3347/1787.png) 第 12 級瓦片按 `X-Y.png` 存入本機資料夾，X 範圍 3344–3350，Y 範圍 1784–1790。安裝 `@napi-rs/canvas@1.2.1` 後執行 `node tools/bake_relief.mjs 資料夾 dist/assets/relief.webp` 即可重建。山線方向、高度比例、海岬和建築位置均經遊戲構圖調整。
 
 ## 程式庫及字型
 

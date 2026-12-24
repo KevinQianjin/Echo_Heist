@@ -29,8 +29,8 @@ licenses = "\n".join(path.read_text() for path in (
 blocks = ['<script type="text/plain" id="licenses">' + licenses + "</script>"]
 for path in scripts:
     code = (dist / path).read_text()
-    if path in ("wardrobe.js","hillside.js","campus-detail.js"):
-        code = re.sub(r'"(assets/(?:patches|ridges|vistas|botany|masonry|branches)\.webp)"', lambda m: '"' + data_uri(m[1], "image/webp") + '"', code)
+    if path in ("wardrobe.js","hillside.js","vista.js","campus-detail.js"):
+        code = re.sub(r'"(assets/(?:patches|ridges|clouds|relief|botany|masonry|branches)\.webp)"', lambda m: '"' + data_uri(m[1], "image/webp") + '"', code)
     if path in ("dispatch.js", "game.js"):
         code = re.sub(r'"(assets/(?:station-\d+|campus-\d+-\d+|landmark-\d+|trailer-hero|trailer-poster)\.webp)"', lambda m: '"' + data_uri(m[1], "image/webp") + '"', code)
     if path in ("audio.js", "academy.js"):

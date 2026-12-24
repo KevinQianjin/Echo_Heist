@@ -136,8 +136,9 @@
       }};
     }
     if(level.campus){
+      const campus=buildCampus(kit);
       globalThis.EchoHills?.surround(kit);
-      return finish(buildCampus(kit));
+      return finish(campus);
     }
     if(level.id>1)return finish(buildFacility(level,kit));
 

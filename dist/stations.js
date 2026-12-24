@@ -18,6 +18,7 @@
     ["#09183c","#203474","#6a78c8","#22294f","#53ddff","CITYUHK"]
   ];
   function horizon(id,lighting=DepotArt.campusLighting(id)){
+    if(lighting&&globalThis.EchoVista?.ready)return EchoVista.bake(id,lighting);
     const [zenith,mid,edge]=lighting?.sky??schemes[id];
     const [,,,floor,light]=schemes[id];
     const w=5120,h=720,c=surface(w,h),rand=seeded(123*id),lights=[];

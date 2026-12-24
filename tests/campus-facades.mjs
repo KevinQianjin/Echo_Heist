@@ -9,12 +9,12 @@ globalThis.document={createElement(){
   return {getContext(){return {
     canvas:this,createLinearGradient:gradient,createRadialGradient:gradient,
     getImageData(x,y,w,h){return {data:new Uint8ClampedArray(w*h*4)};},
-    putImageData(){},fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},fill(){},
+    putImageData(){},drawImage(){},fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},fill(){},
     save(){},restore(){},translate(){},scale(){},setLineDash(){},strokeText(){},stroke(){},arc(){},measureText(){return {width:1};},fillText(){}
   };}};
 }};
 globalThis.matchMedia=()=>({matches:true});
-for(const name of ["simulation","operations","expert","guard-policy","yard","transfer","campus","harbor","hillside",
+for(const name of ["simulation","operations","expert","guard-policy","yard","transfer","campus","harbor","hillside","vista",
   "operative","nailong-mesh","nailong-rig","wardrobe","threads","cast","yard-art","campus-detail","campus-facades","campus-scene","warehouse","port-match","beluga","port-art","relay-art","follow","view"])
   await import("../dist/"+name+".js");
 
@@ -247,4 +247,94 @@ test("the support foot holds its ground, the cloth trails a turn and scrubbing r
     assert.ok(Math.abs(coat.getZ(0)-hem)>.001);
     pose(0,0);assert.ok(foot().distanceTo(start)<1e-6);
   }finally{globalThis.matchMedia=()=>({matches:true})}
+});
+
+test("the five campus districts keep the course clear, with a real mid-distance gallery and coast",()=>{
+  const names=["pok-fu-lam-college","sha-tin-hill-college","bay-terrace","hung-hom-academic-wing","kowloon-tong-labs"];
+  for(let i=0;i<5;i++){
+    const game=EchoCampaign.createMission(i+8),{fixed}=buildWarehouse(game.level);
+    const district=fixed.getObjectByName("campus-surroundings");
+    const wings=district.children.filter(o=>o.name===names[i]);
+    assert.ok(wings.length>=5);
+    for(const o of [...wings,district.getObjectByName("west-gallery")]){
+      const bounds=new T.Box3().setFromObject(o);
+      assert.ok(!bounds.intersectsBox(new T.Box3(new T.Vector3(-12,-4,-7),new T.Vector3(12,15,7))));
+      assert.ok(bounds.max.y-bounds.min.y>4);
+    }
+    const coast=district.getObjectByName("clear-water-headlands");
+    assert.equal(Boolean(coast),i===2);
+    if(coast){
+      assert.ok(coast.getObjectByName("harbour-launch"));
+      assert.equal(coast.children.filter(o=>o.name==="dinghy").length,4);
+      assert.ok(new T.Box3().setFromObject(coast,true).max.z < -10);
+    }
+  }
+});
+
+test("the campus dome and CPU renderer agree on bearings, pitch and the 360 degree seam",()=>{
+  const width=6144,height=2208,unit=width/(2*Math.PI);
+  const panorama={campus:true,width,height,pixels:new Uint8ClampedArray(width*height*4)};
+  const colors=new Uint32Array(panorama.pixels.buffer);
+  for(let j=0;j<colors.length;j++)colors[j]=j;
+  const dome=EchoVista.dome(panorama);
+  const {position,uv}=dome.geometry.attributes;
+  for(let i=0;i<position.count;i+=19){
+    const v=new T.Vector3().fromBufferAttribute(position,i).normalize();
+    if(Math.abs(v.y)>.99)continue;
+    const angle=Math.atan2(v.x,-v.z);
+    assert.ok(Math.cos(uv.getX(i)*2*Math.PI-angle)>.99999);
+    assert.ok(Math.abs(uv.getY(i)*height-(1536-Math.asin(v.y)*unit))<.001);
+  }
+  const weather=Object.create(HarborWeather.prototype);
+  const w=155,h=79;
+  weather.dome=dome;weather.w=w;weather.panorama=panorama;
+  weather.back={canvas:{width:w,height:h},putImageData(){},
+    createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)})};
+  function project(yaw,pitch){
+    EchoVista.project(weather,yaw,pitch,w/2,h/2,88);
+    return new Uint32Array(weather.skyPixels.data.buffer).slice();
+  }
+  for(const pitch of [-.51,0,.397]){
+    assert.deepEqual(project(-Math.PI,pitch),project(Math.PI,pitch));
+    for(const yaw of [-1.5,-.003,0,.002,1.5,3.14]){
+      const frame=project(yaw,pitch);
+      for(const [x,y] of [[77,39],[0,0],[124,69],[35,72]]){
+        const u=(x-77)/88,v=(39-y)/88,z=Math.cos(pitch)+v*Math.sin(pitch);
+        const column=(yaw+Math.atan2(u,z))*unit;
+        const row=1536-Math.atan2(v*Math.cos(pitch)-Math.sin(pitch),Math.hypot(u,z))*unit;
+        const pixel=frame[y*w+x];
+        assert.ok(Math.abs(Math.floor(pixel/width)-row)<4);
+        assert.ok(Math.cos((pixel%width-column)/unit)>.99998);
+      }
+    }
+  }
+  const parent=new T.Scene();parent.add(dome);weather.dispose();
+  assert.equal(parent.children.length,0);
+});
+
+test("the bay swaps from map to horizon without losing animated water or reduced motion",()=>{
+  const g=EchoCampaign.createMission(10);
+  const before=[EchoVista.clouds,EchoVista.relief],previous=globalThis.matchMedia;
+  try{
+    EchoVista.clouds=EchoVista.relief={width:6144};
+    globalThis.matchMedia=()=>({matches:false});
+    const model=buildWarehouse(g.level);
+    const glints=model.live.getObjectByName("bay-ripples"),plane=model.live.getObjectByName("clear-water-bay");
+    const cam=new T.PerspectiveCamera();
+    model.animate(g,1,cam);
+    assert.ok(!plane.visible&&glints.visible);
+    const first=glints.geometry.attributes.position.array.slice();
+    model.animate(g,2,cam);
+    assert.notDeepEqual(first,glints.geometry.attributes.position.array);
+    model.animate(g,2,new T.OrthographicCamera());
+    assert.ok(plane.visible&&!glints.visible);
+    EchoVista.clouds=null;
+    model.animate(g,3,cam);
+    assert.ok(plane.visible&&!glints.visible);
+    globalThis.matchMedia=()=>({matches:true});
+    assert.equal(buildWarehouse(g.level).live.getObjectByName("bay-ripples"),undefined);
+  }finally{
+    [EchoVista.clouds,EchoVista.relief]=before;
+    globalThis.matchMedia=previous;
+  }
 });

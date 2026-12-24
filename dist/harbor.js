@@ -16,7 +16,8 @@
   function campusLighting(id,hour){
     if(id<8||id>12)return null;
     const time=[6,12,18,21].includes(hour)?hour:[18,6,12,18,21][id-8];
-    return {time,...periods[time]};
+    const haze={6:0xc19f9b,12:0x9ac6d9,18:0xb27a80,21:0x38476e}[time];
+    return {time,haze,...periods[time]};
   }
   function seeded(seed){
     return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -137,6 +138,12 @@
       if(cached?.key!==key)cached={key,...(id===6?{panorama:skyline(),water:sea()}:EchoStations.horizon(id,lighting))};
       this.panorama=cached.panorama;this.water=cached.water;this.lastSky=null;
     }
+    dispose(){
+      if(!this.dome)return;
+      this.dome.removeFromParent();
+      this.dome.geometry.dispose();this.dome.material.map.dispose();this.dome.material.dispose();
+      this.dome=null;
+    }
     reflectionMap(){
       const {panorama,water}=this;
       // The visor, painted steel and puddles sample the same docks as the horizon.
@@ -144,7 +151,8 @@
       const unit=panorama.width/(2*Math.PI);
       for(let y=0;y<h/2;y++){
         const altitude=(.5-y/h)*Math.PI;
-        const row=Math.max(0,Math.floor(panorama.height-1-Math.tan(altitude)*unit));
+        const row=panorama.campus?Math.max(0,Math.floor(panorama.skyRows-1-altitude*unit)):
+          Math.max(0,Math.floor(panorama.height-1-Math.tan(altitude)*unit));
         for(let x=0;x<w;x++){
           const col=Math.floor(((x/w+.75)%1)*panorama.width);
           const source=(row*panorama.width+col)*4,k=(y*w+x)*4;
@@ -176,6 +184,7 @@
       }
       const {panorama,water}=this;
       const {camera}=view,{w,h}=this,c=this.back;
+      if(this.dome)this.dome.visible=!!camera.isPerspectiveCamera;
       if(!camera.isPerspectiveCamera){
         if(this.lastSky==="plan")return;
         this.lastSky="plan";c.drawImage(water,0,0,w,h);
@@ -183,16 +192,28 @@
         light.addColorStop(0,"#07111cef");light.addColorStop(.31,"#0b1b2780");light.addColorStop(1,"#0b1c2966");
         c.fillStyle=light;c.fillRect(0,0,w,h);return;
       }
+      if(panorama.campus&&view.gpu?.capabilities.isWebGL2&&view.gpu.capabilities.maxTextureSize>=panorama.width){
+        if(!this.dome){
+          this.dome=EchoVista.dome(panorama);view.scene.add(this.dome);
+        }
+        this.dome.position.copy(camera.position);
+        this.lastSky="dome";return;
+      }
       const {yaw,centerX,centerY}=view.arena?{
         yaw:Math.atan2(-camera.matrixWorld.elements[8],camera.matrixWorld.elements[10]),centerX:w/2,centerY:h/2
       }:view.follow,eye=camera.position;
       const pitch=Math.asin(camera.matrixWorld.elements[9]);
-      const key=[yaw,pitch,eye.y/15,camera.fov].map(x=>x.toFixed(3)).join("/");
+      const heading=panorama.campus?Math.atan2(-camera.matrixWorld.elements[8],camera.matrixWorld.elements[10]):yaw;
+      const key=[heading,pitch,panorama.campus?0:eye.y/15,camera.fov,centerX,centerY].map(x=>x.toFixed(4)).join("/");
       const fresh=key!==this.lastSky;
       const drift=this.reduced||this.id===4?0:Math.floor(time*12);
       if(!fresh&&drift===this.lastDrift)return;
       this.lastDrift=drift;this.lastSky=key;
       const f=camera.projectionMatrix.elements[5]*h/2;
+      if(panorama.campus){
+        if(fresh)EchoVista.project(this,heading,pitch,centerX,centerY,f);
+        return;
+      }
       const horizon=centerY-f*Math.tan(pitch)+f*eye.y/95;
       const unit=panorama.width/(Math.PI*2);
       // Sample the panorama in camera space. The two-dimensional horizon moves with the lens,

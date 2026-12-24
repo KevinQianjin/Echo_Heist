@@ -92,6 +92,7 @@
         rim.color.setHex(lighting?.rim??0x8bc8dd);
         warm.intensity=lighting?lighting.lamps*23:15;
       }
+      this.weather?.dispose();
       this.weather=new HarborWeather(harbor,rain,this.game.level.id,lighting);
 
       this.scene.environment?.dispose();
@@ -120,7 +121,8 @@
       const yaw=this.perspective?this.follow.travelYaw:null;
       this.mode=mode;
       this.camera=this.perspective?this.follow.camera:this.overview;
-      this.scene.fog=this.perspective?new T.FogExp2(0x284759,.016):null;
+      const haze=this.fixed?.userData.lighting?.haze;
+      this.scene.fog=this.perspective?new T.FogExp2(haze??0x284759,haze?.012:.016):null;
       this.stage.dataset.camera=this.mode;
       this.follow.reset(mode==="first",yaw);
       if(this.perspective){

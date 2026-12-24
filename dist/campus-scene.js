@@ -38,7 +38,7 @@
     for(let j=0;j<(bay?2500:1300);j++){
       base.fillStyle=rng()>.55?"#fff4d723":"#0c263823";
       const x=rng()*W,z=rng()*H;
-      base.fillRect(x,z,bay?rng()*16+1:1,rng()*(bay?1:W*.012)+.4);
+      base.fillRect(x,z,bay?rng()*6+1:1,rng()*(bay?.53:W*.012)+.4);
     }
     const map=new T.CanvasTexture(ctx.canvas);
     map.colorSpace=T.SRGBColorSpace;
@@ -47,8 +47,40 @@
     mesh.name=lake?"campus-lake":bay?"clear-water-bay":"courtyard-pool";
     mesh.rotation.x=-pi/2;mesh.castShadow=mesh.receiveShadow=false;
     const sparkles=Array.from({length:compact?64:146},()=>[rng(),rng(),rng()]);
+    // Glints on the perspective water are world-space triangles. Docks and
+    // boats occlude them normally. One buffer covers the entire near bay.
+    let glints,vertices;
+    if(bay&&!still){
+      const geo=new T.BufferGeometry();
+      vertices=new T.BufferAttribute(new Float32Array(sparkles.length*9),3);
+      vertices.setUsage(T.DynamicDrawUsage);geo.setAttribute("position",vertices);
+      geo.setAttribute("normal",new T.Float32BufferAttribute(Array.from({length:vertices.count*3},(_,i)=>i%3===1?1:0),3));
+      const light=new T.MeshBasicMaterial({color:time===18?0xffda9d:0xc5efff,transparent:true,
+        opacity:time===21?.23:.6,side:T.DoubleSide,depthWrite:false});
+      glints=obj(geo,light,0,y+.016,0,live);
+      glints.name="bay-ripples";glints.frustumCulled=glints.castShadow=glints.receiveShadow=false;
+    }
     let previous="",last=-Infinity;
     function update(camera,t){
+      if(bay){
+        // The perspective backdrop continues the reflected sea below the
+        // geometric horizon. Keep the bounded map plane for plan/asset fallback.
+        mesh.visible=!(camera?.isPerspectiveCamera&&globalThis.EchoVista?.ready);
+        if(glints)glints.visible=!mesh.visible;
+        if(!mesh.visible){
+          if(vertices){
+            for(const [j,[u,v,a]] of sparkles.entries()){
+              const f=Math.max(0,Math.sin(u*36+v*49+t*(1.48+a)));
+              const px=(u-.5)*68+.14*f,pz=-13-31*v,dx=f*f*(.12+a*.33);
+              vertices.setXYZ(3*j,px-dx,0,pz);
+              vertices.setXYZ(3*j+1,px+dx,0,pz+.013);
+              vertices.setXYZ(3*j+2,px,0,pz+.1*f);
+            }
+            vertices.needsUpdate=true;
+          }
+          return;
+        }
+      }
       const eye=camera?.position??new T.Vector3(-10,3,0);
       const phase=still?0:Math.floor(t*(compact?5:10));
       const key=[phase,eye.x.toFixed(1),eye.y.toFixed(1),eye.z.toFixed(1),!!camera?.isOrthographicCamera].join("/");
@@ -130,7 +162,6 @@
       const o=obj(new T.TorusGeometry(r,b,5,arc===tau?36:18,arc),m,x,y,z,parent);
       o.rotation.x=pi/2;return o;
     };
-    const outcrop=new T.IcosahedronGeometry(1,1);
     function tree(x,z,h,parent=fixed){
       if(parent===fixed)trees.push([x,z,h]);
       detail.tree(parent,x,-.4,z,h);
@@ -734,24 +765,8 @@
         block(15.26,-.161,-1.7+s*7.34,8.23,.257,.98,limestone);
         hedge(15.26,-.028,-1.7+s*7.34,7.96,true);
       }
-      for(let j=0;j<33;j++){
-        const x=-23.45+j*1.48,dx=Math.max(0,x-8.75);
-        const rock=obj(outcrop,mat(j%3?0x536a70:0x43515b),x,-3.18,-11.6-Math.min(6.28,dx*1.5));
-        rock.scale.set(1.18,.48+.32*Math.sin(j*1.5),.95);rock.rotation.y=j*2.48;
-      }
       for(const z of [-15.42,-13.79,-12.29]){
         tree(11.62,z,1.82+Math.sin(z)*.38);
-      }
-      for(let j=-4;j<=4;j++){
-        const x=j*12.8,z=-48+9.66*Math.cos(j*4);
-        const hill=obj(outcrop,mat(j%2?0x487e77:0x3c6468),x,-4.55,z);
-        hill.scale.set(13,4.9+1.75*Math.cos(j),7);
-      }
-      for(let j=0;j<4;j++){
-        const x=-19+j*12.9,z=-24-3.3*Math.cos(j*3);
-        box(x,-3.2,z,1.62,.32,.55,steel);
-        beam(x,-3.21,z,x,-1.33,z,.041,chalk);
-        face(fixed,j%2?stone:chalk,[x,-1.31,z],[x,-2.9,z],[x+.84,-2.9,z]);
       }
     }else{
       box(3,-1.73,0,66,1.12,55,soil);

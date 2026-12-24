@@ -112,6 +112,9 @@
         const light=this.sun,tint=!m.isMeshBasicMaterial&&this.fixed.userData.lighting?.tint;
         const v=p.array,lightColor=m.color.getHex();
         const cr=((lightColor>>16)&255)*(tint?tint[0]:1),cg=((lightColor>>8)&255)*(tint?tint[1]:1),cb=(lightColor&255)*(tint?tint[2]:1);
+        const haze=this.fixed.userData.lighting?.haze;
+        const color=haze??0x284759,red=color>>16,green=(color>>8)&255,blue=color&255;
+        const density=haze?.000125:.00026;
         const perspective=this.near>0;
         const needed=p.count+2;
         if(!this.weights||this.weights.length<needed){
@@ -225,8 +228,8 @@
                   shadow=((lz>sm[si]?1-fx:0)+(lz>sm[si+1]?fx:0))*(1-fy)+
                     ((lz>sm[si+sh.size]?1-fx:0)+(lz>sm[si+sh.size+1]?fx:0))*fy;}
               }
-              const fog=perspective?min(.89,divisor*divisor*.00026):0;
-              const rr=(R*lit+spec)*(1-.43*shadow)*(1-fog)+40*fog,gg=(G*lit+spec)*(1-.36*shadow)*(1-fog)+71*fog,bb=(B*lit+spec)*(1-.29*shadow)*(1-fog)+89*fog;
+              const fog=perspective?min(.89,divisor*divisor*density):0;
+              const rr=(R*lit+spec)*(1-.43*shadow)*(1-fog)+red*fog,gg=(G*lit+spec)*(1-.36*shadow)*(1-fog)+green*fog,bb=(B*lit+spec)*(1-.29*shadow)*(1-fog)+blue*fog;
               const q=di*4;
               if(opacity<1){
                 if(m.blending===T.AdditiveBlending&&pix[q+3]){
