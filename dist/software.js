@@ -82,6 +82,9 @@
   class SoftwareView {
     constructor(canvas,fixed,live){
       this.canvas=canvas;this.ctx=canvas.getContext("2d",{alpha:true});this.fixed=fixed;this.live=live;
+      // Keep the static buildings in the depth cache. Moving vehicles and
+      // machinery remain live and depth-test against the cached street.
+      this.street=live.getObjectByName("district-set");
       this.frustum=new T.Frustum();this.pv=new T.Matrix4();this.mvp=new T.Matrix4();this.nm=new T.Matrix3();this.normal=new T.Vector3();
       this.shadow=makeShadowMap(fixed);this.lightMatrix=new T.Matrix4();
       this.sun=fixed.userData.lighting?new T.Vector3().fromArray(fixed.userData.lighting.from).normalize():light;
@@ -91,7 +94,7 @@
     resize(w,h,follow=false){
       this.sourceWidth=w;this.sourceHeight=h;this.follow=follow;this.pendingResize=false;
       this.samples=0;this.elapsed=0;
-      const cap=this.stepDown?528:768;
+      const cap=this.street?(this.crisp?1536:this.stepDown?800:1080):(this.stepDown?528:768);
       const ratio=follow?min(devicePixelRatio||1,1.25,cap/w,cap*.665/h):min(devicePixelRatio||1,1.25,1370/w,870/h);
       this.w=this.canvas.width=max(1,Math.round(w*ratio));this.h=this.canvas.height=max(1,Math.round(h*ratio));
       this.img=this.ctx.createImageData(this.w,this.h);this.depth=new Float32Array(this.w*this.h);
@@ -286,18 +289,33 @@
       this.pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       this.frustum.setFromProjectionMatrix(this.pv);
       this.near=camera.isPerspectiveCamera?camera.near:0;
-      const changed=!this.cached||!this.previousView.equals(this.pv);
+      const street=this.street;
+      const visible=!!street?.parent.visible;
+      const moved=!this.previousView.equals(this.pv);
+      if(street&&this.follow){
+        this.stillFrames=moved?0:(this.stillFrames||0)+1;
+        const refine=this.stillFrames>=7;
+        if(!!this.crisp!==refine){
+          this.crisp=refine;
+          this.resize(this.sourceWidth,this.sourceHeight,true);
+        }
+      }
+      const changed=!this.cached||moved||this.streetVisible!==visible;
+      this.streetVisible=visible;
       if(changed){
         this.previousView.copy(this.pv);
         this.foreground=[];this.img.data.fill(0);this.depth.fill(Infinity);this.scan(this.fixed);
+        if(visible)this.scan(street);
         this.cached??=new Uint8ClampedArray(this.img.data.length);
         this.cachedZ??=new Float32Array(this.depth.length);
         this.cached.set(this.img.data);this.cachedZ.set(this.depth);
       }else{this.img.data.set(this.cached);this.depth.set(this.cachedZ);}
+      if(street)street.visible=false;
       this.scan(this.live);
+      if(street)street.visible=true;
       for(const o of this.foreground)this.scan(o);
       this.ctx.putImageData(this.img,0,0);
-      if(adaptive&&changed){
+      if(adaptive&&changed&&!this.crisp){
         this.elapsed+=performance.now()-start;
         if(++this.samples>=14){
           // Cut the moving CPU scene budget only after repeated slow frames.

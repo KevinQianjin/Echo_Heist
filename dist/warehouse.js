@@ -49,7 +49,7 @@
       if(bg){c.fillStyle=bg;c.fillRect(0,0,512,128);}
       c.fillStyle=color;c.textAlign="center";c.textBaseline="middle";c.font=(italic?"italic ":"")+"bold 102px Arial, Noto Sans CJK HK, sans-serif";
       c.save();c.translate(256,66);c.scale(435/Math.max(1,c.measureText(str).width),1);c.fillText(str,0,0);c.restore();
-      const tex=new T.CanvasTexture(can);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=2;
+      const tex=new T.CanvasTexture(can);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
       const m=new T.MeshBasicMaterial({map:tex,transparent:false,alphaTest:.35,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
       const o=obj(flat,m,x,y,z,parent);o.castShadow=false;o.scale.set(w,h,1);
       if(face==="floor")o.rotation.x=-Math.PI/2;else if(face==="side")o.rotation.y=Math.PI/2;
@@ -69,6 +69,11 @@
       const l=Math.hypot(x2-x1,z2-z1),n=Math.ceil(l/1.7);
       for(let i=0;i<=n;i++){const t=i/n,x=x1+(x2-x1)*t,z=z1+(z2-z1)*t;
         box(x,y+.05,z,.19,.10,.19,deep,parent);box(x,y+.42,z,.071,.82,.071,metal,parent);
+        if(level.id<=7){
+          box(x,y+.14,z,.114,.11,.114,trim,parent);
+          box(x,y+.64,z,.081,.056,.081,ivory,parent);
+          for(const d of [-1,1])box(x+d*.067,y+.101,z+d*.064,.034,.031,.034,edge,parent);
+        }
       }
       beam(x1,y+.84,z1,x2,y+.84,z2,.09,metal,parent,true);
       beam(x1,y+.44,z1,x2,y+.44,z2,.048,metal,parent,true);
@@ -101,6 +106,12 @@
       for(const sx of [-1,1])for(const sz of [-1,1]){box(sx*(w/2-.085),h/2,sz*(d/2-.02),.15,h+.06,.15,deep,g);}
       for(const zz of [-.31*d,.32*d]){box(w/2+.046,h*.48,zz,.06,h-.27,.05,ivory,g);box(w/2+.091,h*.35,zz,.06,.08,.23,iron,g);}
       label(tag,-w*.16,h*.64,d/2+.07,w*.29,.36,{parent:g,color:"#f1d7b2"});
+      for(const xx of [-1,1])for(const yy of [.125,h-.125]){
+        box(xx*(w*.5-.122),yy,d*.5+.07,.176,.146,.061,trim,g);
+        box(xx*(w*.5-.122),yy,d*.5+.109,.096,.062,.018,ink,g);
+      }
+      box(w*.27,h*.37,d*.5+.089,.59,.29,.022,ivory,g);
+      label("22G1",w*.27,h*.39,d*.5+.108,.44,.132,{color:"#172733",parent:g});
       return g;
     }
     function pipes(x,y,z,dx,dz,length,n){
@@ -111,7 +122,7 @@
       }
     }
 
-    const lighting=level?.campus?DepotArt.campusLighting(level.id,hour):null;
+    const lighting=level?.campus?DepotArt.campusLighting(level.id,hour):globalThis.DepotArt?.cityLighting?.(level?.id)??null;
     fixed.userData.lighting=lighting;
     const kit={fixed,live,mat,obj,box,cyl,ball,beam,group,plate,rail,label,crate,band,level,avatar,lighting};
     if(globalThis.EchoWardrobe){
@@ -123,9 +134,14 @@
     if(fitting)return fitting.create(kit);
     if(!level)return buildDockCrew(kit).portrait();
     if(level.academy)return EchoRooftop.build(kit);
-    if(level.car)return buildTransferScene(level,kit);
+    if(level.car){
+      const transfer=buildTransferScene(level,kit);
+      DepotMaterials.fittings(kit);
+      return transfer;
+    }
     function finish(model){
       const crew=buildDockCrew(kit),station=level.campus?{lamps:model.lamps,animate(){}}:EchoStations.decorate(kit);
+      if(!level.campus)DepotMaterials.fittings(kit);
       const relay=EchoPort.build(kit,station.lamps),yardDraw=buildYard(kit);
       return {fixed,live,lamps:station.lamps,animate(game,time,camera,first,match,aim,orbit){
         yardDraw(game,camera,false);

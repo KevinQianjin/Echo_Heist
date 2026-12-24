@@ -265,9 +265,10 @@
       const circle=kit.obj(new T.RingGeometry(.385,.424,28),kit.mat(0xc6a6ff,true),0,.05,0,root);
       circle.rotation.x=-Math.PI/2;
     }else{
+      const groundClearance=kit.level?.id===1?.061:kit.level?.id<7?.037:.022;
       for(const [i,opacity] of [.15,.25,.33].entries()){
         const shadow=new T.MeshBasicMaterial({color:0x061326,transparent:true,opacity,depthWrite:false});
-        const shade=kit.obj(new T.CircleGeometry(.49-i*.079,28),shadow,0,.022+i*.002,0,root);
+        const shade=kit.obj(new T.CircleGeometry(.49-i*.079,28),shadow,0,groundClearance+i*.002,0,root);
         shade.scale.y=.64;shade.rotation.x=-Math.PI/2;shade.castShadow=false;
       }
     }

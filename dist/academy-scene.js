@@ -12,17 +12,16 @@
     const grad=c.createLinearGradient(0,0,0,h);
     for(const [y,color] of [[0,"#172342"],[.29,"#74629a"],[.43,"#ee8d7c"],[.52,"#ffd498"],[.53,"#455275"],[.67,"#212e48"],[1,"#0a1222"]])grad.addColorStop(y,color);
     c.fillStyle=grad;c.fillRect(0,0,w,h);
-    const ridges=globalThis.EchoHills?.paint(c,w,680,0,{time:18});
     const sun=2680;
     const glare=c.createRadialGradient(sun,391,24,sun,391,435);
     glare.addColorStop(0,"#ffdf96");glare.addColorStop(1,"#ff884400");
     c.fillStyle=glare;c.fillRect(sun-435,86,870,870);
     c.fillStyle="#fff6cf";c.beginPath();c.arc(sun,391,41,0,tau);c.fill();
-    if(!ridges)for(let i=0;i<510;i++){
+    for(let i=0;i<510;i++){
       c.fillStyle=i%3?"#fff3cd18":"#54436818";
       c.fillRect(rand()*w,300+rand()*290,30+rand()*145,rand()*4);
     }
-    if(!ridges)for(let j=0;j<2;j++){
+    for(let j=0;j<2;j++){
       c.fillStyle=["#866488","#4b4967"][j];c.beginPath();c.moveTo(0,680);
       for(let x=0;x<=w;x+=3)c.lineTo(x,621+j*24+32*Math.sin(x*.012+j)+Math.sin(x*.048)*9-rand()*7);
       c.lineTo(w,680);c.fill();
@@ -189,7 +188,7 @@
   }
   class Renderer{
     constructor(canvas,sky,avatar,soft){
-      this.canvas=canvas;this.sky=sky;this.hasRidges=globalThis.EchoHills?.ready;this.art=panorama();
+      this.canvas=canvas;this.sky=sky;this.art=panorama();
       this.world=buildWarehouse({academy:true},avatar);
       this.camera=new T.PerspectiveCamera(56,1,.07,120);
       if(!soft)try{this.gpu=new T.WebGLRenderer({canvas,antialias:true,alpha:true});}catch{}
@@ -230,7 +229,6 @@
       return {on,px:scr.x,py:scr.y,yaw,point:point(0,0,-12).applyMatrix4(c.matrixWorld)};
     }
     draw(s){
-      if(!this.hasRidges&&globalThis.EchoHills?.ready){this.art=panorama();this.hasRidges=true;}
       const {w,h,camera:c}=this;
       const ctx=this.sky.getContext("2d"),f=h/(2*Math.tan(c.fov*Math.PI/360));
       const width=tau*f,top=h/2-Math.tan(-c.rotation.x)*f-642*width/6144;

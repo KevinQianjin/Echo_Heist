@@ -3,46 +3,6 @@
 (()=>{
   "use strict";
   const T=THREE,{seeded,surface,gradient}=DepotArt;
-  const landscape={
-    art:null,
-    hasCampus(id){return id>=8&&id<=12&&!!globalThis.EchoVista?.ready},
-    get ready(){return (this.art?.naturalWidth??this.art?.width??0)>0},
-    paint,surround
-  };
-  if(typeof Image!=="undefined"){
-    landscape.art=new Image();
-    landscape.art.src="assets/ridges.webp";
-  }
-  // Colour grading is done once per backdrop. Keep the clouds' local contrast
-  // while matching their highlights to the directional light of the scene.
-  function paint(c,w,h,id,lighting){
-    if(lighting||!landscape.ready)return false;
-    const time=lighting?.time??(id===1?12:id===2?18:21);
-    const dx=(id*419)%Math.round(w/2);
-    c.save();c.beginPath();c.rect(0,0,w,h);c.clip();
-    // Overlap the east and west edges on the cylinder, including the wrap at 360°.
-    const span=w/2,fade=164,tile=surface(span+fade,h);
-    tile.drawImage(landscape.art,0,0,span+fade,h);
-    const edge=tile.createLinearGradient(0,0,fade,0);
-    edge.addColorStop(0,"#0000");edge.addColorStop(1,"#000");
-    tile.globalCompositeOperation="destination-in";
-    tile.fillStyle=edge;tile.fillRect(0,0,span+fade,h);
-    for(let x=-dx-span;x<w;x+=span)c.drawImage(tile.canvas,x,0);
-    c.globalCompositeOperation="multiply";
-    const tint={
-      6:["#8d99dc","#ffd5af","#ffd3ad","#927e9a"],
-      12:["#9ad3ff","#b5efff","#d0faff","#b3dedf"],
-      18:["#6f609d","#ff9376","#ffad79","#6e5393"],
-      21:["#0a1641","#293473","#4059a2","#293578"]
-    }[time];
-    gradient(c,0,h,[[0,tint[0]],[.48,tint[1]],[.655,tint[2]],[1,tint[3]]]);
-    c.globalCompositeOperation="screen";
-    const mist={6:"#fd946275",12:"#98f4ff33",18:"#ff563555",21:"#002a6c44"}[time];
-    gradient(c,0,h,[[0,"#00000000"],[.63,mist],[.93,"#16234a12"],[1,"#10193322"]]);
-    c.restore();
-    return true;
-  }
-
   // Narrow projecting window bays, recessed laundry balconies and window A/C
   // boxes are baked into three reusable elevations instead of thousands of quads.
   function facade(kit,style,rand){
@@ -415,5 +375,5 @@
     if(id===10)bay(kit,root,seeded(45132));
     root.traverse(o=>{o.castShadow=o.receiveShadow=false;});
   }
-  globalThis.EchoHills=landscape;
+  globalThis.EchoHills={surround};
 })();

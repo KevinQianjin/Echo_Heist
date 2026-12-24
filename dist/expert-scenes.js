@@ -74,6 +74,14 @@
       const slider=group(x,base,z,live);
       box(0,.70,0,.17,1.39,half*1.92,hull,slider);box(.10,.91,0,.08,.22,half*1.91,trim,slider);
       for(let zz=-half+.23;zz<half;zz+=.34)box(.115,.65,zz,.037,.37,.115,brass,slider);
+      // The approach is from negative X. Recesses and runners travel with the shutter.
+      box(-.101,.74,0,.049,1.02,half*1.76,ink,slider);
+      for(let row=0;row<5;row++)box(-.132,.34+.17*row,0,.058,.119,half*1.67,hull,slider);
+      for(const side of [-1,1]){
+        box(-.14,.70,side*half*.81,.106,1.32,.117,trim,slider);
+        for(const y of [.22,1.18])box(-.19,y,side*half*.81,.049,.099,.13,edge,slider);
+      }
+      box(-.14,1.15,0,.063,.063,half*1.43,accent,slider);
       gates.push({base,slider});
     }
     for(const rect of level.platforms)slab(rect);

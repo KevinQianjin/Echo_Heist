@@ -16,8 +16,8 @@
     if(color)t.colorSpace=T.SRGBColorSpace;
     t.anisotropy=8;t.userData.prefilter=true;return t;
   }
-  function build(k){
-    const index=k.level.id-8,cache=new Map(),tiles=new Map();
+  function build(k,index=k.level.id-8){
+    const cache=new Map(),tiles=new Map();
     const {box,obj,group,beam,fixed,lighting}=k;
     function stone(name,variation=0){
       if(!library.stone)return null;

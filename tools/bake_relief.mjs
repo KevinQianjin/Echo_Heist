@@ -4,7 +4,8 @@
 import {createRequire} from "node:module";
 import {writeFileSync} from "node:fs";
 const {createCanvas,loadImage}=createRequire(import.meta.url)("@napi-rs/canvas");
-const [dir,target]=process.argv.slice(2);
+const [dir,target,set]=process.argv.slice(2);
+const city=set==="city";
 const {sin,cos,atan,asinh,tan,PI,max,min,floor,hypot}=Math;
 const W=6144,H=384,sea=336,F=W/(2*PI),N=256*7,extent=2**20;
 const tiles=createCanvas(N,N).getContext("2d");
@@ -32,7 +33,16 @@ function noise(x,y,k){
 }
 // Camera positions and art-directed north, eye height, relief and nearest sample.
 // Keep low-lying city clutter out of the ridgeline. Towers are rendered separately.
-const sites=[
+// Outdoor city levels 01, 02, 03, 05, 06 and 07. The MTR is enclosed.
+// Use the same angular pixel density as the campus atlas.
+const sites=city?[
+  [22.3348,114.2058,-85,72,1.87,1150],
+  [22.2802,114.1846,53,81,1.65,1400],
+  [22.3196,114.1693,-44,81,2.15,1500],
+  [22.282,114.1577,102,122,1.64,1320],
+  [22.341,114.121,35,89,2.42,1400],
+  [22.2941,114.1688,165,84,2.37,1760]
+]:[
   [22.283,114.137,59,168,1.25,1220],
   [22.419,114.206,4,128,2.31,1670],
   [22.336,114.263,85,81,2.31,1420],
@@ -72,7 +82,7 @@ for(const [school,[lat,lon,rotate,eye,exaggerate,near]] of sites.entries()){
       const haze=min(.96,1-Math.exp(-d/9000));
       for(let y=y0;y<=limit;y++){
         const fine=sample(x,y),crease=noise(x,y+dx*36,16)*.31+noise(x,y,8)*.17+noise(x,y,4)*.26+noise(x,y,2)*.27+fine*.26;
-        const value=max(34,min(249,99+light*96+crease*106));
+        const value=max(34,min(249,99+light*96+crease*(city?64:106)));
         const k=y*W+x;
         shade[k*4]=shade[k*4+1]=shade[k*4+2]=value;
         depth[k]=255*haze;
@@ -80,7 +90,7 @@ for(const [school,[lat,lon,rotate,eye,exaggerate,near]] of sites.entries()){
       limit=y0-1;peak=max(peak,sea-y0);
     }
   }
-  console.log(school+8,"peak height",peak);
+  console.log(city?[1,2,3,5,6,7][school]:school+8,"peak height",peak);
   ctx.putImageData(img,0,H*school*1.5);
   // Depth is a low-frequency field. Two copies of the same scale are unnecessary.
   const d=ctx.createImageData(W/2,H/2);
@@ -91,4 +101,4 @@ for(const [school,[lat,lon,rotate,eye,exaggerate,near]] of sites.entries()){
   }
   ctx.putImageData(d,0,H*school*1.5+H);
 }
-writeFileSync(target,out.toBuffer("image/webp",57));
+writeFileSync(target,out.toBuffer("image/webp",city?46:57));

@@ -1,16 +1,21 @@
-/* A single angular sky, skyline and lower hemisphere for the five campuses.
+/* A single angular sky, skyline and lower hemisphere for Hong Kong streets and campuses.
    The same rays feed the background canvas and the material environment map. */
 (()=>{
   "use strict";
   const {surface,gradient,seeded,glow}=DepotArt;
   const tau=2*Math.PI,W=6144,unit=W/tau,H=W/4,below=672,slab=384,ridge=336;
-  const vista={bake,project,dome,clouds:null,relief:null};
+  const cityIds=[1,2,3,5,6,7];
+  const loaded=img=>(img?.naturalWidth??img?.width)>0;
+  function available(id){
+    return id===4||(loaded(vista.clouds)&&loaded(id<8?vista.districts:vista.relief));
+  }
+  const vista={bake,project,dome,available,clouds:null,relief:null,districts:null};
   if(typeof Image!=="undefined"){
-    for(const [key,path] of [["clouds","assets/clouds.webp"],["relief","assets/relief.webp"]]){
+    for(const [key,path] of [["clouds","assets/clouds.webp"],["relief","assets/relief.webp"],["districts","assets/districts.webp"]]){
       const img=vista[key]=new Image();img.src=path;
     }
   }
-  Object.defineProperty(vista,"ready",{get:()=>[vista.clouds,vista.relief].every(img=>(img?.naturalWidth??img?.width)>0)});
+  Object.defineProperty(vista,"ready",{get:()=>available(10)});
 
   function clouds(c,lighting,sun){
     const {time}=lighting,night=time===21;
@@ -55,7 +60,8 @@
   // rows hold half-resolution radial depth for atmospheric perspective.
   function mountains(c,id,time){
     const s=surface(W,slab*1.5);
-    s.drawImage(vista.relief,0,(id-8)*slab*1.5,W,slab*1.5,0,0,W,slab*1.5);
+    const row=id<8?cityIds.indexOf(id):id-8;
+    s.drawImage(id<8?vista.districts:vista.relief,0,row*slab*1.5,W,slab*1.5,0,0,W,slab*1.5);
     const relief=s.getImageData(0,0,W,slab*1.5).data;
     const plate=c.getImageData(0,H-ridge,W,ridge),pixels=plate.data;
     const [shade,sunlight,mist]={
@@ -98,7 +104,8 @@
       const c2=surface(W,310);
       for(let x=0;x<W;){
         const angle=x/unit;
-        const density=id===11?.88+.12*Math.cos(6*angle):
+        const density=id===6?.37+.19*Math.cos(5*angle):id===1?.44+.16*Math.sin(4*angle):
+          id<8?.89+.1*Math.cos(5*angle):id===11?.88+.12*Math.cos(6*angle):
           id===8?.55-.4*Math.sin(angle):
           id===12?.59+.26*Math.cos(angle*3):id===9?.28-.22*Math.sin(angle):.25-.48*Math.cos(angle);
         const count=3+Math.floor(rand()*6),size=(3+rand()*2.5)*(1+layer*.57);
@@ -139,6 +146,23 @@
 
   function lower(c,id,lighting,sun){
     const {time,land}=lighting;
+    if(id<8){
+      // An unlit building base behind the modelled streets. The only harbour
+      // reflection in this chapter is on the world-space pier plane.
+      c.save();c.beginPath();c.rect(0,H,W,below);c.clip();
+      gradient(c,H,H+below,[[0,time===12?"#52687b":"#242c45"],[.2,"#152436"],[1,"#0b1928"]]);
+      c.restore();
+      const rand=seeded(480+id);
+      for(let x=0;x<W;x+=12){
+        const h=5+rand()*21;
+        c.fillStyle=time===12?"#47667c":time===18?"#584f66":"#1a273d";
+        c.fillRect(x,H-h,12,50+h);
+        if(lighting.lamps&&rand()>.46){
+          c.fillStyle=rand()>.5?"#ffc478":"#7fc2ef";c.fillRect(x+3,H-h+4,6,2);
+        }
+      }
+      return;
+    }
     if(id!==10){
       c.save();c.beginPath();c.rect(0,H,W,below);c.clip();
       gradient(c,H,H+below,[[0,lighting.ridges[1]],[.06,land],[1,"#13263a"]]);c.restore();
@@ -193,11 +217,23 @@
   function bake(id,lighting){
     const c=surface(W,H+below);
     const sun=Math.round((Math.atan2(lighting.from[0],-lighting.from[2])+tau)*unit)%W;
-    clouds(c,lighting,sun);mountains(c,id,lighting.time);skyline(c,id,lighting);
-    lower(c,id,lighting,sun);
+    if(id===4){
+      // Even when clipping through the outer platform, stay inside the station.
+      gradient(c,0,H+below,[[0,"#101725"],[.55,"#203544"],[.66,"#385975"],[.74,"#142435"],[1,"#0d1524"]]);
+    }else{
+      if(available(id)){
+        clouds(c,lighting,sun);
+        mountains(c,id,lighting.time);
+      }else{
+        // Preserve the same spherical projection while local images decode.
+        const [a,b,d]=lighting.sky;
+        gradient(c,0,H,[[0,a],[.79,b],[1,d]]);
+      }
+      skyline(c,id,lighting);lower(c,id,lighting,sun);
+    }
     const low=surface(1024,512);
     low.drawImage(c.canvas,0,H,W,below,0,0,1024,512);
-    return {panorama:{campus:true,width:W,height:H+below,skyRows:H,
+    return {panorama:{width:W,height:H+below,skyRows:H,
       pixels:c.getImageData(0,0,W,H+below).data,lights:[]},water:low.canvas};
   }
 
@@ -218,7 +254,7 @@
       map,side:T.BackSide,depthWrite:false,fog:false,toneMapped:false
     }));
     mesh.renderOrder=-1000;mesh.frustumCulled=false;
-    mesh.name="campus-sky";return mesh;
+    mesh.name="hong-kong-sky";return mesh;
   }
 
   // Interpolate unit-sphere coordinates over small tiles. At a pole or the

@@ -11,9 +11,8 @@ const T=globalThis.THREE=(await import(file("vendor/three.min"))).default;
 globalThis.document={createElement:()=>createCanvas(1,1)};
 globalThis.matchMedia=()=>({matches:false});
 globalThis.devicePixelRatio=1;
-for(const s of "simulation operations expert guard-policy yard transfer campus harbor hong-kong hillside vista stations depot-materials operative nailong-mesh nailong-rig wardrobe threads cast yard-art transfer-scene campus-detail campus-facades campus-scene facilities warehouse software port-match beluga port-art relay-art mouse input follow".split(' '))
+for(const s of "simulation operations expert guard-policy yard transfer campus harbor streetscape hong-kong hillside vista stations depot-materials operative nailong-mesh nailong-rig wardrobe threads cast yard-art transfer-scene campus-detail campus-facades campus-scene facilities warehouse software port-match beluga port-art relay-art mouse input follow".split(' '))
   if(fs.existsSync(file(s)))await import(file(s));
-EchoHills.art=await loadImage(dir+"/assets/ridges.webp");
 if(globalThis.EchoVista)for(const key of ["clouds","relief"])EchoVista[key]=await loadImage(dir+"/assets/"+key+".webp");
 if(globalThis.EchoCampusDetail){
   EchoCampusDetail.stone=await loadImage(dir+"/assets/masonry.webp");

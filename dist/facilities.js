@@ -10,7 +10,7 @@
     const green=mat(0x4a9c97),sea=mat(0x286f78),brass=mat(0xb88f49),gold=mat(0xeabc60),wine=mat(0x774052);
     const hot=mat(0xff666d,true),cold=mat(0x80f3e0,true),amber=mat(0xffc96e,true),violet=mat(0xd1b2ff,true);
     const ground=reactor?EchoCampaign.rampHeight:()=>0;
-    const water=mat(0x266370),waterEdge=mat(0x4e969a),ceramic=mat(0xc3c3ba),mauve=mat(0x80758e);
+    const water=mat(0x266370),ceramic=mat(0xc3c3ba),mauve=mat(0x80758e);
     function torus(x,y,z,r,t,m,parent=fixed,axis="y",segments=24){
       const o=obj(new T.TorusGeometry(r,t,6,segments),m,x,y,z,parent);
       if(axis==="y")o.rotation.x=Math.PI/2;
@@ -59,6 +59,20 @@
       cyl(x,h+.78,z,r*.36,r*.48,.14,edge,16);torus(x,h+.86,z,r*.29,.045,brass);
       box(x,h*.55+.4,z+r+.012,.17,h*.62,.065,ink);box(x,h*.58+.4,z+r+.06,.07,h*.41,.027,cold);
       for(let y=.52;y<h+.10;y+=.26)box(x+.17,y,z+r+.022,.11,.028,.03,pale);
+      // Brass-rimmed dial, feed pipe and fasteners on the inspection flange.
+      const cy=h*.72+.4;
+      const face=cyl(x,cy,z+r+.14,.191,.19,.084,ceramic,24);
+      face.rotation.x=Math.PI/2;
+      torus(x,cy,z+r+.182,.186,.026,brass,fixed,"z");
+      for(let i=-4;i<=4;i++){
+        const a=i*Math.PI/6;
+        box(x+.144*Math.sin(a),cy+.144*Math.cos(a),z+r+.185,.015,.045,.012,i>2?wine:ink).rotation.z=-a;
+      }
+      beam(x,cy,z+r+.20,x+.081,cy+.072,z+r+.20,.018,wine);
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6;
+        cyl(x+.42*r*Math.cos(a),h+.86,z+.42*r*Math.sin(a),.039,.039,.062,dark,6);
+      }
       conduit([x-.65*r,.22,z+.90*r],[x-.65*r,h+.55,z+.90*r],.10,brass);
     }
     function pumpMotor(x,z){
@@ -68,6 +82,12 @@
         const o=cyl(x-.60+i*.17,.78,z,.51,.51,.043,sea,16);o.rotation.z=Math.PI/2;
       }
       const cap=cyl(x+.75,.78,z,.35,.45,.17,brass,16);cap.rotation.z=Math.PI/2;
+      // Inlet guard on the pump's exposed end.
+      cyl(x-.72,.78,z,.435,.435,.048,ink,24).rotation.z=Math.PI/2;
+      torus(x-.753,.78,z,.413,.045,edge,fixed,"x");
+      torus(x-.768,.78,z,.275,.015,steel,fixed,"x");
+      for(let j=0;j<6;j++)box(x-.773,.78,z,.021,.79,.023,edge).rotation.x=j*Math.PI/6;
+      cyl(x-.797,.78,z,.107,.121,.087,brass,12).rotation.z=Math.PI/2;
       box(x,.89,z+.40,.57,.22,.10,pale);box(x,.88,z+.46,.31,.07,.016,ink);
       for(const dx of [-.59,.59])box(x+dx,.32,z,.26,.32,1.0,steel);
     }
@@ -101,13 +121,23 @@
         for(const sign of [-1,1])box(.15,1.02,sign*half*.77,.095,1.8,.13,brass,moving);
         label(gate.id==="alpha"?"W":"E",.173,1.14,0,.42,.48,{face:"side",parent:moving});
       }
+      for(const side of [-1,1]){
+        box(-.143,1.05,side*half*.78,.072,1.9,.087,isIris?steel:brass,moving);
+        for(const y of [.23,1.84])box(-.174,y,side*half*.78,.037,.24,.158,edge,moving);
+      }
+      for(let i=0;i<5;i++){
+        const cy=isIris?.25+i*.44:.24+i*.36;
+        box(-.127,cy,0,.046,.146,half*1.43,isIris?wine:dark,moving);
+        box(-.154,cy+.056,0,.036,.029,half*1.42,edge,moving);
+      }
+      box(-.158,1.1,0,.067,.087,half*.79,isIris?violet:cold,moving);
       return {moving,base:y,travel:height+.04};
     }
     function plinth(x,y,z,accent){
       cyl(x,y+.12,z,.75,.90,.24,dark,8);cyl(x,y+.32,z,.60,.71,.18,edge,8);
       cyl(x,y+.56,z,.46,.53,.36,steel,8);cyl(x,y+.79,z,.46,.49,.09,accent,8);
     }
-    const gates=level.gates.map(g=>portal(g,reactor)),rotors=[],pads=[],emitters=[],ripples=[],feeds=[];
+    const gates=level.gates.map(g=>portal(g,reactor)),rotors=[],pads=[],emitters=[],feeds=[];
     let prize,rotorA,rotorB,signalNeedle,energyLevel;
     if(!reactor){
       plate(0,-1.33,0,21.42,12.06,.44,.48,ink);
@@ -115,11 +145,17 @@
       for(const [left,right] of [[-4.03,-1.79],[2.48,5.06]]){
         const mid=(left+right)/2,w=right-left;
         box(mid,-.57,0,w,.12,11.62,water);
-        for(let i=0;i<31;i++){
-          const xx=left+.22+((i*37)%93)/100*(w-.57),zz=-5.40+(i*23%58)*.187;
-          const o=box(xx,-.496,zz,.24+(i%4)*.13,.014,.026,i%3===0?cold:waterEdge,live);
-          ripples.push({o,z:zz,k:i*.69});
+        // These two local cooling channels are separate from the city horizon.
+        const bed=DepotArt.surface(192,768),rand=DepotArt.seeded(Math.floor(8700+mid*10));
+        const shade=bed.createLinearGradient(0,0,192,0);
+        shade.addColorStop(0,"#123045");shade.addColorStop(.45,"#287982");shade.addColorStop(1,"#173146");
+        bed.fillStyle=shade;bed.fillRect(0,0,192,768);
+        for(let j=0;j<2100;j++){
+          bed.fillStyle=j%2?"#96dacd4a":"#12324c4d";bed.fillRect(rand()*192,rand()*768,rand()*11,1);
         }
+        const map=new T.CanvasTexture(bed.canvas);map.colorSpace=T.SRGBColorSpace;map.userData.prefilter=true;
+        const channel=obj(new T.PlaneGeometry(w,11.62),new T.MeshBasicMaterial({map}),mid,-.497,0);
+        channel.name="cooling-channel";channel.rotation.x=-Math.PI/2;channel.castShadow=false;
         for(const z of [-5.15,4.86])conduit([left+.12,-.35,z],[right-.12,-.35,z],.16,steel);
         for(const x of [left+.10,right-.10])conduit([x,-.33,-5.32],[x,-.33,5.29],.06,sea);
       }
@@ -252,7 +288,6 @@
       gates.forEach((gate,i)=>gate.moving.position.y=gate.base+game.gateOpen[i]*gate.travel);
       if(!reactor){
         rotors.forEach((o,i)=>{o.rotation.z=game.active(i?"beta":"alpha")?Math.sin(t*4.2)*.55:.10;});
-        ripples.forEach(r=>r.o.position.z=r.z+Math.sin(t*.89+r.k)*.15);
         signalNeedle.rotation.z=2.64-game.charge*2.13;
         prize.visible=game.status!=="won";prize.rotation.y=t*.66;prize.position.y=1.45+.09*Math.sin(t*2.22);
       }else{

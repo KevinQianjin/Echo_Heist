@@ -64,7 +64,7 @@
         const sky=new T.HemisphereLight(0xe4f2ff,0x7b7b83,1.65);
         this.daylight.add(sky);
         const sun=new T.DirectionalLight(0xffebcd,2.14);sun.position.set(-11,22,14);sun.target.position.set(0,0,0);
-        sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-16,right:16,top:14,bottom:-14,near:.5,far:60});
+        sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-16,right:16,top:14,bottom:-14,near:.5,far:60});
         sun.shadow.normalBias=.027;sun.shadow.bias=-.00022;this.daylight.add(sun,sun.target);
         const rim=new T.DirectionalLight(0x8bc8dd,1.36);rim.position.set(8,10,-11);this.daylight.add(rim);
         const warm=new T.PointLight(0xffb556,15,5.8,1.9);warm.position.set(7.3,5.2,-3.7);this.daylight.add(warm);
@@ -195,8 +195,9 @@
       this.weather?.resize(w,h,!!this.soft);
       if(this.gpu){
         this.mobileGPU=mobile||compact&&matchMedia("(pointer: coarse)").matches;
-        const budget=this.mobileGPU?1.15e6:2.65e6;
-        this.gpu.setPixelRatio(Math.min(devicePixelRatio||1,1.65,Math.sqrt(budget/(w*h))));
+        const city=this.fixed.userData.lighting?.district;
+        const budget=city?(this.mobileGPU?1.6e6:4.16e6):(this.mobileGPU?1.15e6:2.65e6);
+        this.gpu.setPixelRatio(Math.min(devicePixelRatio||1,city?2:1.65,Math.sqrt(budget/(w*h))));
         this.gpu.setSize(w,h,false);
       }
       if(this.soft)this.soft.resize(w,h,!!this.arena||this.perspective);

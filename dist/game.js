@@ -57,7 +57,7 @@
   const lastPreview=book.read("map/last");
   const opening=link?.id||(validId(lastPreview)?lastPreview:saved.current);
   let campusHour=book.read("map/hour");
-  await Promise.all([EchoWardrobe.ready,opening>=8&&Promise.race([EchoCampusDetail.ready,new Promise(r=>setTimeout(r,2600))])]);
+  await Promise.all([EchoWardrobe.ready,Promise.race([EchoCampusDetail.ready,new Promise(r=>setTimeout(r,2600))])]);
   avatar=outfitFor(opening);
   let sim=createMission(opening),receipt=null,view;
   sim.quizEnabled=library.settings.enabled;
