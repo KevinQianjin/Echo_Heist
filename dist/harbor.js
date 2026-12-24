@@ -122,13 +122,20 @@
     constructor(backdrop,rain,id=7,lighting=campusLighting(id)){
       this.back=backdrop.getContext("2d");this.front=rain.getContext("2d");
       this.lighting=lighting;
-      const key=id+"/"+lighting?.time;
-      if(cached?.key!==key)cached={key,...(id===6?{panorama:skyline(),water:sea()}:EchoStations.horizon(id,lighting))};
-      this.id=id;this.panorama=cached.panorama;this.water=cached.water;
+      this.id=id;
+      this.bakeSky();
       this.reduced=matchMedia("(prefers-reduced-motion:reduce)").matches;
       this.projected=new T.Vector3();
       const random=seeded(77);
       this.drops=Array.from({length:360},()=>[random(),random(),random()]);
+    }
+    bakeSky(){
+      const {id,lighting}=this;
+      this.hasRidges=id===6||!!globalThis.EchoHills?.ready;
+      this.campusReady=!!globalThis.EchoHills?.hasCampus?.(id);
+      const key=id+"/"+lighting?.time+"/"+this.hasRidges+"/"+this.campusReady;
+      if(cached?.key!==key)cached={key,...(id===6?{panorama:skyline(),water:sea()}:EchoStations.horizon(id,lighting))};
+      this.panorama=cached.panorama;this.water=cached.water;this.lastSky=null;
     }
     reflectionMap(){
       const {panorama,water}=this;
@@ -151,15 +158,22 @@
       texture.colorSpace=T.SRGBColorSpace;texture.mapping=T.EquirectangularReflectionMapping;
       return texture;
     }
-    resize(w,h){
+    resize(w,h,cpu=false){
       this.w=w;this.h=h;this.lastSky=null;
       for(const c of [this.back,this.front]){
-        const scale=Math.min(devicePixelRatio||1,1.35,1800/w);
+        const scale=Math.min(devicePixelRatio||1,1.35,(cpu&&c===this.back?960:1800)/w);
         c.canvas.width=Math.round(w*scale);c.canvas.height=Math.round(h*scale);
         c.setTransform(scale,0,0,scale,0,0);
       }
     }
     horizon(view,time){
+      if(!this.hasRidges&&globalThis.EchoHills?.ready||!this.campusReady&&globalThis.EchoHills?.hasCampus?.(this.id)){
+        this.bakeSky();
+        if(view.scene?.environment){
+          view.scene.environment.dispose();
+          view.scene.environment=this.reflectionMap();
+        }
+      }
       const {panorama,water}=this;
       const {camera}=view,{w,h}=this,c=this.back;
       if(!camera.isPerspectiveCamera){

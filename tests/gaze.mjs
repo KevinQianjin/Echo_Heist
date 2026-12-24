@@ -8,6 +8,7 @@ import "../dist/guard-policy.js";
 import "../dist/yard.js";
 import "../dist/transfer.js";
 import "../dist/nailong-mesh.js";
+import "../dist/nailong-rig.js";
 
 globalThis.THREE=T;
 globalThis.matchMedia=()=>({matches:false});

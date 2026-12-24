@@ -274,7 +274,7 @@
           camera.localToWorld(cargo.position);
         }else{
           const back=p.angle+(p.flair?.turn||0),size=p.giant?1.32:1;
-          const height=(kit.avatar==="mint"?.96:1.2)+(p.flair?.bounce||0);
+          const height=1.2+(p.flair?.bounce||0);
           cargo.scale.setScalar(.91*size);
           cargo.position.set(p.x-size*.53*Math.sin(back),p.y+height*size+.034*Math.sin(time*8),p.z-size*.53*Math.cos(back));
         }

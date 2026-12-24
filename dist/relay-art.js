@@ -49,7 +49,7 @@
   }
   EchoPort.TurnSteps=TurnSteps;
   EchoPort.relay=(kit,root,makePlayer,effects)=>{
-    const {mat,obj,box,beam,avatar}=kit,rigs=[makePlayer()],cores=[];
+    const {mat,obj,box,beam}=kit,rigs=[makePlayer()],cores=[];
     const mint=mat(0x65ffe4,true),violet=mat(0xd1a1ff,true),unlit=mat(0x264662);
     const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
     const cables=[];
@@ -72,7 +72,7 @@
       gem.visible=visible&&actor.held;
       if(gem.visible){
         const p=actor.player;
-        gem.position.set(p.x-.49*Math.sin(p.angle),p.y+(avatar==="mint"?.94:1.15),p.z-.49*Math.cos(p.angle));
+        gem.position.set(p.x-.49*Math.sin(p.angle),p.y+1.15,p.z-.49*Math.cos(p.angle));
         gem.rotation.y=g.time*2;gem.scale.y=1.28;
       }
     }
@@ -135,12 +135,18 @@
           }
         }
         const ready=still?1:clamp(g.yard.elapsed/.29,0,1);
-        const state={player:p,twist,raise:ready*ready*(3-2*ready),cursor:echo?null:aim?.cursor,first:first&&!echo,held:carrying,nailong:avatar==="nailong",
+        if(!echo){
+          p.reversing=g.status==="rewinding";
+          p.reflect=fighting&&g.yard.until?.reflect>now;
+          const sinceClear=now-g.yard.clearedAt;
+          if(g.yard.done&&sinceClear>=0&&sinceClear<1.58&&!p.walking)p.signature=sinceClear;
+        }
+        const state={player:p,twist,raise:ready*ready*(3-2*ready),cursor:echo?null:aim?.cursor,first:first&&!echo,held:carrying,nailong:true,
           kick:Math.max(0,1-age*7),tilt,zoom:0,heat:echo?0:g.burst/3,
-          recharge:!echo&&g.hot?g.recovery:0,motion:still?0:.64,stride:now*11.5,
+          recharge:!echo&&g.hot?g.recovery:0,rechargeTime:last?.cooldown,motion:still?0:.64,stride:now*11.5,
           hit:last?.hit&&now>last.land?Math.max(0,.33-now+last.land):0,
           trick:echo?0:Math.max(0,g.cheerUntil-now||0)};
-        if(avatar==="nailong"&&!still&&!fighting&&!state.trick){
+        if(!still&&!fighting&&!state.trick){
           const u=g.yard.done?clamp((now-g.yard.clearedAt)/.82,0,1):0;
           const cheer=Math.sin(u*Math.PI);
           p.flair={phase:state.stride,roll:(p.pivot?.lean||0)+.13*cheer,turn:.17*Math.sin(2*u*Math.PI),

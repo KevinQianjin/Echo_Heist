@@ -174,9 +174,23 @@
         for(const x of [-14.7,-4.5,4.1,12.8]){
           const y=6.9+rand()*1.7;
           bar(g,x-.55,0,2.2,x,y,2.2,.198,0x836859);
-          for(let i=0;i<9;i++){
-            const leaf=kit.ball(x,y,2.2,1.69,.23,.43,mat(i%2?0x36785a:0x509764),g);
-            leaf.rotation.set(0,i*.79,.28*Math.sin(i*4),"YXZ");leaf.translateX(1.12);
+          const fronds=[[],[]];
+          for(let i=0;i<12;i++){
+            const a=i*2.399,v=new T.Vector3(Math.cos(a),0,Math.sin(a));
+            const tip=t=>[x+v.x*t*2.48,y+Math.sin(t*2.55)*(.48+.23*Math.cos(i))-.69*t*t,2.2+v.z*t*2.48];
+            const stem=tip(.9);
+            bar(g,x,y,2.2,...stem,.039,0x67552d);
+            for(let j=0;j<12;j++)for(const sign of [-1,1]){
+              const t=j*.077,w=(.127+.32*Math.sin(t*Math.PI))*sign;
+              const q=tip(t+.135);
+              fronds[i%2].push(...tip(t),...tip(t+.086),q[0]+v.z*w,q[1]-.133,q[2]-v.x*w);
+            }
+          }
+          for(const [i,points] of fronds.entries()){
+            const geo=new T.BufferGeometry();
+            geo.setAttribute("position",new T.Float32BufferAttribute(points,3));geo.computeVertexNormals();
+            const green=mat(i?0x36785a:0x509764);green.side=T.DoubleSide;
+            kit.obj(geo,green,0,0,0,g);
           }
         }
         block(section(side*18,0,0,-side*Math.PI/2),0,-.58,0,26,14.7,6,"estate",1);

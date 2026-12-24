@@ -36,14 +36,6 @@
     }
   }
   class WarehouseView {
-    static portrait(canvas,id){
-      const {fixed,live}=buildWarehouse(null,id);
-      const renderer=new SoftwareView(canvas,fixed,live);
-      const margin=id==="mint"?1.21:1;
-      const camera=new T.OrthographicCamera(-.74*margin,.74*margin,1.07*margin,-1.07*margin,.1,12);
-      camera.position.set(0,1.28,5);camera.lookAt(0,.91,0);camera.updateMatrixWorld();
-      renderer.resize(196,282);renderer.draw(camera);
-    }
     constructor(game,mode="follow",avatar="courier",hour){
       this.game=game;this.stage=document.querySelector("#stage");this.canvas=document.querySelector("#world");
       this.guide=document.querySelector("#route-guide");this.guideCtx=this.guide.getContext("2d");
@@ -198,8 +190,13 @@
         this.camera.left=-cx/unit;this.camera.right=(w-cx)/unit;this.camera.top=cy/unit;this.camera.bottom=-(h-cy)/unit;
         this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld();
       }
-      this.weather?.resize(w,h);
-      if(this.gpu){this.gpu.setPixelRatio(Math.min(devicePixelRatio||1,1.65));this.gpu.setSize(w,h,false);}
+      this.weather?.resize(w,h,!!this.soft);
+      if(this.gpu){
+        this.mobileGPU=mobile||compact&&matchMedia("(pointer: coarse)").matches;
+        const budget=this.mobileGPU?1.15e6:2.65e6;
+        this.gpu.setPixelRatio(Math.min(devicePixelRatio||1,1.65,Math.sqrt(budget/(w*h))));
+        this.gpu.setSize(w,h,false);
+      }
       if(this.soft)this.soft.resize(w,h,!!this.arena||this.perspective);
       const ratio=Math.min(devicePixelRatio||1,1.65);
       this.guide.width=Math.round(w*ratio);this.guide.height=Math.round(h*ratio);

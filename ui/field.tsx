@@ -59,7 +59,7 @@ function Controls(){
           <button id="fh-cheer" hidden><Icon icon={UserIcon}/>賣萌</button>
           <button id="recenter" hidden><Icon icon={Target01Icon}/>回正</button>
           <button id="duel" hidden><Icon icon={GameController01Icon}/><span>光球對戰</span></button>
-          <button id="cast"><Icon icon={UserIcon}/>角色</button>
+          <button id="cast"><Icon icon={UserIcon}/>衣櫃</button>
           <button id="polyu" aria-pressed="false"><Icon icon={BookOpen01Icon}/>PolyU</button>
           <button id="levels"><Icon icon={Layers01Icon}/>選關</button>
           <button id="help"><Icon icon={HelpCircleIcon}/>操作指南</button>

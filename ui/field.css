@@ -211,7 +211,6 @@
 #panel .dialog-kicker{font:600 16px BarlowCond,var(--sans);color:#9af3ed;letter-spacing:.15em}
 #panel .panel-inner h2{margin:3px 0 15px;font-size:clamp(24px,2vw,32px)}
 #panel .panel-inner p{color:#dfebf7;font-size:16px}
-#panel .panel-inner .cast-credit{font-size:13px}
 #close-panel{display:grid;place-items:center;padding:0;min-width:44px;height:44px;border-radius:50%;border:0;background:#b8e0ff18}
 #panel #panel-actions{gap:10px}
 #panel-actions button{
@@ -222,12 +221,12 @@
 #panel-actions button:first-child{color:#142034}
 #panel-actions button:first-child .fh-coat,#academy .ac-main .fh-coat{background:#ffcd6f}
 #panel-actions button:focus-visible{outline:2px solid #96fff6;outline-offset:3px}
-#panel :is(.level-option,.cast-list button,.quiz-choice,.quiz-secondary,.quiz-fold,.quiz-switch,.record-tabs button,.tape-list,.late-box,.quiz-feedback,.volume-mix,.guide-list){border-radius:15px}
+#panel :is(.level-option,.quiz-choice,.quiz-secondary,.quiz-fold,.quiz-switch,.record-tabs button,.tape-list,.late-box,.quiz-feedback,.volume-mix,.guide-list){border-radius:15px}
 #panel :is(input:not([type=checkbox],[type=range]),textarea,select){border-radius:12px;min-height:44px}
 #panel :is(.quiz-options button,.quiz-secondary,.level-option,.record-tabs button,.tape-row button){min-height:44px}
 #panel .quiz-prompt{font-size:18px;line-height:1.65}
 /* Keep the sheet visible through the choices and form fields. */
-#panel :is(.cast-list button,.quiz-choice,.quiz-secondary,.level-option,.record-tabs button,.quiz-switch,.quiz-field select,.quiz-field textarea,.quiz-field input,.quiz-fold,.tape-row button){
+#panel :is(.quiz-choice,.quiz-secondary,.level-option,.record-tabs button,.quiz-switch,.quiz-field select,.quiz-field textarea,.quiz-field input,.quiz-fold,.tape-row button){
   background:#001c3b4d;border-color:#a6ddff57;color:#f5fbff
 }
 #panel .board-filters{display:grid;grid-template-columns:1.16fr .8fr 1.36fr;gap:12px;margin-block:18px}
@@ -247,10 +246,10 @@
 }
 #panel .board-filter option,#panel .quiz-field option{color:#f5fbff;background:#0b2a45}
 #panel .quiz-fold summary{border-radius:inherit;background:transparent}
-#panel :is(.cast-list button,.quiz-choice,.quiz-secondary,.level-option,.record-tabs button,.tape-row button):is(:hover,:focus-visible):enabled{
+#panel :is(.quiz-choice,.quiz-secondary,.level-option,.record-tabs button,.tape-row button):is(:hover,:focus-visible):enabled{
   background:#70ebff24;border-color:#8ffaff
 }
-#panel :is(.cast-list button[aria-pressed=true],.record-tabs button[aria-current=page]){
+#panel :is(.record-tabs button[aria-current=page]){
   background:#ffc66626;border-color:#ffce72;color:#ffdd99
 }
 #panel .quiz-choice[data-result=right],#panel .quiz-feedback{background:#00643970;border-color:#8affcd}
@@ -693,9 +692,6 @@ body:has(#panel:is([data-mode=quiz],[data-mode=guide])[open])
 #panel .achievement-list small{line-height:1.55;color:#c9e2f8;font-size:14px}
 #panel .achievement-list li>b{color:#bed6ed;font-size:14px}
 #panel .achievement-list [data-earned=true]>b{color:#99f8d7}
-#panel .panel-inner .crew-note{font-size:15px;margin:0 0 12px}
-#panel .crew-trait{display:block;color:#c4e0f8;font-size:14px;line-height:1.35;margin-top:4px;text-wrap:balance}
-#panel .cast-list canvas{max-height:30svh}
 #panel .intro-pool{color:#a6fff2}
 #panel[data-mode=intro] .dialog-kicker,#panel[data-mode=quiz] .dialog-kicker{color:#e0caff}
 #panel .study-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px}
@@ -714,14 +710,12 @@ body:has(#panel:is([data-mode=quiz],[data-mode=guide])[open])
 #panel .quiz-feedback small:not([hidden]){display:block;margin-top:6px}
 @media(max-width:490px){
   #panel .medal-shelf{grid-template-columns:repeat(4,minmax(0,1fr))}
-  #panel .crew-trait{font-size:13px}
 }
 @media(max-height:600px){
   .fh-scroll #panel .panel-inner{padding-block:10px 14px}
   #panel #panel-actions{margin-top:10px}
   #panel .panel-inner h2{margin:0 0 8px;font-size:22px}
   #panel #record-nav .record-tabs{margin-bottom:5px}
-  #panel .cast-list canvas{max-height:26svh}
 }
 @media(max-height:470px){
   .fh-scroll #panel:has(#record-nav:not(:empty)) .panel-top{position:absolute;right:18px;top:6px}
@@ -780,4 +774,101 @@ body:has(#panel:is([data-mode=quiz],[data-mode=guide])[open])
   #field-ui .fh-clock-label{margin-left:5px}
   #field-ui #yard-clock{font-size:13px}
   #game-shell.in-yard #stage #flow-chain:not([hidden]){bottom:38%;font-size:13px}
+}
+
+/* The wardrobe slots into the same GlassDialog as the map's records. */
+.fh-sheet:has(#panel[data-mode=cast]){width:min(886px,calc(100vw - 24px))}
+#panel[data-mode=cast] .panel-inner{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);gap:12px}
+#panel[data-mode=cast] .panel-top{grid-area:1/1;align-self:start}
+#panel[data-mode=cast] #panel-title{grid-area:1/1;margin:0;padding:20px 46px 0 0;pointer-events:none;font-size:25px}
+#panel[data-mode=cast] .dialog-kicker{align-self:start;font-size:13px}
+#panel[data-mode=cast] #record-nav{display:none}
+#panel[data-mode=cast] #panel-body{grid-area:2/1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#panel[data-mode=cast] #panel-actions{grid-area:3/1;margin:0}
+#panel #wd-apply{flex:2 1 0}
+.wd-layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.12fr);gap:20px;align-items:stretch;isolation:isolate}
+#panel .wardrobe :is(button,[role=radio]){border:0;background-color:transparent;margin:0;color:#ecf8ff;box-sizing:border-box;cursor:pointer;min-width:0;text-shadow:0 1px 4px #12233877}
+#panel .wardrobe :is(button,[role=radio]):focus-visible{outline:2px solid #8cffee;outline-offset:-3px}
+#panel .wardrobe [role=radiogroup]{display:flex;align-items:center;border-radius:32px;padding:4px;gap:2px;background-color:#071a3238}
+#panel .wardrobe [role=radio]{flex:1 1 0;min-height:35px;padding:0 8px;font-size:14px}
+#panel .wardrobe [role=radio][aria-checked=true]{color:#a8fff5}
+#panel .wardrobe [role=radio][aria-checked=true] [data-glass-highlight]{background-color:#85f4ed2b}
+#panel .wardrobe button{height:auto;min-height:37px;padding:6px 9px;font-size:14px;line-height:1.3;background:#9ecff51a}
+#panel .wardrobe button:hover{background:#b3ffff26}
+#panel .wardrobe button[aria-pressed=true]{background:#ffd17022;box-shadow:inset 0 0 0 1.5px #ffcf76;color:#ffdf93}
+#panel .wardrobe [data-glass-highlight]{position:absolute;inset:0;border-radius:inherit}
+#panel .wardrobe .wd-rotate button{background:#a6dcff19;box-shadow:inset 0 0 0 1px #d9faff22;padding-inline:12px}
+#panel .wardrobe .wd-rotate button:hover{background:#a8eaff40}
+@media(max-width:700px){#panel .wardrobe .wd-rotate button{padding-inline:8px}}
+#panel .wardrobe button[data-glass-host]>[aria-hidden=true]:not(span){pointer-events:none}
+.wd-model{position:relative;display:flex;flex-direction:column;min-width:0;gap:8px;padding:13px;border-radius:26px;background:#0824434a}
+.wd-top,.wd-line,.wd-rotate,.wd-tools{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.wd-top{color:#e9fbff;font-weight:750;padding:0 5px;font-size:16px}
+.wd-top span{font:650 16px BarlowCond,var(--sans);letter-spacing:.09em;color:#9ff5ed}
+.wd-model .wd-canvas{display:block;width:100%;min-width:0;min-height:0;height:258px;flex:1 1 auto;object-fit:contain;touch-action:none;cursor:grab;filter:drop-shadow(0 9px 12px #00132450)}
+.wd-canvas:active{cursor:grabbing}.wd-canvas:focus-visible{outline:1px solid #86eedb}
+.wd-rotate{justify-content:center;gap:10px;flex-wrap:nowrap}
+.wd-options{display:flex;min-width:0;flex-direction:column;gap:10px;justify-content:center;padding:2px}
+.wd-options small,.wd-rotate small,#panel .wd-credit{font-size:12px;line-height:1.5;color:#c7e0f1}
+#panel .wd-credit{display:block;padding:12px 2px 0;text-align:center}
+.wd-credit a{color:#96efe6;text-underline-offset:3px}
+.wd-line label,.wd-line b{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:700;color:#f5fbff}
+.wd-line select{padding:0 12px;border:1px solid #bbeaff64;background:#06244344;font-size:15px;color:white;font-weight:700;min-width:0;max-width:80%;flex:1}
+.wd-line option{background:#14324e;color:white}
+.wd-line input{accent-color:#87f6e5}
+.wd-line input[type=range]{min-width:64px;flex:1;cursor:pointer}
+.wd-line input[type=checkbox]{width:17px;height:17px}
+.wd-line output{font-size:13px;min-width:37px;color:#a8fff4}
+.wd-grid{display:grid;gap:5px;grid-template-columns:repeat(6,minmax(0,1fr))}
+#panel .wardrobe button.wd-patch{position:relative;display:flex;flex-direction:column;gap:5px;padding:7px 1px;border-radius:16px;font-size:12px}
+.wd-patch canvas{width:min(85%,52px);height:auto;aspect-ratio:1;filter:drop-shadow(0 2px 3px #08254155)}
+.wd-tools{gap:6px;flex-wrap:nowrap}.wd-tools button{flex:auto}
+#panel .wardrobe #wd-upload{color:#9cffff;background:#38dbd824}
+.wd-personal canvas{width:26px;height:26px}
+#panel .wd-personal button{display:flex;gap:6px}
+@media(max-width:850px){
+  .wd-layout{gap:10px;grid-template-columns:minmax(0,.77fr) minmax(0,1.16fr)}
+  #panel .wardrobe [role=radio]{font-size:13px;padding:0 4px}
+  .wd-model{padding:9px}.wd-rotate{gap:6px}
+  .wd-rotate small{font-size:11px}
+  #panel[data-mode=cast] .panel-inner{padding:14px}
+}
+@media(max-width:700px) and (orientation:portrait){
+  .wd-layout{display:flex;flex-direction:column}
+  .wd-model{display:grid;grid-template-columns:minmax(0,1fr) 81px;grid-template-rows:auto 1fr auto;gap:4px}
+  .wd-model .wd-canvas{height:clamp(145px,calc(100dvh - 658px),196px);grid-area:1/1/3/2}
+  .wd-layout:has(.wd-options .wd-line input[type=checkbox]) .wd-canvas{height:clamp(145px,calc(100dvh - 697px),196px)}
+  .wd-model .wd-top,.wd-rotate{flex-direction:column;font-size:14px;justify-content:center;gap:5px;text-align:center}
+  .wd-model .wd-top span{font-size:13px}.wd-rotate small{font-size:11px}
+  .wd-model [role=radiogroup]{grid-column:1/-1}
+  .wd-options{gap:6px;scrollbar-width:thin}
+  #panel .wardrobe button{font-size:13px;padding-inline:7px}
+  #panel .wardrobe button.wd-patch{font-size:11px}
+  #panel[data-mode=cast] .panel-inner{padding:10px 12px;gap:8px}
+  #panel[data-mode=cast] #panel-body{display:flex;flex-direction:column;overflow:hidden}
+  #panel[data-mode=cast] .wardrobe,.wd-layout,.wd-options{min-height:0}
+  #panel[data-mode=cast] .wardrobe,.wd-layout{height:100%}
+  #panel[data-mode=cast] .wd-options{justify-content:start;overflow:auto;flex:1 1 auto;padding:3px}
+  #panel[data-mode=cast] .wd-credit{padding-top:6px;font-size:10px}
+  #panel[data-mode=cast] .wd-model{flex:none}
+  .wd-grid{gap:3px}
+}
+@media(max-height:670px) and (orientation:portrait){
+  .wd-model .wd-canvas{height:145px}
+  #panel[data-mode=cast] #panel-body{display:block;overflow:auto}
+  #panel[data-mode=cast] .wardrobe,.wd-layout{height:auto}
+}
+@media(max-height:620px) and (orientation:landscape){
+  #panel[data-mode=cast] .panel-inner{padding:6px 14px 10px;gap:4px}
+  #panel[data-mode=cast] #panel-title{font-size:19px;padding-top:6px}
+  #panel[data-mode=cast] .dialog-kicker,#panel[data-mode=cast] .wd-credit{display:none}
+  #panel[data-mode=cast] .panel-top{justify-content:end}
+  #panel[data-mode=cast] #panel-body,.wardrobe,.wd-layout{height:100%;min-height:0}
+  .wd-layout{grid-template-columns:minmax(215px,.82fr) minmax(0,1.25fr)}
+  .wd-model,.wd-options{min-height:0;overflow:auto;justify-content:start;gap:4px;padding:6px}
+  .wd-model .wd-canvas{height:90px;min-height:75px}
+  .wd-rotate small{display:none}
+  #panel .wardrobe button.wd-patch{font-size:10px}
+  #panel .wardrobe button,#panel .wardrobe [role=radio]{padding-inline:4px;min-height:31px;font-size:12px}
+  #panel[data-mode=cast] #panel-actions button{min-height:34px;padding-block:5px}
 }

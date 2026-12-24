@@ -20,6 +20,8 @@
     // A stretcher bond, granite ashlar and thin precast panels. Use a single
     // height field for the dry joints instead of geometry per brick.
     function masonry(type){
+      const tile=k.detail?.stone(type);
+      if(tile)return tile;
       if(materials.has(type))return materials.get(type);
       const brick=type==="brick",sand=type==="sandstone";
       const [nx,ny,bw,bh,colors,joint]=brick?[16,32,36,15,
@@ -123,7 +125,8 @@
         }
       }
       const m=finish(type,c);m.roughness=.32;m.emissiveMap=m.map;m.emissive.setHex(warm?0xb2a289:0x586f85);
-      m.emissiveIntensity=afterDark?1.62:.62;
+      m.emissiveIntensity=afterDark?1.62:.48;
+      if(!wood){m.metalness=.39;m.roughness=.174;m.envMapIntensity=1.38}
       return m;
     }
     function solid(name,path,depth,span,rise){

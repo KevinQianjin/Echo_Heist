@@ -37,7 +37,7 @@
       this.cutouts=[];
       fixed.updateMatrixWorld(true);
       fixed.traverse(o=>{
-        if(!o.isMesh)return;
+        if(!o.isMesh||o.userData.foliage)return;
         const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();
         const b=g.boundingBox.clone().applyMatrix4(o.matrixWorld);
         // The longest campus boom is 5.5 m. Distant trees and the bay

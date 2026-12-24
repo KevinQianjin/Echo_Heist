@@ -10,12 +10,12 @@ globalThis.document={createElement(){
     canvas:this,createLinearGradient:gradient,createRadialGradient:gradient,
     getImageData(x,y,w,h){return {data:new Uint8ClampedArray(w*h*4)};},
     putImageData(){},fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},fill(){},
-    save(){},restore(){},translate(){},scale(){},measureText(){return {width:1};},fillText(){}
+    save(){},restore(){},translate(){},scale(){},setLineDash(){},strokeText(){},stroke(){},arc(){},measureText(){return {width:1};},fillText(){}
   };}};
 }};
 globalThis.matchMedia=()=>({matches:true});
-for(const name of ["simulation","operations","expert","guard-policy","yard","transfer","campus","harbor",
-  "operative","nailong-mesh","cast","yard-art","campus-facades","campus-scene","warehouse","port-match","port-art","relay-art","follow","view"])
+for(const name of ["simulation","operations","expert","guard-policy","yard","transfer","campus","harbor","hillside",
+  "operative","nailong-mesh","nailong-rig","wardrobe","threads","cast","yard-art","campus-detail","campus-facades","campus-scene","warehouse","port-match","beluga","port-art","relay-art","follow","view"])
   await import("../dist/"+name+".js");
 
 test("campus water stays local to the courtyard, pavilion and north-facing bay",()=>{
@@ -165,4 +165,86 @@ test("campus landmarks stay outside the course and all facade maps fit the softw
       if(o.material.map)assert.ok(uv.array.every(n=>n>=-1e-7&&n<=1+1e-7),id+" "+o.material.name);
     });
   }
+});
+
+test("the five campuses use rooted branching trees with distinct three-dimensional foliage",()=>{
+  const branches=new Set();
+  for(let id=8;id<=12;id++){
+    const {fixed}=buildWarehouse(EchoCampaign.createMission(id).level,"mint",12);
+    const tree=fixed.getObjectByName("campus-tree");
+    assert.ok(tree);
+    const bark=tree.getObjectByName("furrowed-bark");
+    const leaves=tree.getObjectByName("leaf-sprays");
+    assert.deepEqual(tree.children,[bark,leaves]);
+    assert.ok(bark.geometry.attributes.position.count>420);
+    assert.ok(leaves.material.alphaTest>.25&&leaves.material.side===T.DoubleSide);
+    const {position,uv}=leaves.geometry.attributes;
+    leaves.geometry.computeBoundingBox();
+    const extent=leaves.geometry.boundingBox.getSize(new T.Vector3());
+    assert.ok(Math.min(extent.x,extent.y,extent.z)>.36);
+    assert.ok(position.array.every(Number.isFinite)&&uv.array.every(v=>v>=0&&v<=1));
+    branches.add(Array.from(position.array.slice(0,21)).join());
+  }
+  assert.equal(branches.size,5);
+});
+
+function fitting(id){
+  const s={...EchoWardrobe.initial(8),id};
+  return buildWarehouse(null,id,null,{level:8,s,create:kit=>EchoCast.make(kit,0)});
+}
+test("the armature bake covers the exact supplied topology, sleeves and jacket",()=>{
+  const actor=fitting("mint");
+  const jacket=actor.body.getObjectByName("embroidered-jacket");
+  assert.equal(NailongRig.hem.length,jacket.geometry.attributes.position.count);
+  assert.equal(NailongRig.body.length,NailongMesh[0].points.length*2);
+  assert.ok(NailongRig.hem.some(v=>v>0&&v<255));
+  for(let i=0;i<NailongRig.body.length;i+=6){
+    const [head,arm,fore,leg,low,foot]=NailongRig.body.slice(i,i+6);
+    assert.ok(head+arm+leg<=255&&fore<=arm&&foot<=low&&low<=leg);
+  }
+});
+
+test("the sailor, cap and headset have separate reach targets, including reduced-motion preview",()=>{
+  const hands=new Set();
+  for(const id of ["nailong","mint","courier"]){
+    const actor=fitting(id);
+    const a=Object.freeze({x:0,y:0,z:0,signature:.61});
+    actor.pose(a,.61,0,false,null);
+    const v=actor.body.getObjectByName("nailong-skin").geometry.attributes.position;
+    const palm=new T.Vector3();
+    let count=0;
+    for(const i of NailongMesh[0].arms){
+      if(NailongMesh[0].points[i*3]>0||NailongMesh[0].points[i*3+1]>8000)continue;
+      palm.add(new T.Vector3().fromBufferAttribute(v,i));count++;
+    }
+    palm.divideScalar(count);
+    assert.ok(palm.y>1.58&&palm.x<0,id+" wrist should reach the head");
+    hands.add(palm.y.toFixed(2));
+  }
+  assert.equal(hands.size,3);
+});
+
+test("the support foot holds its ground, the cloth trails a turn and scrubbing resets the pose",()=>{
+  globalThis.matchMedia=()=>({matches:false});
+  try{
+    const actor=fitting("mint"),skin=actor.body.getObjectByName("nailong-skin");
+    const coat=actor.body.getObjectByName("embroidered-jacket").geometry.attributes.position;
+    const sole=NailongRig.body.findIndex((w,k)=>k%6===5&&w===255&&NailongMesh[0].points[(k-5)/2]<0);
+    assert.ok(sole>=0);
+    const position=skin.geometry.attributes.position;
+    const foot=()=>new T.Vector3().fromBufferAttribute(position,Math.floor(sole/6)).applyMatrix4(actor.body.matrixWorld);
+    const pose=(z,t,angle=0,walking=true)=>{
+      actor.pose(Object.freeze({x:0,y:0,z,walking,forward:1,strafe:0}),t,angle,false,null);
+      actor.root.updateMatrixWorld(true);
+      assert.ok(position.array.every(Number.isFinite));
+    };
+    pose(0,0);const start=foot(),hem=coat.getZ(0);
+    for(let n=1;n<=9;n++){
+      pose(.04*n,n/60);
+      const v=foot();assert.ok(Math.abs(v.y-start.y)<.006&&Math.abs(v.z-start.z)<.026);
+    }
+    pose(.36,.18,.25,false);
+    assert.ok(Math.abs(coat.getZ(0)-hem)>.001);
+    pose(0,0);assert.ok(foot().distanceTo(start)<1e-6);
+  }finally{globalThis.matchMedia=()=>({matches:true})}
 });

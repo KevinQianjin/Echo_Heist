@@ -21,14 +21,14 @@ type Mission = {
 }
 type View = {
   missions: Mission[], selected: number, completed: number, polyu: boolean, subject: string,
-  avatar: string, character: string, sound: boolean, muted: boolean, audio: boolean, fullscreen: boolean,
+  avatar: string, revision:number, character: string, sound: boolean, muted: boolean, audio: boolean, fullscreen: boolean,
   standalone: boolean, practice: boolean, visited: boolean
 }
 type Actions = {
   choose(id: number): void, launch(id: number): boolean, selectMode(polyu: boolean): void,
   hour(hour: number): void, chapter(campus: boolean): void,
   map(canvas: HTMLCanvasElement, route: SVGPathElement, dash: SVGPathElement, campus: boolean): void,
-  portrait(canvas: HTMLCanvasElement, id: string): void,
+  portrait(canvas: HTMLCanvasElement, id: string,level:number): void,
   settings(): void, cast(): void, sound(): void, help(): void, screen(): void, academy(): void,
   demo(): void, medals(): void, ranks(): void, trailer(): void, practice(): void,
 }
@@ -63,13 +63,9 @@ const reveal = (image: HTMLImageElement | null) => {
 function Portrait({view, actions}: Props) {
   const portrait = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
-    if (portrait.current) actions.portrait(portrait.current, view.avatar)
-  }, [actions, view.avatar])
-  return view.avatar === 'nailong'
-    ? <span className="eh-avatar eh-badge" aria-hidden>龍<img src="assets/trailer-hero.webp" alt=""
-        fetchPriority="high" decoding="sync" ref={reveal} onLoad={e=>reveal(e.currentTarget)}
-        onError={e=>{ e.currentTarget.hidden=true }}/></span>
-    : <canvas className="eh-avatar" aria-hidden ref={portrait} />
+    if (portrait.current) actions.portrait(portrait.current, view.avatar,view.selected)
+  }, [actions, view.avatar,view.selected,view.revision])
+  return <canvas className="eh-avatar" aria-hidden ref={portrait}><img src="assets/trailer-hero.webp" alt="" /></canvas>
 }
 
 function Tools({view, actions}: Props) {
@@ -92,8 +88,8 @@ function Tools({view, actions}: Props) {
     </div>
     <div className="eh-tools">
       <GlassButton id="dispatch-cast" size="lg" tint={.30} className="eh-cast"
-        title={'選擇角色 · ' + view.character} aria-label={'選擇角色 · ' + view.character} onClick={actions.cast}>
-        <span className="eh-character"><Portrait view={view} actions={actions}/><span><em>角色 · </em>{view.character}</span>
+        title={'奶龍衣櫃 · ' + view.character} aria-label={'奶龍衣櫃 · ' + view.character} onClick={actions.cast}>
+        <span className="eh-character"><Portrait view={view} actions={actions}/><span><em>衣櫃 · </em>{view.character}</span>
           <Icon icon={ArrowDown01Icon} /></span>
       </GlassButton>
       <GlassButtonGroup aria-label="遊戲設定" material="clear" size="lg" tint={.30}>
@@ -245,3 +241,5 @@ export function mount(host: HTMLElement, actions: Actions){
 }
 
 export {mountField, mountPanel} from './field'
+
+export {mountWardrobe} from './wardrobe'

@@ -3,7 +3,7 @@
 import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
-const {createCanvas}=createRequire(import.meta.url)("@napi-rs/canvas");
+const {createCanvas,loadImage}=createRequire(import.meta.url)("@napi-rs/canvas");
 import fs from "node:fs";
 import T from '../dist/vendor/three.min.js'
 globalThis.THREE=T;
@@ -11,7 +11,12 @@ globalThis.document={createElement:()=>createCanvas(1,1)};
 globalThis.matchMedia=()=>({matches:true});
 globalThis.devicePixelRatio=1;
 const here=new URL('../dist/',import.meta.url);
-for(const name of "simulation operations expert guard-policy yard transfer campus harbor hong-kong stations depot-materials operative nailong-mesh cast yard-art transfer-scene campus-facades campus-scene facilities warehouse software port-match port-art relay-art mouse input follow".split(' '))await import(new URL(name+'.js',here));
+for(const name of "simulation operations expert guard-policy yard transfer campus harbor hong-kong hillside stations depot-materials operative nailong-mesh nailong-rig wardrobe threads cast yard-art transfer-scene campus-detail campus-facades campus-scene facilities warehouse software port-match beluga port-art relay-art mouse input follow".split(' '))await import(new URL(name+'.js',here));
+EchoHills.art=await loadImage(fileURLToPath(new URL("assets/ridges.webp",here)));
+EchoHills.vistas=await loadImage(fileURLToPath(new URL("assets/vistas.webp",here)));
+EchoCampusDetail.stone=await loadImage(fileURLToPath(new URL("assets/masonry.webp",here)));
+EchoCampusDetail.leaf=await loadImage(fileURLToPath(new URL("assets/botany.webp",here)));
+EchoCampusDetail.twig=await loadImage(fileURLToPath(new URL("assets/branches.webp",here)));
 const out=resolve(process.argv[2] || fileURLToPath(new URL('assets/',here)))+'/';
 fs.mkdirSync(out,{recursive:true});
 const save=(name,c,quality=89)=>fs.writeFileSync(out+name+'.webp',c.toBuffer("image/webp",quality));

@@ -62,7 +62,7 @@ test("aimed light balls start at the visible toy, score once and briefly light t
   m.advance(.62,{fire:true});assert.equal(m.playerScore,1);
 });
 
-test("only Nailong cheers, with no movement or score change, even before play and after a win",()=>{
+test("Nailong in each outfit cheers, with no movement or score change, even before play and after a win",()=>{
   const sounds=[];
   const m=new EchoPort.Match(level,event=>sounds.push(event),"nailong");
   const player=m.player.clone();
@@ -80,8 +80,10 @@ test("only Nailong cheers, with no movement or score change, even before play an
   assert.equal(sounds.at(-1),"win");m.advance(2);
   assert.equal(m.time,30);assert.equal(m.trick,0);assert.equal(m.playerScore,99);
   for(const avatar of ["courier","mint"]){
-    const other=new EchoPort.Match(level,()=>assert.fail("unexpected sound"),avatar);
-    other.cheer();assert.equal(other.trick,0);
+    const cues=[];
+    const other=new EchoPort.Match(level,name=>cues.push(name),avatar);
+    other.cheer();assert.equal(other.trick,EchoPort.danceDuration);
+    assert.deepEqual(cues,["nailong"]);
   }
 });
 
@@ -156,4 +158,11 @@ test("the practice camera can look around without steering, firing or losing its
     assert.ok(Math.abs(m.yaw-yaw-.43)<.001);
     assert.equal(m.player.angle,Math.PI-m.yaw);
   }
+});
+
+test("a high shot from the starting line does not drop the shoulder camera behind the lower rail",()=>{
+  const {m}=create();
+  m.look(0,-.69);
+  assert.ok(m.camera.position.x< -10.03||m.camera.position.z>4.49);
+  assert.ok(m.camera.position.y>1);
 });

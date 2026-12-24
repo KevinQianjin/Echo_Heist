@@ -1,17 +1,16 @@
 /* Port 07 · Luminous tag court built over the original rainy depot. */
 (()=>{
   "use strict";
-  const T=THREE,V=T.Vector3,TAU=2*Math.PI;
+  const T=THREE,V=T.Vector3,TAU=2*Math.PI,{clamp}=EchoSim;
   function build(kit,lamps,match=null){
-    const {group,box,cyl,ball,beam,obj,mat,live,avatar}=kit;
+    const {group,box,cyl,ball,beam,obj,mat,live}=kit;
     const root=group(0,0,0,live),ice=mat(0xe6f1fa),dark=mat(0x102039),teal=mat(0x157580);
     const mint=mat(0x5cffe3,true),sun=mat(0xff8948,true),amber=mat(0xf1a840),black=mat(0x06182b);
     const red=mat(0xf46639),white=mat(0xfaffff,true),slate=mat(0x455772);
-    const tint=avatar==="nailong"?mat(0xfcc64b):avatar==="mint"?mat(0x34bd95):mat(0xd37e34);
-    const paw=avatar==="nailong"?mat(0xad713d):avatar==="mint"?mat(0xdbfff2):dark;
+    const tint=mat(kit.colors?.cloth??0x163753),paw=mat(0xad713d);
     const halo=(mesh,radius,color,fixture)=>{
       const light={position:new V(),radius,color,fixture,owner:root};
-      lamps.push(light);return ()=>mesh.getWorldPosition(light.position);
+      lamps.push(light);return power=>{light.radius=radius*power;mesh.getWorldPosition(light.position);};
     };
     function hoop(parent,x,y,z,r,weight,m){
       const ring=obj(new T.TorusGeometry(r,weight,6,28),m,x,y,z,parent);
@@ -19,7 +18,7 @@
     }
     // Joined walkways in the same coordinates as the match's height function.
     const [a,b]=kit.level.car||[0,0],run=b-a,rise=kit.level.upper||0,length=Math.hypot(run,rise);
-    if(match){
+    if(match&&!match.preview){
       const ramp=group((a+b)/2,rise/2,0,root);
       ramp.rotation.z=Math.atan2(rise,run);
       box(0,-.094,0,length,.19,2.35,slate,ramp);
@@ -49,39 +48,10 @@
     // The same two-handed toy and its animated energy meter are seen through both lenses.
     function makePlayer(echo=false){
       const owner=group(0,0,0,root);
-      const rig=group(0,0,0,owner),toy=group(0,0,0,rig),rings=[],meter=[];
-      function drum(z,r,len,m){
-        const piece=cyl(0,0,z,r,r,len,m,20,toy);piece.rotation.x=Math.PI/2;return piece;
-      }
-      ball(0,0,.053,.177,.154,.192,teal,toy);
-      box(0,.008,.056,.316,.154,.359,ice,toy);
-      box(0,-.043,.135,.315,.055,.39,dark,toy);
-      drum(-.108,.141,.074,dark);drum(-.15,.117,.04,slate);
-      drum(-.174,.09,.017,black);hoop(toy,0,0,-.19,.068,.009,mint);
-      for(const s of [-1,1])box(s*.117,.026,-.163,.016,.065,.012,amber,toy);
-      // A white droplet crest, stripe and five visible illuminated charge cells.
-      ball(0,.014,-.195,.024,.034,.006,mint,toy);
-      box(0,.133,.052,.19,.065,.291,dark,toy);
-      for(let i=0;i<5;i++)meter.push(box(0,.169,-.06+i*.054,.126,.011,.034,mint,toy));
-      for(const s of [-1,1]){
-        box(.17*s,.014,.05,.034,.086,.21,teal,toy);
-        box(.19*s,.013,.052,.009,.031,.157,mint,toy);
-        box(.14*s,.084,.127,.035,.038,.29,amber,toy);
-      }
-      drum(.26,.149,.17,teal);drum(.21,.16,.043,dark);
-      drum(.312,.142,.057,ice);drum(.466,.097,.24,mint);
-      for(const z of [.365,.438,.511])rings.push(hoop(toy,0,0,z,.123,.024,teal));
-      drum(.577,.137,.087,dark);drum(.625,.122,.042,ice);
-      hoop(toy,0,0,.65,.104,.017,mint);
-      const pearl=ball(0,0,.653,.081,.081,.063,white,toy);
-      const muzzle=group(0,0,.701,toy),flash=halo(pearl,.17,echo?"#ad92ff":"#33ffd7",owner);
+      const rig=group(0,0,0,owner),toy=group(0,0,0,rig);
+      const whale=buildBeluga(kit,toy,echo),{muzzle,anchors}=whale;
+      const flash=halo(whale.film,.17,echo?"#ad92ff":"#33ffd7",owner);
       const pulseLight=new T.PointLight(0x6effeb,0,2.75,1.8);owner.add(pulseLight);
-      const anchors=[new V(-.02,-.147,.008),new V(.174,-.121,.312)];
-      for(const [i,at] of anchors.entries()){
-        const band=group(at.x,at.y,at.z,toy);
-        box(0,0,0,.095,.176,.087,dark,band);
-        if(i)box(-.084,.033,0,.218,.059,.089,teal,band);
-      }
       function segment(){
         const part=cyl(0,0,0,.083,.098,1,tint,12,rig);
         return (a,b,m)=>{
@@ -109,7 +79,7 @@
         for(const o of clearPart)o.material=o.material===mint||o.material===white?glow:glass;
       }
       const hearts=[];
-      if(avatar==="nailong"&&!echo){
+      if(!echo){
         const heart=new T.Shape();
         heart.moveTo(0,-1);heart.bezierCurveTo(-2, .37,-.65,1.56,0,.53);
         heart.bezierCurveTo(.65,1.56,2,.37,0,-1);
@@ -142,9 +112,13 @@
           const scale=Math.min(.55,height*.37,height*cam.aspect*.41);
           rig.position.copy(cam.position);rig.quaternion.copy(cam.quaternion);
           rig.rotateY(Math.PI);rig.scale.setScalar(scale);
-          const side=Math.min(1,cam.aspect*1.08);
-          toy.position.set((-.43+zoom*.27)*side+swing,-.39+.078*zoom+.013*Math.abs(stride)-.089*dip,1.06-.068*kick);
-          toy.rotation.set(-.205-.04*zoom-kick*.068+.12*dip,.213-zoom*.1,-.16*dip,"YXZ");
+          const side=Math.min(1,cam.aspect);
+          // Fit the full spread of the flukes inside the lens on narrow screens,
+          // even while the camera zooms. The model stays below the reticle.
+          const x=(-.48+zoom*.16)*side+swing;
+          const depth=Math.max(1.13+.11*zoom,.34+(Math.abs(x)+.194)*cam.projectionMatrix.elements[0]/.91);
+          toy.position.set(x,-.44+.036*zoom+.013*Math.abs(stride)-.089*dip-.31*Math.max(0,depth-1.3),depth-.053*kick);
+          toy.rotation.set(-.204-.011*zoom-kick*.064+.12*dip,(.213-zoom*.1)*side,-.16*dip,"YXZ");
           if(m.cursor){
             toy.rotation.y-=Math.atan(m.cursor.x/cam.projectionMatrix.elements[0])*.75;
             toy.rotation.x-=Math.atan(m.cursor.y/cam.projectionMatrix.elements[5])*.72;
@@ -156,8 +130,8 @@
           }
         }else{
           rig.position.copy(m.player);rig.rotation.set(0,m.player.angle,(m.player.pivot?.lean||0)*.27,"YXZ");rig.scale.setScalar(1);
-          const center=avatar==="mint"?1.005:1.235;
-          toy.position.set(-.32,center+.04*zoom+.018*Math.abs(stride)-.092*dip,.426-.052*kick);
+          const center=1.235;
+          toy.position.set(-.30,center+.04*zoom+.018*Math.abs(stride)-.092*dip,.387-.052*kick);
           toy.rotation.set((m.aimTilt??m.tilt)*.78-.055-.076*kick+.142*dip,.054+(m.twist||0),-.09*dip,"YXZ");
           if(m.nailong){
             const f=m.player.flair;
@@ -174,28 +148,26 @@
         }
         if(!fp&&m.player.giant)rig.scale.multiplyScalar(1.32);
         for(const o of clearPart){o.receiveShadow=!fp;o.frustumCulled=!fp;}
-        meter.forEach((bar,i)=>bar.material=m.recharge?sun:i<(1-m.heat)*5?mint:slate);
-        rings.forEach((r,i)=>{r.material=m.recharge?amber:teal;r.position.z=.365+i*.073+kick*.022*(i-1);});
-        pearl.scale.setScalar(.081+.036*kick);
+        whale.animate(m,t,dip);
         const grips=anchors.map(a=>a.clone().applyQuaternion(toy.quaternion).add(toy.position));
         m.grips=grips;
         arms.forEach(({upper,lower,hand,cuff},i)=>{
           const side=i?1:-1,wrist=grips[i];
-          const shoulder=fp?new V(side*.77,-.71,.17):new V(side*.253,avatar==="mint"?.9:1.35,0);
+          const shoulder=fp?new V(side*.77,-.71,.17):new V(side*.253,1.35,0);
           const elbow=shoulder.clone().lerp(wrist,.48);
           elbow.y-=fp?.052:.148;elbow.z-=.066;elbow.x+=side*.08;
-          const hide=!fp&&avatar==="nailong";
+          const hide=!fp;
           const size=hide?.001:1;
           if(hide)elbow.copy(shoulder);
           upper(shoulder,elbow,tint);lower(hide?wrist:elbow,wrist,tint);
-          hand.position.copy(wrist);hand.scale.setScalar(hide?.9:1);
+          hand.position.copy(wrist);hand.scale.setScalar(hide?.84:1);
           cuff.position.copy(wrist).lerp(elbow,.29);
           cuff.scale.setScalar(size);
           cuff.quaternion.setFromUnitVectors(new V(0,1,0),wrist.clone().sub(elbow).normalize());
         });
         rig.updateMatrixWorld(true);
-        m.tip=muzzle.getWorldPosition(new V());flash();
-        pulseLight.position.copy(m.tip);pulseLight.intensity=.6+kick*6.9;
+        m.tip=muzzle.getWorldPosition(new V());flash(fp?kick:.23+.77*kick);
+        pulseLight.position.copy(m.tip);pulseLight.intensity=.08+kick*3.2;
         hearts.forEach((heart,i)=>{
           const a=(u-i*.085)/.74,side=i%2?1:-1;
           heart.visible=!!m.trick&&a>0&&a<1;
@@ -215,6 +187,8 @@
       }
       return {root:owner,draw:player};
     }
+
+    if(match?.preview)return makePlayer();
 
     // Inflate the supplied character mesh once. Rounded paws, short feet and an oversized
     // face give the floating toys a different silhouette from the playable character.

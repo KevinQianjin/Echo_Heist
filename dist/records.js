@@ -223,7 +223,7 @@
       if(battle?.untouched)earned.add("untouched");
       if(battle?.best>=8)earned.add("eight");
       if(battle?.king)earned.add("king");
-      if(avatar==="nailong")this.write("dragon/"+level,true);
+      if(["nailong","mint","courier"].includes(avatar))this.write("dragon/"+level,true);
       if(EchoCampaign.levels.slice(0,7).every(l=>this.read("dragon/"+l.id)))earned.add("dragon");
       if(level===7){
         if(result.tags>=3)earned.add("bubbles");

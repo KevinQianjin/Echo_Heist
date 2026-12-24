@@ -10,7 +10,7 @@
   ];
   class Match{
     constructor(level,sound=()=>{},avatar="courier"){
-      this.level=level;this.sound=sound;this.isPort=true;this.nailong=avatar==="nailong";
+      this.level=level;this.sound=sound;this.isPort=true;this.nailong=["nailong","mint","courier"].includes(avatar);
       this.camera=new T.PerspectiveCamera(64,1,.055,105);
       this.cover=boxes.map(([a,b,c,d,h])=>[a,b,c,d,h]);
       this.solids=[...level.blocks.map(r=>[...r,1.42]),...this.cover,
@@ -95,7 +95,10 @@
           factor-=.09;
         }
         cam.position.addScaledVector(offset,factor);
-        cam.position.y=Math.max(cam.position.y,this.height(cam.position.x)+.31);
+        // The depot perimeter has two low rails. When looking up from behind
+        // the player the shoulder lens must clear the top bar as well as the floor.
+        const rail=cam.position.x< -10.03||cam.position.x>16.01||Math.abs(cam.position.z)>4.49;
+        cam.position.y=Math.max(cam.position.y,this.height(cam.position.x)+(rail?1.09:.31));
       }
       cam.lookAt(focus);cam.updateMatrixWorld();
       this.eye=eye;this.forward=dir;this.right=right;

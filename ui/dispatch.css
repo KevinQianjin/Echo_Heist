@@ -5,6 +5,7 @@
 @import "./field.css";
 @source "./dispatch.tsx";
 @source "./field.tsx";
+@source "./wardrobe.tsx";
 @source "./liquid-glass";
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -317,7 +318,7 @@ canvas.eh-avatar {object-position:50% 5%}
 #dispatch #dispatch-note:not([hidden])+span{display:none}
 @media(min-width:382px) and (max-width:950px) and (orientation:portrait){
   #dispatch .eh-tools button.eh-cast{width:auto;padding-right:9px}
-  #dispatch .eh-character::after{content:"角色";font-size:13px;color:#cbf7ff}
+  #dispatch .eh-character::after{content:"衣櫃";font-size:13px;color:#cbf7ff}
 }
 @media(max-width:1090px){#dispatch .eh-character em{display:none}}
 

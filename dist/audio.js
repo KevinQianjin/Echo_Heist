@@ -364,7 +364,7 @@
         play(n,at,length,peak,.011,f);
       };
       const chime=(notes,spacing,level=.13)=>notes.forEach((f,i)=>{tone(f,f,.29,level,"sine",spacing*i);tone(f*2.01,f*2,.12,level*.26,"sine",spacing*i);});
-      if(this.avatar==="nailong"){
+      if(this.avatar){
         // Original voiced chirps. Bend the pitch within each syllable, with a quieter second harmonic.
         const chirp=(from,peak,to,length,at,volume)=>{
           for(const h of [1,2]){

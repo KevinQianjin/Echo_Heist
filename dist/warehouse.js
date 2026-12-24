@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const T=THREE, {H,spots}=EchoSim;
-  function buildWarehouse(level,avatar='courier',hour){
+  function buildWarehouse(level,avatar='nailong',hour,fitting){
     const fixed=new T.Group(), live=new T.Group();
     const materials=new Map();
     const mat=(color,emission=false)=>{
@@ -114,6 +114,13 @@
     const lighting=level?.campus?DepotArt.campusLighting(level.id,hour):null;
     fixed.userData.lighting=lighting;
     const kit={fixed,live,mat,obj,box,cyl,ball,beam,group,plate,rail,label,crate,band,level,avatar,lighting};
+    if(globalThis.EchoWardrobe){
+      const i=level?.id??fitting?.level??0;
+      kit.fittingId=i;
+      kit.outfit={...(fitting?.s||EchoWardrobe.get(i)),id:avatar};
+      kit.colors=EchoWardrobe.palette(kit.outfit,i);
+    }
+    if(fitting)return fitting.create(kit);
     if(!level)return buildDockCrew(kit).portrait();
     if(level.academy)return EchoRooftop.build(kit);
     if(level.car)return buildTransferScene(level,kit);
@@ -128,7 +135,10 @@
         return model.animate(game,time,camera);
       }};
     }
-    if(level.campus)return finish(buildCampus(kit));
+    if(level.campus){
+      globalThis.EchoHills?.surround(kit);
+      return finish(buildCampus(kit));
+    }
     if(level.id>1)return finish(buildFacility(level,kit));
 
     // The cutaway slab and its inset anchor plates.

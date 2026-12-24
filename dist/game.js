@@ -1,4 +1,4 @@
-(() => {
+(async () => {
   "use strict";
   const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
   const fieldBounds=EchoDispatch.mountField($("#field-ui"));
@@ -25,11 +25,7 @@
     return {id:Number(match[1]),quiz:!!match[2]};
   }
   let storage;try{storage=window.localStorage;}catch{}
-  let avatar="courier";
-  try{
-    const saved=storage?.getItem("echo-heist-avatar-v1");
-    if(Object.hasOwn(EchoCast.names,saved))avatar=saved;
-  }catch{}
+  let avatar="nailong",wardrobe=null,wardrobeRevision=0;
   const savedCamera=()=>EchoInput.savedCamera(sim.level,storage);
   const library=new EchoQuiz.Library(storage),book=new EchoRecords.Book(storage);
   function enableLinkedQuiz(){
@@ -40,7 +36,8 @@
   const firstLink=query?.get("camera")==="first";
   const linkedAvatar=query?.get("avatar");
   const linkedCamera=["first","follow","overhead","isometric"].includes(query?.get("camera"))?query.get("camera"):null;
-  if(!watchLink&&Object.hasOwn(EchoCast.names,linkedAvatar))avatar=linkedAvatar;
+  let outfitLink=!watchLink&&Object.hasOwn(EchoCast.names,linkedAvatar)?linkedAvatar:null;
+  const outfitFor=i=>outfitLink||EchoWardrobe.get(i).id;
   const link=watchLink?null:linkedLevel()||(query?.get("arena")==="7"?{id:7,quiz:library.settings.enabled}:null),saved=readProgress(),completed=new Set(saved.completed),polyuCompleted=new Set(saved.polyuCompleted);
   function syncClears(){
     const latest=readProgress();
@@ -60,6 +57,8 @@
   const lastPreview=book.read("map/last");
   const opening=link?.id||(validId(lastPreview)?lastPreview:saved.current);
   let campusHour=book.read("map/hour");
+  await Promise.all([EchoWardrobe.ready,opening>=8&&Promise.race([EchoCampusDetail.ready,new Promise(r=>setTimeout(r,2600))])]);
+  avatar=outfitFor(opening);
   let sim=createMission(opening),receipt=null,view;
   sim.quizEnabled=library.settings.enabled;
   let attempt=new EchoRecords.Attempt(sim);
@@ -126,7 +125,7 @@
     const retry=lesson>0&&sim.status==="caught";
     if(!retry&&sim.status!=="ready")goHome();
     mouse.use(null);mouse.hold(false);resetInput();shell.inert=true;
-    academy=EchoAcademy.open({mouse,mixer,book,avatar,lesson,software:!!view.soft,
+    academy=EchoAcademy.open({mouse,mixer,book,avatar:outfitFor(0),lesson,software:!!view.soft,
       nextName:(retry?"重試本輪 · ":"前往 ")+String(returnId).padStart(2,"0")+" "+levels[returnId-1].title,
       exit(next){
         academy=null;shell.inert=false;last=performance.now();accumulator=0;
@@ -260,6 +259,7 @@
     }
   }
   function presentMission(clock=0,mode=view.mode){
+    avatar=outfitFor(sim.level.id);mixer.avatar=avatar;if(view)view.avatar=avatar;
     resetInput();lastHUD="";lastSerial=0;fxTime=clock;
     $("#fh-message").hidden=true;loadBrief();if(view){view.setMission(sim,mode);cameraButtonsState();}
     last=performance.now();accumulator=0;lastDraw=-1;
@@ -313,7 +313,7 @@
     renderDispatch({
       selected:previewId,completed:modeClears().size,visited:!!book.read("map/campus"),
       polyu:sim.quizEnabled,subject:EchoQuiz.subjects[library.settings.subject],
-      avatar,character:EchoCast.names[avatar],audio:!!mixer.Context,sound:!mixer.muted&&mixer.awake,muted:mixer.muted,
+      avatar:outfitFor(previewId),revision:wardrobeRevision,character:EchoCast.names[outfitFor(previewId)],audio:!!mixer.Context,sound:!mixer.muted&&mixer.awake,muted:mixer.muted,
       fullscreen:!!document.fullscreenElement,standalone:document.documentElement.hasAttribute("data-standalone"),
       practice:!watchLink&&query?.get("arena")==="7"&&opening===7,
       missions:levels.map(l=>{
@@ -627,7 +627,7 @@
     hud(true);
   }
   function cheer(){
-    if(avatar!=="nailong"||watch||port||modal.open||sim.status!=="playing"||
+    if(watch||port||modal.open||sim.status!=="playing"||
        sim.cargo==="carried"||sim.cheerUntil>sim.time)return;
     sim.cheerUntil=sim.time+EchoPort.danceDuration;mixer.effect("nailong");
   }
@@ -678,7 +678,9 @@
   }
   function closePanel(refresh=true,enteringWatch=false){
     if(!modal.open)return;
-    const old=panelMode;panelMode="";modal.hide();resetInput();last=performance.now();accumulator=0;
+    const old=panelMode;panelMode="";
+    if(wardrobe){wardrobe.close();wardrobe=null;}
+    modal.hide();resetInput();last=performance.now();accumulator=0;
     if(old==="replay"){stopReplay?.();stopReplay=null;}
     if(old==="duel"){duel?.stop();duel=null;}
     if(old==="demo"){
@@ -691,33 +693,36 @@
   }
   function btn(text,fn){const e=document.createElement("button");e.type="button";e.textContent=text;e.onclick=fn;return e;}
   function castMenu(b,a){
-    b.append(element("p","crew-note","三位角色的速度、生命與發球威力相同。"));
-    const traits={courier:"經典戰術裝備",nailong:"粵語提示及賣萌動作",mint:"半透明薄荷雙翼"};
-    const list=element("div","cast-list");
-    for(const [id,name] of Object.entries(EchoCast.names)){
-      const pick=btn("",()=>{
-        try{storage?.setItem("echo-heist-avatar-v1",id);}catch{}
-        if(avatar!==id){
-          avatar=id;
-          mixer.avatar=id;
-          view.avatar=id;
-          const {yaw,tilt,manualRoute}=view.follow;
-          view.setMission(sim);
-          Object.assign(view.follow,{yaw,tilt,manualRoute,clock:fxTime});view.draw(fxTime);
-        }
-        closePanel();if(sim.status!=="ready")showMsg("目前角色 · "+name);
-        if(id==="nailong")mixer.effect("nailong");
-      });
-      pick.setAttribute("aria-pressed",String(id===avatar));
-      const canvas=element("canvas");canvas.setAttribute("aria-hidden","true");
-      WarehouseView.portrait(canvas,id);
-      pick.append(canvas,element("strong",null,name),element("span","crew-trait",traits[id]),element("small",null,id===avatar?"使用中":"選用"));
-      list.append(pick);
-    }
-    const credit=element("p","cast-credit","本遊戲僅供非商用學習與教育。奶龍形象版權歸原權利人所有。模型改編自 ");
-    const source=element("a",null,"WeDai 的 Blender 模型（GitHub）");
-    source.href="https://github.com/bigdiu/naiwa-nailoong-blender-model";source.target="_blank";source.rel="noopener noreferrer";
-    credit.append(source,"。");b.append(list,credit);a.append(btn(sim.status==="ready"?"返回選關":"返回遊戲",closePanel));
+    const home=sim.status==="ready",level=home?previewId:sim.level.id;
+    const content=element("div","wardrobe");
+    b.append(content);
+    wardrobe=EchoDispatch.mountWardrobe(content,level,["特工學院",...levels.map(l=>l.title)],EchoCast.names,outfitLink);
+    const apply=btn("儲存穿搭",async()=>{
+      if(wardrobe.data.pending){apply.textContent="正在讀取，請稍候再按";return}
+      const active=wardrobe;
+      apply.disabled=true;
+      const saved=await EchoWardrobe.save(active.data.fits);
+      if(active!==wardrobe)return;
+      outfitLink=null;wardrobeRevision++;
+      avatar=outfitFor(sim.level.id);mixer.avatar=avatar;view.avatar=avatar;
+      if(!home){
+        const {yaw,tilt,manualRoute}=view.follow;
+        view.setMission(sim);
+        Object.assign(view.follow,{yaw,tilt,manualRoute,clock:fxTime});view.draw(fxTime);
+      }
+      closePanel();
+      if(!saved){
+        const tip=$("#dispatch-note");
+        if(home){clearTimeout(modeNote);tip.textContent="本機空間不足，本次穿搭只在此頁生效。";tip.hidden=false;modeNote=setTimeout(()=>{tip.hidden=true},4200)}
+        else showMsg("無法儲存，本次穿搭只在此頁生效。");
+      }else if(!home)showMsg("奶龍衣櫃 · "+EchoCast.names[avatar]);
+    });
+    apply.id="wd-apply";
+    a.append(apply,btn("取消",closePanel));
+    const credit=element("small","wd-credit","非商用學習展示 · 奶龍形象歸原權利人所有 · ");
+    const link=element("a",null,"WeDai 模型來源");
+    link.href="https://github.com/bigdiu/naiwa-nailoong-blender-model";link.target="_blank";link.rel="noopener noreferrer";
+    credit.append(link);b.append(credit);
   }
   function dialog(mode,demoQuiz=false,demoLevel=sim.level.id){
     if(watch||academy||sim.status==="countdown")return;
@@ -727,7 +732,7 @@
     const info={
       review:[sim.review?.timeout?"TIME LOOP ENDED":"ECHO RECORDING",
         EchoLoopUI.reviewTitle(sim)],
-      cast:["CREW","選擇角色"],
+      cast:["WARDROBE","奶龍衣櫃"],
       confirmRetry:["TIME SUSPENDED","重試本輪？"],
       duel:["OPERATION "+String(sim.level.id).padStart(2,"0")+"  /  "+sim.level.title,"光球對戰"],
       replay:["LOOP REPLAY","失敗前的行動"],guide:["FIELD MANUAL","操作指南"],pause:["TIME SUSPENDED","行動暫停"],
@@ -1098,7 +1103,7 @@
     controls.hidden=!enabled;
     shell.dataset.relay=id||"";
     fire.hidden=!id;
-    $("#fh-cheer").hidden=$("#relay-cheer").hidden=!enabled||avatar!=="nailong"||sim.cargo==="carried"||!!id;
+    $("#fh-cheer").hidden=$("#relay-cheer").hidden=!enabled||sim.cargo==="carried"||!!id;
     if(!id)return;
     const gauge=sim.hot?"red":sim.burst===2?"amber":sim.shots.at(-1)?.burst===3&&sim.time-sim.shots.at(-1).at<1.92?"blue":"green";
     shell.dataset.heat=gauge;
@@ -1190,7 +1195,7 @@
        Math.hypot(sim.player.x-sim.frames[0].x,sim.player.z-sim.frames[0].z)<.2)
       text=mobile?"推動左側搖桿移動":mouse.locked?"WASD 或方向鍵移動　按住 Alt 點選機關":"WASD 或方向鍵移動　直接點標記前往";
     if(text&&!mouse.alt&&!mouse.retry){tip.hidden=false;if(tip.textContent!==text)tip.textContent=text;}
-    if(!fieldVoice||avatar!=="nailong"||sim.level.id!==1||!view.perspective||mobile)return;
+    if(!fieldVoice||sim.level.id!==1||!view.perspective||mobile)return;
     if(y.running&&!y.introduced&&!offered.has("aim")){
       y.introduced=true;offered.add("aim");coach.speak("aim");
     }
@@ -1353,10 +1358,10 @@
         accumulator-=EchoSim.STEP;
       }
     }else accumulator=0;
-    const targetRate=modal.open?3:view.soft?24:view.perspective?60:40;
+    const targetRate=modal.open?3:view.soft||view.mobileGPU?30:60;
     // Keep the red sight, the visible guard and the next click on the same simulation step.
     const changed=sim.shotTarget&&sim.time!==lastAimTime;
-    if(changed||now-lastDraw>=1000/targetRate){
+    if(changed||now-lastDraw>=1000/targetRate-1){
       view.draw(fxTime);lastDraw=now;lastAimTime=sim.time;hud();
     }
     // A handoff can be followed by a rewind before the next low-rate render.
@@ -1603,7 +1608,7 @@
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===pid)resetStick();};
   $("#touch-use").onclick=action;
   const renderDispatch=EchoDispatch.mount($("#dispatch"),{
-    map:EchoCityMap.draw,portrait:WarehouseView.portrait,
+    map:EchoCityMap.draw,portrait:(canvas,id,i)=>EchoWardrobe.studio(canvas,i,{...EchoWardrobe.get(i),id}),
     choose,
     chapter(campus){
       const id=book.read(campus?"map/campus":"map/city");

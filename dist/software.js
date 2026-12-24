@@ -31,7 +31,7 @@
     const pv=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),mx=new T.Matrix4();
     root.updateMatrixWorld(true);
     root.traverseVisible(o=>{
-      if(!o.isMesh||!o.castShadow||o.material.isMeshBasicMaterial)return;
+      if(!o.isMesh||!o.castShadow||o.material.isMeshBasicMaterial||o.material.alphaTest>0)return;
       const g=o.geometry,attr=g.attributes.position,v=attr.array,ix=g.index?.array;
       const m=mx.multiplyMatrices(pv,o.matrixWorld).elements,verts=new Float32Array(attr.count*3);
       for(let i=0;i<v.length;i+=3){
@@ -82,22 +82,26 @@
   class SoftwareView {
     constructor(canvas,fixed,live){
       this.canvas=canvas;this.ctx=canvas.getContext("2d",{alpha:true});this.fixed=fixed;this.live=live;
-      this.pv=new T.Matrix4();this.mvp=new T.Matrix4();this.nm=new T.Matrix3();this.normal=new T.Vector3();
+      this.frustum=new T.Frustum();this.pv=new T.Matrix4();this.mvp=new T.Matrix4();this.nm=new T.Matrix3();this.normal=new T.Vector3();
       this.shadow=makeShadowMap(fixed);this.lightMatrix=new T.Matrix4();
       this.sun=fixed.userData.lighting?new T.Vector3().fromArray(fixed.userData.lighting.from).normalize():light;
+      this.eye=new T.Vector3();this.half=new T.Vector3();
       this.vectors=Array.from({length:3},()=>new T.Vector3());
     }
     resize(w,h,follow=false){
-      const ratio=follow?min(devicePixelRatio||1,1.25,768/w,510/h):min(devicePixelRatio||1,1.25,1370/w,870/h);
+      this.sourceWidth=w;this.sourceHeight=h;this.follow=follow;this.pendingResize=false;
+      this.samples=0;this.elapsed=0;
+      const cap=this.stepDown?528:768;
+      const ratio=follow?min(devicePixelRatio||1,1.25,cap/w,cap*.665/h):min(devicePixelRatio||1,1.25,1370/w,870/h);
       this.w=this.canvas.width=max(1,Math.round(w*ratio));this.h=this.canvas.height=max(1,Math.round(h*ratio));
       this.img=this.ctx.createImageData(this.w,this.h);this.depth=new Float32Array(this.w*this.h);
       this.cached=null;this.cachedZ=null;
       this.previousView=new T.Matrix4();
     }
     scan(root){
-      root.updateMatrixWorld(true);
-      root.traverseVisible(o=>{
+      const visit=o=>{
         if(!o.isMesh)return;
+        if(o.frustumCulled&&!this.frustum.intersectsObject(o))return;
         if(root===this.fixed&&o.userData.faded){this.foreground.push(o);return;}
         const geo=o.geometry,p=geo.attributes.position,uv=geo.attributes.uv,n=geo.attributes.normal;
         if(!p)return;
@@ -114,13 +118,27 @@
           this.weights=new Float32Array(needed);
           this.verts=new Float32Array(needed*3);
           this.shade=new Float32Array(needed*3);
+          this.smooth=new Float32Array(needed*2);
         }
+        // Keep curved characters and the lacquered whale smooth on the CPU path.
+        // Interpolate diffuse and a soft key-light reflection, not RGB textures.
+        const smooth=n&&!m.isMeshBasicMaterial&&o.userData.softSurface?this.smooth:null;
+        const gloss=o.userData.polished?1-(m.roughness??.6):0;
         const verts=this.verts,weights=perspective?this.weights:null;
         const receive=o.receiveShadow&&!m.isMeshBasicMaterial,shade=receive?this.shade:null;
         let visible=false,clip=false;
         const sh=this.shadow,lm=this.lightMatrix.multiplyMatrices(sh.pv,o.matrixWorld).elements,ss=sh.size-1;
         for(let i=0;i<p.count;i++){
           const k=i*3,x=v[k],y=v[k+1],z=v[k+2];
+          if(smooth){
+            const normal=this.normal.fromBufferAttribute(n,i).applyMatrix3(this.nm).normalize();
+            const sun=normal.dot(light),facing=normal.dot(this.eye);
+            smooth[2*i]=.68+.35*sun+.052*normal.y+.06*(1-abs(facing));
+            if(gloss){
+              const h=max(0,normal.dot(this.half)),rim=max(0,1-abs(facing));
+              smooth[2*i+1]=gloss*(99*Math.pow(h,32)+88*Math.pow(rim,4)+20*max(0,normal.y));
+            }else smooth[2*i+1]=0;
+          }
           verts[k]=d[0]*x+d[4]*y+d[8]*z+d[12];
           verts[k+1]=d[1]*x+d[5]*y+d[9]*z+d[13];
           verts[k+2]=d[2]*x+d[6]*y+d[10]*z+d[14];
@@ -154,9 +172,10 @@
           if(ymax<ymin)return;
           const long=(xc-xa)/(yc-ya),upper=yb>ya?(xb-xa)/(yb-ya):0,lower=yc>yb?(xc-xb)/(yc-yb):0;
           let brightness=1,face=0;
-          if(!m.isMeshBasicMaterial && n){
+          if(!m.isMeshBasicMaterial && n && (!smooth||receive)){
             this.normal.fromBufferAttribute(n,n0).add(this.vectors[0].fromBufferAttribute(n,n1)).add(this.vectors[1].fromBufferAttribute(n,n2)).applyMatrix3(this.nm).normalize();
             brightness=.62+.47*max(0,this.normal.dot(light))+.085*this.normal.y;face=this.normal.x;
+            if(smooth){brightness=1;face=0;}
             if(m.emissiveMap&&m.emissiveIntensity>1)brightness=max(brightness,1.24);
           }
           let R=min(255,cr*brightness*(1-.025*face)),G=min(255,cg*brightness),B=min(255,cb*(brightness+.037*face));
@@ -181,12 +200,19 @@
               const z=z0+dz1*s+dz2*k,di=y*w+x;if(z>depth[di]+.000001)continue;
               const divisor=perspective?1/((1-s-k)*wa+s*wb+k*wc):1;
               const u1=s*wb*divisor,u2=k*wc*divisor,u0=1-u1-u2;
+              let opacity=m.opacity;
               if(tex && coords){
                 const u=coords[2*ia]*u0+coords[2*ib]*u1+coords[2*ic]*u2;
                 const vt=coords[2*ia+1]*u0+coords[2*ib+1]*u1+coords[2*ic+1]*u2;
                 const ti=(min(tex.h-1,max(0,(1-vt)*tex.h|0))*tex.w+min(tex.w-1,max(0,u*tex.w|0)))*4;
-                if(tex.p[ti+3]<95)continue;
+                if(m.transparent)opacity*=tex.p[ti+3]/255;
+                else if(tex.p[ti+3]<95)continue;
                 R=tex.p[ti]*tr;G=tex.p[ti+1]*tg;B=tex.p[ti+2]*tb;
+              }
+              let lit=1,spec=0;
+              if(smooth){
+                lit=u0*smooth[n0*2]+u1*smooth[n1*2]+u2*smooth[n2*2];
+                spec=u0*smooth[n0*2+1]+u1*smooth[n1*2+1]+u2*smooth[n2*2+1];
               }
               if(m.depthWrite!==false)depth[di]=z;
               let shadow=0;
@@ -200,11 +226,17 @@
                     ((lz>sm[si+sh.size]?1-fx:0)+(lz>sm[si+sh.size+1]?fx:0))*fy;}
               }
               const fog=perspective?min(.89,divisor*divisor*.00026):0;
-              const rr=R*(1-.43*shadow)*(1-fog)+40*fog,gg=G*(1-.36*shadow)*(1-fog)+71*fog,bb=B*(1-.29*shadow)*(1-fog)+89*fog;
-              const q=di*4,opacity=m.opacity;
-              if(opacity<1){pix[q]=pix[q]*(1-opacity)+R*opacity;pix[q+1]=pix[q+1]*(1-opacity)+G*opacity;pix[q+2]=pix[q+2]*(1-opacity)+B*opacity;}
-              else{pix[q]=rr;pix[q+1]=gg;pix[q+2]=bb;}
-              pix[q+3]=255;
+              const rr=(R*lit+spec)*(1-.43*shadow)*(1-fog)+40*fog,gg=(G*lit+spec)*(1-.36*shadow)*(1-fog)+71*fog,bb=(B*lit+spec)*(1-.29*shadow)*(1-fog)+89*fog;
+              const q=di*4;
+              if(opacity<1){
+                if(m.blending===T.AdditiveBlending&&pix[q+3]){
+                  pix[q]+=R*opacity;pix[q+1]+=G*opacity;pix[q+2]+=B*opacity;continue;
+                }
+                const below=pix[q+3]*(1-opacity)/255,alpha=below+opacity;
+                if(!alpha)continue;
+                pix[q]=(pix[q]*below+R*opacity)/alpha;pix[q+1]=(pix[q+1]*below+G*opacity)/alpha;
+                pix[q+2]=(pix[q+2]*below+B*opacity)/alpha;pix[q+3]=255*alpha;
+              }else{pix[q]=rr;pix[q+1]=gg;pix[q+2]=bb;pix[q+3]=255;}
             }
           }
         };
@@ -217,12 +249,42 @@
           const poly=clipTriangle([a,b,c],verts,baseTex?coords:null,shade,weights,p.count,this.near);
           for(let i=2;i<poly.length;i++)raster(poly[0],poly[i-1],poly[i],a,b,c);
         }
-      });
+      };
+      if(root!==this.fixed||!this.fixed.userData.lighting){
+        root.updateMatrixWorld(true);root.traverseVisible(visit);
+      }else{
+        // One static transform pass. Sort opaque pieces front to back to avoid
+        // paying for fragments behind the full courtyard and skyline.
+        if(!this.opaque){
+          this.opaque=[];this.blends=[];
+          root.updateMatrixWorld(true);
+          root.traverseVisible(o=>{
+            if(!o.isMesh)return;
+            if(o.material.transparent||!o.material.depthWrite)this.blends.push(o);
+            else this.opaque.push(o);
+          });
+        }
+        const m=this.pv.elements;
+        for(const o of this.opaque){
+          const e=o.matrixWorld.elements;
+          o.userData.order=m[3]*e[12]+m[7]*e[13]+m[11]*e[14]+m[15];
+        }
+        this.opaque.sort((a,b)=>a.userData.order-b.userData.order);
+        for(const o of this.opaque)visit(o);
+        for(const o of this.blends)visit(o);
+      }
     }
     draw(camera){
+      if(this.pendingResize)this.resize(this.sourceWidth,this.sourceHeight,this.follow);
+      const adaptive=this.follow&&!!this.fixed.userData.lighting&&!this.stepDown;
+      const start=adaptive?performance.now():0;
+      this.eye.setFromMatrixColumn(camera.matrixWorld,2).normalize();
+      this.half.copy(this.eye).add(this.sun).normalize();
       this.pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      this.frustum.setFromProjectionMatrix(this.pv);
       this.near=camera.isPerspectiveCamera?camera.near:0;
-      if(!this.cached||!this.previousView.equals(this.pv)){
+      const changed=!this.cached||!this.previousView.equals(this.pv);
+      if(changed){
         this.previousView.copy(this.pv);
         this.foreground=[];this.img.data.fill(0);this.depth.fill(Infinity);this.scan(this.fixed);
         this.cached??=new Uint8ClampedArray(this.img.data.length);
@@ -232,6 +294,16 @@
       this.scan(this.live);
       for(const o of this.foreground)this.scan(o);
       this.ctx.putImageData(this.img,0,0);
+      if(adaptive&&changed){
+        this.elapsed+=performance.now()-start;
+        if(++this.samples>=14){
+          // Cut the moving CPU scene budget only after repeated slow frames.
+          // Text, the sky, menus, native WebGL and the simulation keep their resolution.
+          if(this.elapsed/this.samples>43)this.stepDown=true;
+          this.samples=0;this.elapsed=0;
+          if(this.stepDown)this.pendingResize=true;
+        }
+      }
     }
   }
   globalThis.SoftwareView=SoftwareView;
