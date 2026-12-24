@@ -2,15 +2,66 @@
    the accessible map buttons, independent of the canvas's display resolution. */
 (()=>{
   "use strict";
-  const positions=[null,[805,128],[840,456],[418,196],[569,521],[293,490],[156,123],[587,332],[222,489],[656,157],[832,322],[579,448],[325,219]];
+  const positions=[null,[805,128],[840,456],[418,196],[569,521],[293,490],[156,123],[587,332],[188,232],[500,232],[812,232],[662,536],[338,536]];
   const route="M805 128 L881 214 L881 405 L840 456 L732 348 L683 348 L531 196 H418 L418 256 L503 341 L503 455 L569 521 L409 521 L378 490 H293 L190 387 L190 239 L156 205 V123 L313 280 L495 280 L547 332 H587";
-  const campusRoute="M222 489 L326 385 L516 385 L516 297 L656 157 L750 251 L761 251 L832 322 L706 448 L579 448 L477 346 L452 346 L325 219";
+  const campusRoute="M188 232 L273 281 H415 L500 232 L585 281 H727 L812 232 L906 287 V395 L662 536 L584 581 H416 L338 536";
+  // Oblique park terraces. Each landmark is rendered from its in-game
+  // geometry once at build time, keeping the map usable without WebGL.
+  function terraces({c,fill,line,dot,shine,rnd}){
+    c.fillStyle="#0c2534";c.fillRect(0,0,1000,640);
+    const iso=(x,y,w,d)=>[[x-w,y],[x,y-d],[x+w,y],[x,y+d]];
+    for(let j=-24;j<=22;j++){
+      const a=j*51;
+      line([[0,a],[1000,a+577]],"#4796a221");
+      line([[0,a],[1000,a-577]],"#4796a221");
+    }
+    function slab(x,y,w,d,h,top){
+      fill([[x-w,y],[x,y+d],[x,y+d+h],[x-w,y+h]],"#234055");
+      fill([[x+w,y],[x,y+d],[x,y+d+h],[x+w,y+h]],"#112237");
+      const roof=iso(x,y,w,d);fill(roof,top);line([...roof,roof[0]],"#a9e8d75e",1.3);
+    }
+    function pine(x,y,h){
+      dot(x+3,y+1,h*.32,"#10263069");
+      line([[x,y],[x,y-h*.65]],"#a5805d",1.7);
+      fill([[x-h*.35,y-h*.3],[x,y-h],[x,y-h*.12]],"#418f79");
+      fill([[x+h*.36,y-h*.3],[x,y-h],[x,y-h*.12]],"#215f58");
+    }
+    // Contours and footpaths stay below the luminous route.
+    for(let band=0;band<32;band++){
+      const pts=[];
+      for(let x=0;x<=1010;x+=6){
+        pts.push([x,band*22+13*Math.sin(x*.021+band*.28)+28*Math.sin(x*.009-band*.15)]);
+      }
+      line(pts,"#4c989e26",1);
+    }
+    for(const path of [[[175,210],[64,274],[64,373],[328,526]],[[210,60],[497,226],[793,55]],
+        [[160,232],[501,429],[848,228]],[[306,538],[507,422],[700,534]]]){
+      line(path,"#0b1c29",18);line(path,"#295362",14);line(path,"#8db7b6",1.3);
+    }
+    for(let i=0;i<5;i++){
+      const [x,v]=positions[8+i],y=v-72;
+      shine(x,y,213,["#ae7454","#3e8e92","#3f87bd","#b86854","#5864ac"][i]);
+      slab(x,y,159,92,22,"#345866");
+      slab(x,y-5,147,84,8,i===1?"#317d88":"#30635e");
+      slab(x,y-10,121,68,6,["#a77561","#579489","#778e98","#89595c","#536080"][i]);
+      for(const s of [-1,1]){
+        line([[x+s*127,y+1],[x+s*35,y+55]],"#dfd2a3",2);
+        for(let j=0;j<6;j++)pine(x+s*(133-8*j),y-4+4.9*j,13+18*rnd());
+        for(let j=0;j<3;j++){
+          const lx=x+s*(68+j*18),ly=y+43-j*10;
+          line([[lx,ly],[lx,ly-12]],"#122e38",1.8);
+          shine(lx,ly-12,12,"#ffb157");dot(lx,ly-12,2.4,"#fff6c3");
+        }
+      }
+    }
+  }
   function draw(canvas,glow,dash,campus=false){
     const activeRoute=campus?campusRoute:route;
     glow.setAttribute("d",activeRoute);dash.setAttribute("d",activeRoute);
-    if(canvas.dataset.built)return;
+    const scene=campus?"campus":"1";
+    if(!canvas.getContext||canvas.dataset.built===scene)return;
     canvas.width=1600;canvas.height=1024;
-    canvas.dataset.built="1";
+    canvas.dataset.built=scene;
     const c=canvas.getContext("2d"),rnd=DepotArt.seeded(8711);
     const pick=values=>values[Math.floor(rnd()*values.length)];
     const w=1000,h=640;
@@ -20,6 +71,7 @@
     const line=(pts,color,weight=1)=>{path(pts);c.lineWidth=weight;c.strokeStyle=color;c.stroke();};
     const dot=(x,y,r,color)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();};
     const shine=(x,y,size,col)=>DepotArt.glow(c,x,y,size,col);
+    if(campus)return terraces({c,fill,line,dot,shine,rnd});
     const sea=c.createLinearGradient(0,0,840,540);
     sea.addColorStop(0,"#122f40");sea.addColorStop(.43,"#13415c");sea.addColorStop(1,"#0e2c48");
     c.fillStyle=sea;c.fillRect(0,0,w,h);

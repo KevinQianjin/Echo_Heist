@@ -44,12 +44,13 @@
       camera.position.set(0,1.28,5);camera.lookAt(0,.91,0);camera.updateMatrixWorld();
       renderer.resize(196,282);renderer.draw(camera);
     }
-    constructor(game,mode="follow",avatar="courier"){
+    constructor(game,mode="follow",avatar="courier",hour){
       this.game=game;this.stage=document.querySelector("#stage");this.canvas=document.querySelector("#world");
       this.guide=document.querySelector("#route-guide");this.guideCtx=this.guide.getContext("2d");
       this.you=document.querySelector("#you");this.clock=0;
       this.avatar=avatar;
-      this.model=buildWarehouse(game.level,avatar);this.scene=new T.Scene();
+      this.campusHour=hour;
+      this.model=buildWarehouse(game.level,avatar,hour);this.scene=new T.Scene();
       this.follow=new FollowCamera();
       this.overview=new T.OrthographicCamera(-15,15,10,-10,.1,130);
       this.right=new T.Vector3();
@@ -68,12 +69,14 @@
         this.gpu.shadowMap.autoUpdate=false;this.gpu.shadowMap.needsUpdate=true;
         districtMeshes(this.live);this.staticBatch=batchStatic(this.fixed);this.scene.add(this.staticBatch,this.live);
         this.daylight=new T.Group();this.scene.add(this.daylight);
-        this.daylight.add(new T.HemisphereLight(0xe4f2ff,0x7b7b83,1.65));
+        const sky=new T.HemisphereLight(0xe4f2ff,0x7b7b83,1.65);
+        this.daylight.add(sky);
         const sun=new T.DirectionalLight(0xffebcd,2.14);sun.position.set(-11,22,14);sun.target.position.set(0,0,0);
         sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-16,right:16,top:14,bottom:-14,near:.5,far:60});
         sun.shadow.normalBias=.027;sun.shadow.bias=-.00022;this.daylight.add(sun,sun.target);
         const rim=new T.DirectionalLight(0x8bc8dd,1.36);rim.position.set(8,10,-11);this.daylight.add(rim);
         const warm=new T.PointLight(0xffb556,15,5.8,1.9);warm.position.set(7.3,5.2,-3.7);this.daylight.add(warm);
+        this.lights={sun,sky,rim,warm};
         this.canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();this.useSoftware();this.resize();});
       } catch {this.useSoftware();}
       this.markerEls=Array.from(document.querySelectorAll("[data-place]"));
@@ -88,7 +91,16 @@
       const harbor=document.querySelector("#harbor"),rain=document.querySelector("#rain");
       harbor.hidden=rain.hidden=false;
       if(this.daylight)this.daylight.visible=!this.game.level.car;
-      this.weather=new HarborWeather(harbor,rain,this.game.level.id);
+      const lighting=this.fixed.userData.lighting;
+      if(this.lights){
+        const {sun,sky,rim,warm}=this.lights;
+        sun.position.fromArray(lighting?.from??[-11,22,14]);
+        sun.color.setHex(lighting?.sun??0xffebcd);sun.intensity=lighting?.power??2.14;
+        sky.color.setHex(lighting?.skyLight??0xe4f2ff);sky.intensity=lighting?.ambient??1.65;
+        rim.color.setHex(lighting?.rim??0x8bc8dd);
+        warm.intensity=lighting?lighting.lamps*23:15;
+      }
+      this.weather=new HarborWeather(harbor,rain,this.game.level.id,lighting);
 
       this.scene.environment?.dispose();
       this.scene.environment=this.gpu&&this.weather?this.weather.reflectionMap():null;
@@ -151,7 +163,7 @@
         });
       }
       for(const item of [...geometries,...textures,...materials])item.dispose();
-      this.game=game;this.model=buildWarehouse(game.level,this.avatar);
+      this.game=game;this.model=buildWarehouse(game.level,this.avatar,this.campusHour);
       this.fixed=this.model.fixed;this.live=this.model.live;
       this.follow.setWalls(this.fixed,game.level.id);
       if(this.gpu){

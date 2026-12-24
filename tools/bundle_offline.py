@@ -30,7 +30,7 @@ blocks = ['<script type="text/plain" id="licenses">' + licenses + "</script>"]
 for path in scripts:
     code = (dist / path).read_text()
     if path == "dispatch.js":
-        code = re.sub(r'"(assets/(?:station-(?:[1-9]|1[0-2])|trailer-hero)\.webp)"', lambda m: '"' + data_uri(m[1], "image/webp") + '"', code)
+        code = re.sub(r'"(assets/(?:station-\d+|campus-\d+-\d+|landmark-\d+|trailer-hero)\.webp)"', lambda m: '"' + data_uri(m[1], "image/webp") + '"', code)
     if path in ("audio.js", "academy.js"):
         code = re.sub(r'"(assets/music/[^"]+\.mp3)"', lambda m: '"' + data_uri(m[1], "audio/mpeg") + '"', code)
     code = re.sub(r"</script", lambda _: "<\\/script", code, flags=re.I)

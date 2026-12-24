@@ -6,9 +6,9 @@
   const {min,max,floor,ceil,abs}=Math;
   function texels(map) {
     if(!map?.image?.getContext)return null;
-    if(!textures.has(map)){
+    if(!textures.has(map)||textures.get(map).version!==map.version){
       const {width,height}=map.image;
-      let level={w:width,h:height,p:map.image.getContext("2d").getImageData(0,0,width,height).data};
+      let level={w:width,h:height,version:map.version,p:map.image.getContext("2d").getImageData(0,0,width,height).data};
       textures.set(map,level);
       // The fallback has no GPU mipmaps. Only prefilter fine opaque patterns
       // that would alias at walking distance, never labels or cutout sprites.
@@ -27,7 +27,7 @@
   function makeShadowMap(root) {
     const size=840,map=new Float32Array(size*size);map.fill(Infinity);
     const camera=new T.OrthographicCamera(-15.5,15.5,13.6,-13.6,.1,70);
-    camera.position.set(-11,22,14);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+    camera.position.fromArray(root.userData.lighting?.from??[-11,22,14]);camera.lookAt(0,0,0);camera.updateMatrixWorld();
     const pv=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),mx=new T.Matrix4();
     root.updateMatrixWorld(true);
     root.traverseVisible(o=>{
@@ -84,6 +84,7 @@
       this.canvas=canvas;this.ctx=canvas.getContext("2d",{alpha:true});this.fixed=fixed;this.live=live;
       this.pv=new T.Matrix4();this.mvp=new T.Matrix4();this.nm=new T.Matrix3();this.normal=new T.Vector3();
       this.shadow=makeShadowMap(fixed);this.lightMatrix=new T.Matrix4();
+      this.sun=fixed.userData.lighting?new T.Vector3().fromArray(fixed.userData.lighting.from).normalize():light;
       this.vectors=Array.from({length:3},()=>new T.Vector3());
     }
     resize(w,h,follow=false){
@@ -104,7 +105,9 @@
         if(Array.isArray(m))return;
         this.mvp.multiplyMatrices(this.pv,o.matrixWorld);this.nm.getNormalMatrix(o.matrixWorld);
         const d=this.mvp.elements,w=this.w,h=this.h;
-        const v=p.array,lightColor=m.color.getHex(),cr=(lightColor>>16)&255,cg=(lightColor>>8)&255,cb=lightColor&255;
+        const light=this.sun,tint=!m.isMeshBasicMaterial&&this.fixed.userData.lighting?.tint;
+        const v=p.array,lightColor=m.color.getHex();
+        const cr=((lightColor>>16)&255)*(tint?tint[0]:1),cg=((lightColor>>8)&255)*(tint?tint[1]:1),cb=(lightColor&255)*(tint?tint[2]:1);
         const perspective=this.near>0;
         const needed=p.count+2;
         if(!this.weights||this.weights.length<needed){
@@ -154,6 +157,7 @@
           if(!m.isMeshBasicMaterial && n){
             this.normal.fromBufferAttribute(n,n0).add(this.vectors[0].fromBufferAttribute(n,n1)).add(this.vectors[1].fromBufferAttribute(n,n2)).applyMatrix3(this.nm).normalize();
             brightness=.62+.47*max(0,this.normal.dot(light))+.085*this.normal.y;face=this.normal.x;
+            if(m.emissiveMap&&m.emissiveIntensity>1)brightness=max(brightness,1.24);
           }
           let R=min(255,cr*brightness*(1-.025*face)),G=min(255,cg*brightness),B=min(255,cb*(brightness+.037*face));
           const bias=m.polygonOffset?(perspective ? .000015 : .00020):0;

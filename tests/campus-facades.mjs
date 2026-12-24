@@ -18,6 +18,46 @@ for(const name of ["simulation","operations","expert","guard-policy","yard","tra
   "operative","nailong-mesh","cast","yard-art","campus-facades","campus-scene","warehouse","port-match","port-art","relay-art","follow","view"])
   await import("../dist/"+name+".js");
 
+test("campus water stays local to the courtyard, pavilion and north-facing bay",()=>{
+  const sites=["courtyard-pool","campus-lake","clear-water-bay"];
+  for(let id=8;id<=12;id++){
+    const g=EchoCampaign.createMission(id),model=buildWarehouse(g.level);
+    const water=model.live.children.filter(o=>sites.includes(o.name));
+    assert.deepEqual(water.map(o=>o.name),id<11?[sites[id-8]]:[]);
+    if(!water.length)continue;
+    const {min,max}=new T.Box3().setFromObject(water[0]);
+    assert.ok(max.y<0);
+    if(id===8)assert.ok(min.x>=-6.051&&max.x<=-2.229&&min.z>=-2.101&&max.z<=2.101);
+    if(id===9)assert.ok(min.z>=-6.101&&max.z<=6.101&&max.x>17);
+    if(id===10)assert.ok(max.z< -10&&max.y< -3);
+  }
+});
+test("the four campus light presets change sky, shadows and lamps without changing mission state",()=>{
+  assert.equal(DepotArt.campusLighting(7,21),null);
+  for(const id of [8,9,10,11,12]){
+    const g=EchoCampaign.createMission(id),before=JSON.stringify(g);
+    assert.equal(DepotArt.campusLighting(id,0).time,[18,6,12,18,21][id-8]);
+    const azimuths=new Set(),skies=new Set();
+    for(const hour of [6,12,18,21]){
+      const {fixed,lamps}=buildWarehouse(g.level,"courier",hour);
+      const l=fixed.userData.lighting;
+      assert.equal(l.time,hour);assert.equal(lamps.filter(lamp=>lamp.street).length,hour===12?0:id===10?4:8);
+      skies.add(l.sky.join());azimuths.add(l.from.join());
+      assert.equal(JSON.stringify(g),before);
+    }
+    assert.equal(skies.size,4);assert.equal(azimuths.size,4);
+  }
+});
+test("CUHK marks the timed exit on both rails and dims them on expiry",()=>{
+  const g=EchoCampaign.createMission(9),model=buildWarehouse(g.level);
+  const lamps=model.live.children.filter(o=>o.name==="water-bridge-light");
+  assert.equal(lamps.length,2);
+  for(const [latched,timer,color] of [[false,0,0x334862],[true,7,0x65fff0],[true,2.9,0xffdb84],[false,0,0x334862]]){
+    Object.assign(g,{latched,timer});
+    model.animate(g,0,new T.PerspectiveCamera(),false,null,null,null);
+    assert.ok(lamps.every(o=>o.material.color.getHex()===color));
+  }
+});
 test("the HKU southern bell is visible over the arcade in isometric view, and the clock tower fits the opening lens",()=>{
   const game=EchoCampaign.createMission(8),{fixed}=buildWarehouse(game.level);
   const follow=new FollowCamera();

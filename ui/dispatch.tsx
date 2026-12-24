@@ -1,5 +1,5 @@
 // The simulation owns progress, clocks and inputs.
-import {useLayoutEffect, useRef} from 'react'
+import {useLayoutEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
 import {HugeiconsIcon as Icon} from '@hugeicons/react'
@@ -7,6 +7,7 @@ import {
   ArrowDown01Icon, Award01Icon, BookOpen01Icon, ChartColumnIcon, GameController01Icon,
   HelpCircleIcon, MaximizeScreenIcon, Medal01Icon, MinimizeScreenIcon, Mortarboard01Icon,
   PlayCircleIcon, Robot01Icon, VolumeHighIcon, VolumeMute01Icon,
+  Building03Icon, UniversityIcon, SunriseIcon, Sun03Icon, SunsetIcon, Moon02Icon,
 } from '@hugeicons/core-free-icons'
 import {GlassButton} from './liquid-glass/glass-button'
 import {GlassButtonGroup, GlassButtonGroupItem as Item, GlassButtonGroupSeparator as Divider} from './liquid-glass/glass-button-group'
@@ -16,15 +17,16 @@ import {GlassCard} from './liquid-glass/glass-card'
 
 type Mission = {
   id: number, title: string, district: string, english: string, short: string, difficulty: number,
-  medal?: string, best?: string, position: [number,number]
+  medal?: string, best?: string, position: [number,number], hour: number | null
 }
 type View = {
   missions: Mission[], selected: number, completed: number, polyu: boolean, subject: string,
   avatar: string, character: string, sound: boolean, muted: boolean, audio: boolean, fullscreen: boolean,
-  standalone: boolean, practice: boolean
+  standalone: boolean, practice: boolean, visited: boolean
 }
 type Actions = {
   choose(id: number): void, launch(id: number): boolean, selectMode(polyu: boolean): void,
+  hour(hour: number): void, chapter(campus: boolean): void,
   map(canvas: HTMLCanvasElement, route: SVGPathElement, dash: SVGPathElement, campus: boolean): void,
   portrait(canvas: HTMLCanvasElement, id: string): void,
   settings(): void, cast(): void, sound(): void, help(): void, screen(): void, academy(): void,
@@ -38,6 +40,21 @@ const art = [
   'assets/station-11.webp', 'assets/station-12.webp',
 ]
 const modes = [{value:'normal', label:'普通模式'}, {value:'polyu', label:'PolyU'}] as const
+const landmarks = ['assets/landmark-8.webp','assets/landmark-9.webp','assets/landmark-10.webp','assets/landmark-11.webp','assets/landmark-12.webp']
+// Each school keeps its original key lighting until a time is selected.
+const campusArt:Record<number,string[]> = {
+  6: ['assets/campus-8-6.webp',art[8],'assets/campus-10-6.webp','assets/campus-11-6.webp','assets/campus-12-6.webp'],
+  12:['assets/campus-8-12.webp','assets/campus-9-12.webp',art[9],'assets/campus-11-12.webp','assets/campus-12-12.webp'],
+  18:[art[7],'assets/campus-9-18.webp','assets/campus-10-18.webp',art[10],'assets/campus-12-18.webp'],
+  21:['assets/campus-8-21.webp','assets/campus-9-21.webp','assets/campus-10-21.webp','assets/campus-11-21.webp',art[11]],
+}
+const cover=(m:Mission)=>m.hour?campusArt[m.hour][m.id-8]:art[m.id-1]
+const times = [
+  {value:'6', label:'清晨', icon:<Icon icon={SunriseIcon}/>, 'aria-label':'清晨 06:00'},
+  {value:'12',label:'日間', icon:<Icon icon={Sun03Icon}/>, 'aria-label':'日間 12:00'},
+  {value:'18',label:'黃昏', icon:<Icon icon={SunsetIcon}/>, 'aria-label':'黃昏 18:00'},
+  {value:'21',label:'夜晚', icon:<Icon icon={Moon02Icon}/>, 'aria-label':'夜晚 21:00'},
+]
 const number = (id: number) => String(id).padStart(2, '0')
 const reveal = (image: HTMLImageElement | null) => {
   if (image?.complete && image.naturalWidth) image.dataset.ready = 'true'
@@ -91,37 +108,44 @@ function Tools({view, actions}: Props) {
   </>
 }
 
-function Districts({view, actions}: Props) {
+function Districts({view, actions, hover}: Props & {hover:(id:number|null)=>void}) {
   const canvas = useRef<HTMLCanvasElement>(null), line = useRef<SVGPathElement>(null), dash = useRef<SVGPathElement>(null)
   const campus = view.selected > 7
   useLayoutEffect(() => actions.map(canvas.current!, line.current!, dash.current!, campus), [actions, campus])
-  return <div className="eh-chart" role="group" aria-label="香港行動立體示意圖，選擇地點預覽關卡">
+  return <section className="eh-atlas" data-campus={campus} aria-label="選擇篇章與地點">
+    <GlassCard className="eh-chapters rounded-full" tint={.36}>
+      <GlassTabs aria-label="選擇篇章" size="lg" value={campus?'campus':'city'}
+        onValueChange={value=>{hover(null);actions.chapter(value==='campus')}}
+        options={[
+          {value:'city',icon:<Icon icon={Building03Icon}/>,label:<b>城市篇 <em>01–07</em></b>},
+          {value:'campus',icon:<Icon icon={UniversityIcon}/>,label:<b>校園篇 <em>08–12</em>{!view.visited&&<small>NEW</small>}</b>}
+        ]}/>
+    </GlassCard>
+    <div className="eh-chart" role="group" aria-label={campus?'五校立體示意圖，選擇校園預覽關卡':'香港行動立體示意圖，選擇地點預覽關卡'}>
     <canvas ref={canvas} id="city-islands" aria-hidden />
     <svg className="eh-routes" viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden>
       <path ref={line} id="city-line"/><path ref={dash} id="city-dash"/>
     </svg>
     {/* Refract the map and route without capturing the other station labels. */}
     <div id="missions" data-glass-skip="">
-      <div className="eh-anchor eh-chapter">
-        <GlassButton pull={false} size="md" material="tinted" tint={.46}
-          onClick={()=>actions.choose(campus ? 1 : 8)}>
-          {campus ? '← 城市篇　01–07' : '校園篇　08–12 →'}
-        </GlassButton>
-      </div>
       {view.missions.filter(m=>(m.id>7)===campus).map(m => {
         const active = m.id === view.selected, [x,y] = m.position
-        return <div key={m.id} className="eh-anchor" style={{left:x/10+'%', top:y/6.4+'%'}}>
+        const choose=()=>{hover(null);actions.choose(m.id)}
+        return <div key={m.id} className="eh-anchor" data-active={active} style={{left:x/10+'%', top:y/6.4+'%'}}
+          onPointerEnter={e=>{if(campus&&e.pointerType==='mouse')hover(m.id)}} onPointerLeave={()=>hover(null)}>
+          {campus&&<img className="eh-landmark" alt="" src={landmarks[m.id-8]} draggable={false} onClick={choose}/>}
           <GlassButton className={active ? 'eh-pin eh-gold' : 'eh-pin'} data-level={m.id} pull={false}
             size="lg" aria-current={active} material={active ? 'tinted' : 'clear'} tint={.42}
             aria-label={'預覽第 '+m.id+' 關 '+m.title+'，'+(m.medal || '可遊玩')}
-            onClick={() => actions.choose(m.id)}>
+            onClick={choose}>
             <span className="eh-pin-text"><b>{number(m.id)}</b><span>{campus ? ['港大','中大','科大','理大','城大'][m.id-8] : m.title}</span>
               {m.medal && <Icon icon={Medal01Icon} aria-label={m.medal}/>}</span>
           </GlassButton>
         </div>
       })}
     </div>
-  </div>
+    </div>
+  </section>
 }
 
 function MissionCard({mission: m, actions}: {mission: Mission, actions: Actions}) {
@@ -139,11 +163,18 @@ function MissionCard({mission: m, actions}: {mission: Mission, actions: Actions}
   return <article className="eh-briefing" data-campus={m.id>7} aria-labelledby="area-name">
     <GlassCard className="eh-card rounded-[32px]" blur={3} tint={.38} data-level={m.id}>
       <div className="eh-art" data-district={m.district} data-number={number(m.id)}>
-        {art.map((src, i) => <img key={src} alt="" width="680" height="396" src={src}
-          fetchPriority={i+1===m.id?'high':'low'} decoding={i+1===m.id?'sync':'async'} loading="eager"
-          data-active={i+1===m.id} ref={reveal} onLoad={e=>reveal(e.currentTarget)}
-          onError={e=>{ e.currentTarget.style.display='none' }}/>)}
+        <img key={cover(m)} alt="" width="680" height="396" src={cover(m)}
+          fetchPriority="high" decoding="sync" ref={reveal} onLoad={e=>reveal(e.currentTarget)}
+          onError={e=>{ e.currentTarget.style.display='none' }}/>
+        {m.hour&&<span className="eh-hour">{number(m.hour)}:00</span>}
       </div>
+      {m.hour&&<div onClickCapture={e=>{
+        // Choosing the current school's default explicitly pins it for other schools too.
+        if((e.target as Element).closest('[role=radio][aria-checked=true]'))actions.hour(m.hour!)
+      }}>
+        <GlassTabs aria-label="校園場景時段" className="eh-time" options={times}
+          value={String(m.hour)} onValueChange={hour=>actions.hour(Number(hour))}/>
+      </div>}
       <div className="eh-copy" aria-live="polite" aria-atomic="true">
         <div className="eh-code"><b>{number(m.id)}　/　{m.english.toUpperCase()}</b><span>{m.district}</span></div>
         <h2 id="area-name">{m.title}</h2>
@@ -188,11 +219,14 @@ function Menu({view, actions}: Props) {
 
 function Dispatch(props: Props){
   const {view}=props
+  const [hovered,hover]=useState<number|null>(null)
+  const selected=view.missions[view.selected-1]
+  const mission=hovered&&view.selected>7?view.missions[hovered-1]:selected
   return <div className="eh-hub dark">
-    <img className="eh-horizon" alt="" fetchPriority="high" src={art[view.selected-1]} />
+    <img className="eh-horizon" alt="" fetchPriority="high" src={cover(selected)} />
     <div className="eh-top"><Tools {...props} /></div>
-    <Districts {...props} />
-    <MissionCard mission={view.missions[view.selected-1]} actions={props.actions}/>
+    <Districts {...props} hover={hover} />
+    <MissionCard mission={mission} actions={props.actions}/>
     <div className="eh-progress">
       <span>{view.selected>7 ? 'CAMPUS　/　08 – 12' : 'HONG KONG　/　01 – 07'}</span>
       <h1 id="dispatch-title">{view.selected>7?'校園行動':'香港行動'}<span className="sr-only"> 選擇關卡</span></h1>

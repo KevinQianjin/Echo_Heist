@@ -2,6 +2,22 @@
 (() => {
   "use strict";
   const T=THREE;
+  // A visual preference only. The simulation, tapes and proofs never read wall time.
+  const periods={
+    6:{sky:["#465799","#efa698","#ffebbd"],ridges:["#9b8396","#506478"],land:"#3d6062",
+      sun:0xffce95,skyLight:0xffefef,rim:0xb2ceff,power:1.86,ambient:1.5,from:[19,12,-11],tint:[1.04,.92,.88],lamps:.46},
+    12:{sky:["#195fa9","#6abce7","#e1f8ff"],ridges:["#74a7ba","#487e8c"],land:"#3c766b",
+      sun:0xfff1d6,skyLight:0xe0f3ff,rim:0x88c9e8,power:2.2,ambient:1.65,from:[-9,25,11],tint:[1,1,1],lamps:0},
+    18:{sky:["#313568","#d0667f","#ffcf83"],ridges:["#895777","#483e63"],land:"#473c50",
+      sun:0xffaa66,skyLight:0xffe1ef,rim:0xa8a1ff,power:2.04,ambient:1.33,from:[-18,12,13],tint:[1.06,.82,.76],lamps:.86},
+    21:{sky:["#050f2c","#172b60","#576aa7"],ridges:["#283965","#1c294c"],land:"#152440",
+      sun:0x9bbdff,skyLight:0x9ebaff,rim:0x63afff,power:1.29,ambient:1.06,from:[-9,19,-15],tint:[.58,.72,.98],lamps:1}
+  };
+  function campusLighting(id,hour){
+    if(id<8||id>12)return null;
+    const time=[6,12,18,21].includes(hour)?hour:[18,6,12,18,21][id-8];
+    return {time,...periods[time]};
+  }
   function seeded(seed){
     return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   }
@@ -103,9 +119,11 @@
   }
   let cached;
   class HarborWeather {
-    constructor(backdrop,rain,id=7){
+    constructor(backdrop,rain,id=7,lighting=campusLighting(id)){
       this.back=backdrop.getContext("2d");this.front=rain.getContext("2d");
-      if(cached?.id!==id)cached={id,...(id===6?{panorama:skyline(),water:sea()}:EchoStations.horizon(id))};
+      this.lighting=lighting;
+      const key=id+"/"+lighting?.time;
+      if(cached?.key!==key)cached={key,...(id===6?{panorama:skyline(),water:sea()}:EchoStations.horizon(id,lighting))};
       this.id=id;this.panorama=cached.panorama;this.water=cached.water;
       this.reduced=matchMedia("(prefers-reduced-motion:reduce)").matches;
       this.projected=new T.Vector3();
@@ -190,7 +208,7 @@
           const seconds=drift/12;
           c.save();c.globalCompositeOperation="lighter";
           for(let i=0;i<9;i++){
-            const az=i*2*Math.PI/9-yaw,day=this.id<=2;
+            const az=i*2*Math.PI/9-yaw,day=this.id<=2||this.lighting?.time===12;
             if(Math.cos(az)<.35)continue;
             const x=centerX+Math.tan(az)*f;
             if(this.id===5||this.id===7){
@@ -256,5 +274,5 @@
     }
   }
   globalThis.HarborWeather=HarborWeather;
-  globalThis.DepotArt={seeded,surface,glow,line,gradient};
+  globalThis.DepotArt={seeded,surface,glow,line,gradient,campusLighting};
 })();

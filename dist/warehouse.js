@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const T=THREE, {H,spots}=EchoSim;
-  function buildWarehouse(level,avatar='courier'){
+  function buildWarehouse(level,avatar='courier',hour){
     const fixed=new T.Group(), live=new T.Group();
     const materials=new Map();
     const mat=(color,emission=false)=>{
@@ -111,19 +111,21 @@
       }
     }
 
-    const kit={fixed,live,mat,obj,box,cyl,ball,beam,group,plate,rail,label,crate,band,level,avatar};
+    const lighting=level?.campus?DepotArt.campusLighting(level.id,hour):null;
+    fixed.userData.lighting=lighting;
+    const kit={fixed,live,mat,obj,box,cyl,ball,beam,group,plate,rail,label,crate,band,level,avatar,lighting};
     if(!level)return buildDockCrew(kit).portrait();
     if(level.academy)return EchoRooftop.build(kit);
     if(level.car)return buildTransferScene(level,kit);
     function finish(model){
-      const crew=buildDockCrew(kit),station=level.campus?{lamps:[],animate(){}}:EchoStations.decorate(kit);
+      const crew=buildDockCrew(kit),station=level.campus?{lamps:model.lamps,animate(){}}:EchoStations.decorate(kit);
       const relay=EchoPort.build(kit,station.lamps),yardDraw=buildYard(kit);
       return {fixed,live,lamps:station.lamps,animate(game,time,camera,first,match,aim,orbit){
         yardDraw(game,camera,false);
         const actors=relay.draw(game,camera,first,false,aim,time,orbit);
         crew(game,time,false,null,first?camera:null,actors[0].grips,actors);
         station.animate(game,time,camera);
-        return model.animate(game,time);
+        return model.animate(game,time,camera);
       }};
     }
     if(level.campus)return finish(buildCampus(kit));

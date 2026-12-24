@@ -40,6 +40,9 @@
         if(!o.isMesh)return;
         const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();
         const b=g.boundingBox.clone().applyMatrix4(o.matrixWorld);
+        // The longest campus boom is 5.5 m. Distant trees and the bay
+        // cannot reach it, so keep their materials batched with the scenery.
+        if(level>=8&&(b.min.x>17||b.max.x< -17||b.min.z>12||b.max.z< -12))return;
         const gantry=level===1&&b.min.y>4.31&&b.min.x<1.8&&b.max.x>-3.5&&b.max.z>-.92&&b.min.z<2.3;
         if(!gantry&&(b.max.y<=1.1||b.max.y-b.min.y<=.13))return;
         // Give each large foreground piece its own material before static batching.

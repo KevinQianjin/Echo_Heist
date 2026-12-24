@@ -21,6 +21,24 @@
 
 第 00 關粵語教學、十二個正式關卡、角色選擇、音樂、PolyU 問答與獎章均可離線使用。建議固定檔案位置並使用同一個瀏覽器保存進度。跨裝置排行榜、機器人示範驗證和預告片請使用[網頁版](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/)。
 
+## 1.11.0 · 校園四時
+
+在選關頁按 **校園篇 08–12**，點選校園縮影，再於預覽圖下方選擇 **清晨 06:00、日間 12:00、黃昏 18:00 或夜晚 21:00**。按「開始行動」進關。時段在整場行動中保持不變，倒帶不會改變天色。
+
+| 校園 | 預設時段 | 場景 |
+| --- | --- | --- |
+| [08 港大](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-08) | 黃昏 | 紅磚拱廊、庭院花槽和雙橋之間的淺池 |
+| [09 中大](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-09) | 清晨 | 亭柱與山影倒映在鏡池，出口水橋亮燈指路 |
+| [10 科大](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-10) | 日間 | 紅鳥日晷、下沉花園和北側較低的清水灣海岸 |
+| [11 理大](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-11) | 黃昏 | 暖色窗光、紅磚步行街和橋下廣場 |
+| [12 城大](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-12) | 夜晚 | 折面建築、石階、幾何花槽和低位燈帶 |
+
+首次選擇時段後，五校共用該設定。城市篇和校園篇會分別記住上次選的關卡。偏好保存在目前的瀏覽器，網頁版及離線版各自記錄。時段只影響畫面，普通模式、PolyU 問答、機器人示範和排行榜沿用原有規則。
+
+![香港中文大學天人合一亭清晨的遊戲畫面](dist/assets/station-9.webp)
+
+開發者如要重新輸出選關圖，可在安裝了 `@napi-rs/canvas@1.2.1` 的環境執行 `node tools/render_campus.mjs build/campus-art`。這會用遊戲本身的軟體渲染器產生 20 張時段預覽及 5 張建築縮影。遊玩時無需安裝此套件。
+
 ## 1.10.4 · 校園橋欄與操作提示
 
 - [港大](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-08)中庭水池兩岸補上護欄。港大和[中大](https://echo-heist-loop-vault.kevinqjchen.chatgpt.site/#op-09)的過橋路線會預留角色身寬，手動側移和點選帶路共用同一條邊界。兩校舊版通關紀錄仍可按原路線驗證。

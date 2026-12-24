@@ -57,7 +57,9 @@
     else if(route&&!route.quiz&&library.settings.enabled)library.configure({...library.settings,enabled:false});
   }
   if(!watchLink)applyRouteMode(link);
-  const opening=link?.id||saved.current;
+  const lastPreview=book.read("map/last");
+  const opening=link?.id||(validId(lastPreview)?lastPreview:saved.current);
+  let campusHour=book.read("map/hour");
   let sim=createMission(opening),receipt=null,view;
   sim.quizEnabled=library.settings.enabled;
   let attempt=new EchoRecords.Attempt(sim);
@@ -263,6 +265,15 @@
     last=performance.now();accumulator=0;lastDraw=-1;
   }
   let previewId=opening;
+  function rememberPreview(id){
+    const chapter=id>7?"campus":"city";
+    if(book.read("map/"+chapter)!==id)book.write("map/"+chapter,id);
+    if(book.read("map/last")!==id)book.write("map/last",id);
+  }
+  function choose(id){
+    if(sim.status!=="ready"||!validId(id))return;
+    previewId=id;writeHash(id);paintDispatch();
+  }
   const countdown=$("#launch-countdown"),seconds=$("#launch-seconds");
   function paintCountdown(){
     const value=String(Math.ceil(sim.countdownMs/1000));
@@ -297,9 +308,10 @@
   }
   function paintDispatch(home=shell.classList.contains("selecting")){
     if(!home){renderDispatch(null);return;}
+    rememberPreview(previewId);
     const mode=sim.quizEnabled?"polyu":"classic";
     renderDispatch({
-      selected:previewId,completed:modeClears().size,
+      selected:previewId,completed:modeClears().size,visited:!!book.read("map/campus"),
       polyu:sim.quizEnabled,subject:EchoQuiz.subjects[library.settings.subject],
       avatar,character:EchoCast.names[avatar],audio:!!mixer.Context,sound:!mixer.muted&&mixer.awake,muted:mixer.muted,
       fullscreen:!!document.fullscreenElement,standalone:document.documentElement.hasAttribute("data-standalone"),
@@ -308,6 +320,7 @@
         const medal=modeMedal(l.id);
         const best=book.best(l.id,mode);
         return {id:l.id,title:l.title,district:l.district,english:l.english,short:l.short,
+          hour:l.campus?DepotArt.campusLighting(l.id,campusHour).time:null,
           difficulty:[1,2,3,3,4,5,5,4,4,4,5,5][l.id-1],position:EchoCityMap.positions[l.id],
           medal:medal?EchoRecords.medals[medal].name:null,best:best?EchoRecords.duration(best.ticks):null};
       })
@@ -348,7 +361,7 @@
     if(watch||!EchoRecords.canPlay(id))return;
     const lens=sim.status==="ready"&&id===opening&&linkedCamera;
     closePanel(false);stopCoach();offered.clear();
-    previewId=id;sim=createMission(id);sim.quizEnabled=library.settings.enabled;
+    previewId=id;rememberPreview(id);sim=createMission(id);sim.quizEnabled=library.settings.enabled;
     sim.beginCountdown();attempt=new EchoRecords.Attempt(sim);receipt=null;dispatch();
     const previous=view.game.level;
     presentMission(0,lens||(sim.level.campus||previous.campus||sim.level.car||previous.car?savedCamera():view.mode));
@@ -874,7 +887,8 @@
         para("已解鎖捷徑提示。再次升上三樓時，留意貨櫃右側的維修風管。");
       }
       if(sim.quizEnabled)para("PolyU 問答答對 "+sim.quizCorrect+" 題，共作答 "+sim.quizAttempts+" 次。");
-      if(next)a.append(btn("前往下一關",()=>changeLevel(next.id)));
+      if(next?.id===8)a.append(btn("前往校園篇 · 08 港大",()=>returnToMap(8)));
+      else if(next)a.append(btn("前往下一關",()=>changeLevel(next.id)));
       a.append(btn("返回首頁",()=>returnToMap(next?.id??sim.level.id)));
       a.append(btn("查看排名",()=>openRecords("ranks")),btn("重玩本關",restart));
     }
@@ -1590,7 +1604,16 @@
   $("#touch-use").onclick=action;
   const renderDispatch=EchoDispatch.mount($("#dispatch"),{
     map:EchoCityMap.draw,portrait:WarehouseView.portrait,
-    choose(id){previewId=id;paintDispatch();},
+    choose,
+    chapter(campus){
+      const id=book.read(campus?"map/campus":"map/city");
+      choose(validId(id)&&(id>7)===campus?id:campus?8:1);
+    },
+    hour(value){
+      if(previewId<8||sim.status!=="ready"||campusHour===value||![6,12,18,21].includes(value))return;
+      view.campusHour=campusHour=value;
+      book.write("map/hour",value);paintDispatch();
+    },
     launch(id){
       if(id!==previewId||sim.status!=="ready"||modal.open||trailer.open||academy||watch)return false;
       changeLevel(id);return true;
@@ -1602,7 +1625,7 @@
     practice(){changeLevel(7);enterPort(firstLink);}
   });
   loadBrief();dispatch();
-  view=new WarehouseView(sim,(!watchLink&&linkedCamera)||savedCamera(),avatar);view.fieldBounds=fieldBounds;cameraButtonsState();
+  view=new WarehouseView(sim,(!watchLink&&linkedCamera)||savedCamera(),avatar,campusHour);view.fieldBounds=fieldBounds;cameraButtonsState();
   if(!watchLink&&(linkedCamera||linkedAvatar)){
     query.delete("camera");query.delete("avatar");
     try{window.history.replaceState(null,"",window.location.pathname+(query.size?"?"+query:"")+(window.location.hash||""));}catch{}

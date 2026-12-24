@@ -321,16 +321,106 @@ canvas.eh-avatar {object-position:50% 5%}
 }
 @media(max-width:1090px){#dispatch .eh-character em{display:none}}
 
-.eh-chapter {left:49%;top:13%;white-space:nowrap}
-.eh-chapter button {font-size:14px;font-weight:700;letter-spacing:.03em;color:#bdfdf7;min-height:40px}
-@media (max-width:930px),(max-height:560px){
-  .eh-chapter button {font-size:12px;min-height:34px;padding-inline:10px}
-  .eh-chapter {top:14%;left:48%}
+/* Keep chapter navigation clear of the pin layer at every aspect ratio. */
+.eh-atlas {
+  grid-area:2/1; align-self:stretch; min-width:0; display:grid;
+  grid-template-rows:auto minmax(0,1fr); position:relative;
+}
+#dispatch .eh-chapters {
+  position:relative; justify-self:center; z-index:3; display:block; width:min(100%,540px);
+  padding:0; border-radius:40px; box-shadow:0 6px 25px #01152b57, inset 0 0 0 1px #d6f7ff54;
+}
+#dispatch :is(.eh-chapters [role=radiogroup],.eh-time){width:100%;display:flex}
+#dispatch .eh-chapters [role=radio]{
+  flex:1; min-width:0; height:clamp(46px,7.4svh,60px); padding-inline:5px;
+  font-size:clamp(17px,1.68vw,23px); gap:9px; color:#a7f7fa;
+}
+#dispatch .eh-chapters [role=radio] svg{width:1.16em;height:1.16em}
+#dispatch .eh-chapters [role=radio]:last-child{color:#ffdf9c}
+#dispatch .eh-chapters em{margin-left:.23em;font:600 .94em/1 BarlowCond,sans-serif;letter-spacing:.055em}
+.eh-chapters small{font:700 13px/1 BarlowCond,sans-serif;letter-spacing:.04em;padding:3px 6px;background:#ffd480;color:#3e290c;border-radius:8px;vertical-align:middle;margin-left:9px}
+#dispatch .eh-chapters [data-glass-highlight]{background:#86ebe830;box-shadow:inset 0 0 0 1px #acfff568}
+#dispatch [data-campus=true] .eh-chapters [data-glass-highlight]{background:#ffce692d;box-shadow:inset 0 0 0 1px #ffcd6a9c}
+.eh-atlas .eh-chart{grid-area:2/1;inset:0;z-index:0;container-type:size}
+.eh-atlas #city-islands{inset:0;width:100%;height:100%;mask-image:linear-gradient(transparent,#000 15% 84%,transparent),linear-gradient(90deg,transparent,#000 13% 87%,transparent)}
+/* Keep the route centreline and station coordinates in map space. */
+.eh-atlas[data-campus=true] #city-islands{inset:0;width:100%;height:100%;mask-image:linear-gradient(transparent,#000 11% 88%,transparent),linear-gradient(90deg,transparent,#000 10% 90%,transparent)}
+.eh-atlas[data-campus=true] #city-dash{stroke:#ffdb97}
+.eh-atlas[data-campus=true] #city-line{stroke:#302636;stroke-width:8}
+.eh-landmark {
+  position:absolute; bottom:75%; left:50%; transform:translateX(-50%); transform-origin:bottom;
+  width:min(27cqw,48cqh); max-width:none; cursor:pointer;
+  filter:drop-shadow(0 6px 5px #02101ddd);
+}
+.eh-anchor:is(:hover,:focus-within,[data-active=true]) .eh-landmark{
+  transform:translateX(-50%) scale(1.08);
+  filter:drop-shadow(0 3px 1px #ffc15e) drop-shadow(0 0 14px #ffbb525e) brightness(1.1);
+}
+@media(prefers-reduced-motion:no-preference){
+  .eh-landmark {transition:transform .19s ease-out,filter .19s ease-out}
+}
+.eh-hour{
+  position:absolute;bottom:9px;right:10px;color:#fff5d6;letter-spacing:.08em;
+  background:#0a182bc9;padding:4px 10px;font:600 16px/1.25 BarlowCond,sans-serif;border-radius:14px;
+}
+#dispatch .eh-time{margin-top:9px;background-color:#011b35a8;gap:1px}
+#dispatch .eh-time [role=radio]{flex:1;min-width:0;height:42px;padding-inline:0;gap:4px;color:#bcd9ee;font-size:14px}
+#dispatch .eh-time [aria-checked=true]{color:#ffe1ab}
+#dispatch .eh-time [data-glass-highlight]{background:#ffcd702b;box-shadow:inset 0 0 0 1px #ffe49985}
+#dispatch .eh-time [role=radio] svg{width:17px;height:17px}
+.eh-briefing[data-campus=true] .eh-copy{padding-top:clamp(8px,1.6svh,18px)}
+.eh-briefing[data-campus=true] .eh-copy p{margin-block:clamp(8px,1.45svh,18px)}
+.eh-briefing[data-campus=true] .eh-art{height:clamp(80px,min(14.7vw,24svh),224px)}
+@media(min-width:1000px) and (max-height:740px) {
+  .eh-briefing[data-campus=true] .eh-art{height:min(14.7vw,19svh)}
+  .eh-briefing[data-campus=true] #area-name{margin:7px 0}
+  .eh-briefing[data-campus=true] .eh-copy p{font-size:15px}
+}
+@media(max-width:1000px),(max-height:640px){
+  #dispatch .eh-chapters [role=radio]{height:46px;font-size:17px}
+  .eh-chapters small{margin-left:5px;font-size:11px;padding-inline:3px}
+  #dispatch .eh-time [role=radio]{height:37px;gap:3px;font-size:13px}
+  #dispatch .eh-time [role=radio] svg{width:14px;height:14px}
+}
+@media (max-height:650px) and (min-width:601px) and (orientation:landscape) {
+  #dispatch .eh-time{margin-top:4px}
+  .eh-briefing[data-campus=true] .eh-copy p{margin:6px 0;line-height:1.33}
+  .eh-briefing[data-campus=true] .eh-art{height:clamp(46px,calc(100svh - 410px),122px)}
+  #dispatch .eh-chapters [role=radio]{height:39px;font-size:16px}
+}
+@media (max-height:476px) and (min-width:601px) and (orientation:landscape) {
+  .eh-briefing[data-campus=true] .eh-art{display:none}
+  .eh-briefing[data-campus=true] .eh-card{padding:8px}
+  #dispatch .eh-time{margin:0}
+  #dispatch .eh-time [role=radio]{height:32px}
+}
+@media (max-width:865px) {
+  .eh-atlas[data-campus=true] .eh-pin{width:auto;min-width:64px;padding-inline:7px}
+  .eh-atlas[data-campus=true] .eh-pin-text{gap:4px}
+  .eh-atlas[data-campus=true] .eh-pin-text span{display:inline;font-size:13px}
+  .eh-atlas[data-campus=true] .eh-pin-text b{font-size:16px}
 }
 @media (max-width:600px),(max-width:950px) and (orientation:portrait){
-  .eh-chart {top:35px}
-  .eh-chapter {top:-17px;left:50%}
+  .eh-hub{grid-template-rows:auto minmax(211px,1fr) auto auto;height:max(100%,690px);min-height:max-content}
+  .eh-briefing[data-campus=true] .eh-copy{padding-top:7px}
+  .eh-briefing[data-campus=true] .eh-copy p{margin:3px 0 8px}
+  .eh-briefing[data-campus=true] .eh-art{height:clamp(76px,13.5svh,146px)}
+  #dispatch .eh-time{margin-top:6px}
+  #dispatch .eh-time [role=radio]{height:36px}
   .eh-briefing[data-campus=true] #area-name {font-size:clamp(17px,5vw,24px);white-space:nowrap}
   .eh-briefing[data-campus=true] .eh-stats {max-width:116px}
   .eh-briefing[data-campus=true] .eh-copy {column-gap:4px}
+  .eh-landmark{width:min(30cqw,44cqh);bottom:77%}
+}
+@media(max-width:820px){
+  #dispatch .eh-chapters [role=radio]{gap:5px;font-size:16px}
+}
+@media(max-width:385px),(max-height:405px) and (orientation:landscape){
+  #dispatch .eh-chapters [role=radio]{gap:4px;height:39px;font-size:15px}
+  #dispatch .eh-chapters [role=radio] svg{width:16px;height:16px}
+  #dispatch .eh-chapters em{margin-left:0;font-size:14px}
+  .eh-atlas .eh-pin{height:39px}
+}
+@media(max-width:360px){
+  #dispatch .eh-chapters [role=radio] svg{display:none}
 }

@@ -74,7 +74,20 @@
       gradient(c,0,h,warm?
         [[0,"#432420"],[.16,"#95533b"],[.35,"#ffce7e"],[.62,"#b47745"],[.84,"#72412f"],[1,"#352839"]]:
         [[0,"#18263a"],[.16,"#437696"],[.42,"#86b8cc"],[.55,"#42718a"],[.56,"#284356"],[1,"#132538"]]);
-      const rand=seeded(773);
+      const rand=seeded(773),afterDark=k.lighting.lamps>.7;
+      if(afterDark){
+        // Rooms behind the mullions, with a few windows left unlit.
+        const cols=heritage?4:6,wide=w/cols;
+        for(let j=0;j<cols;j++){
+          const x=j*wide;
+          if(!warm&&(j+type.length)%3===0)continue;
+          c.fillStyle=warm?"#ffb44f80":"#fdae525c";
+          c.fillRect(x,h*.12,wide,h*.64);
+          c.fillStyle=heritage?"#ffdb91cf":"#fff1bdcf";
+          c.fillRect(x+4,h*.22,wide-8,4);
+          c.fillRect(x+4,h*.53,wide-8,2);
+        }
+      }
       for(let j=0;j<16;j++){
         const y=(.45+rand()*.27)*h;
         c.fillStyle=warm?"#622b244d":"#0c23397d";c.fillRect(j*16,y,17,h-y);
@@ -110,6 +123,7 @@
         }
       }
       const m=finish(type,c);m.roughness=.32;m.emissiveMap=m.map;m.emissive.setHex(warm?0xb2a289:0x586f85);
+      m.emissiveIntensity=afterDark?1.62:.62;
       return m;
     }
     function solid(name,path,depth,span,rise){

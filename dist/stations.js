@@ -17,15 +17,16 @@
     ["#2b2458","#c06493","#ffb97e","#352544","#dbaaff","POLYU"],
     ["#09183c","#203474","#6a78c8","#22294f","#53ddff","CITYUHK"]
   ];
-  function horizon(id){
-    const [zenith,mid,edge,floor,light]=schemes[id];
+  function horizon(id,lighting=DepotArt.campusLighting(id)){
+    const [zenith,mid,edge]=lighting?.sky??schemes[id];
+    const [,,,floor,light]=schemes[id];
     const w=5120,h=720,c=surface(w,h),rand=seeded(123*id),lights=[];
     gradient(c,0,h,[[0,zenith],[.65,mid],[1,edge]]);
-    const day=id<=2||id>=8&&id<=10;
+    const day=lighting?lighting.time<=12:id<=2;
     function dot(x,y,color,r=10){
       glow(c,x,y,r,color);c.fillStyle="#fff9e4";c.fillRect(x-1,y-1,2,2);lights.push({x,y,color});
     }
-    if(day){
+    if(day||lighting?.time===18){
       for(let k=0;k<88;k++){
         const x=rand()*w,y=120+rand()*410;
         const fog=c.createRadialGradient(x,y,2,x,y,165);
@@ -35,14 +36,16 @@
     }else for(let k=0;k<1300;k++){
       c.fillStyle="#b0d7ff80";c.fillRect(rand()*w,rand()*h,rand()*1.7,1.3);
     }
-    const sun=id===1?w-210:883;
-    glow(c,sun,451,132,day?"#fff2ac":"#adbdff");
-    c.fillStyle=day?"#fff6cc":"#ffe4c3";c.beginPath();c.arc(sun,451,day?28:20,0,Math.PI*2);c.fill();
+    const sun=lighting?w*(1+Math.atan2(lighting.from[0],-lighting.from[2])/(2*Math.PI))%w:id===1?w-210:883;
+    const elevation=lighting?({6:476,12:144,18:486,21:365})[lighting.time]:451;
+    const warm=day||lighting?.time===18;
+    glow(c,sun,elevation,lighting&&warm?264:132,warm?"#fff2ac":"#adbdff");
+    c.fillStyle=warm?"#fff6cc":"#f3f6ff";c.beginPath();c.arc(sun,elevation,warm?28:20,0,Math.PI*2);c.fill();
     // Two ridgelines sit behind the densely lit waterfront.
     for(let i=0;i<2;i++)for(let x=0;x<w;x+=2){
       const a=x*2*Math.PI/w;
       const ridge=145+54*Math.sin(a*7+i)+34*Math.cos(17*a)+11*Math.sin(48*a)+rand()*6;
-      c.fillStyle=day?["#729da1","#557d83"][i]:["#37335a","#252d4a"][i];
+      c.fillStyle=lighting?lighting.ridges[i]:day?["#729da1","#557d83"][i]:["#37335a","#252d4a"][i];
       c.fillRect(x,h-ridge+i*47,2,ridge);
     }
     if(id!==9&&id!==10)for(let i=0;i<2;i++)for(let x=-12;x<w;){
@@ -53,7 +56,7 @@
       if(id===11||id===12){
         // Recessed plant rooms, stepped roofs and antenna masts on the distant blocks.
         const step=4+rand()*10;
-        c.fillStyle=i?"#111f3d":"#25314e";
+        c.fillStyle=day?"#66899f":i?"#111f3d":"#25314e";
         c.fillRect(x+width*.13,y-step,width*.68,step);
         if(width>26)c.fillRect(x+width*.29,y-step-4,width*.35,5);
         if(high>96){
@@ -110,10 +113,21 @@
         for(let j=0;j<6;j++)line(c,base+723,h-96,base+390+j*135,h-420,3,"#60e1ff26");
       }
     }
-    for(let x=0;x<w;x+=13+rand()*41)dot(x,h-6-rand()*12,rand()<.5?light:"#ffc874",6+rand()*18);
+    if(!lighting||lighting.lamps>.7)for(let x=0;x<w;x+=13+rand()*41)dot(x,h-6-rand()*12,rand()<.5?light:"#ffc874",6+rand()*18);
     const low=surface(1024,512);
-    gradient(low,0,512,[[0,floor],[.21,mid],[1,zenith]]);
-    for(let i=0;i<15000;i++){
+    if(lighting){
+      // The campus horizon ends in wooded foothills. The actual shoreline
+      // is local world geometry, so rotating the camera never rotates a sea.
+      gradient(low,0,512,[[0,lighting.ridges[1]],[.16,lighting.land],[1,"#112335"]]);
+      for(let j=0;j<3;j++){
+        c.fillStyle=j===2?lighting.land:lighting.ridges[1];
+        for(let x=0;x<w;x+=3){
+          const y=h-38+17*j-18*Math.cos(x*.019+j)-rand()*8;
+          c.fillRect(x,y,4,78);
+        }
+      }
+    }else gradient(low,0,512,[[0,floor],[.21,mid],[1,zenith]]);
+    if(!lighting)for(let i=0;i<15000;i++){
       const x=rand()*1024,y=rand()*512;
       low.fillStyle=rand()<.6?"#030f2948":light+"20";
       low.fillRect(x,y,rand()*24,.5+rand()*1.5);

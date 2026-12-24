@@ -37,7 +37,9 @@ test("single-file play includes the selection screen, field controls, dialogs, c
     for(const id of ["fh-details","fh-event","fh-reload","fh-options","fh-sheet","ac-audio-state","ac-intro-skip","ac-brief","ac-pad","touch-move"]){
       assert.ok(dispatch.includes(id),id);
     }
-    for(const name of ["trailer-hero",...Array.from({length:12},(_,i)=>"station-"+(i+1))]){
+    const campus=readdirSync("dist/assets").filter(s=>/^(campus-|landmark-).*\.webp$/.test(s));
+    assert.equal(campus.length,20); // 15 additional times of day and five map landmarks
+    for(const name of ["trailer-hero",...Array.from({length:12},(_,i)=>"station-"+(i+1)),...campus.map(s=>s.slice(0,-5))]){
       const webp=readFileSync("dist/assets/"+name+".webp");
       assert.ok(dispatch.includes("data:image/webp;base64,"+webp.toString("base64")),name);
     }
