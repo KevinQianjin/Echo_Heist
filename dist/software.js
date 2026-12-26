@@ -25,9 +25,9 @@
     return textures.get(map);
   }
   function makeShadowMap(root) {
-    const size=840,map=new Float32Array(size*size);map.fill(Infinity);
-    const camera=new T.OrthographicCamera(-15.5,15.5,13.6,-13.6,.1,70);
-    camera.position.fromArray(root.userData.lighting?.from??[-11,22,14]);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+    const tour=root.userData.districtScale, size=tour?1536:840,map=new Float32Array(size*size);map.fill(Infinity);
+    const camera=tour?new T.OrthographicCamera(-360,360,365,-365,.1,1650):new T.OrthographicCamera(-15.5,15.5,13.6,-13.6,.1,70);
+    camera.position.fromArray(root.userData.lighting?.from??[-11,22,14]);if(tour)camera.position.setLength(820);camera.lookAt(0,0,0);camera.updateMatrixWorld();
     const pv=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),mx=new T.Matrix4();
     root.updateMatrixWorld(true);
     root.traverseVisible(o=>{
@@ -117,7 +117,7 @@
         const cr=((lightColor>>16)&255)*(tint?tint[0]:1),cg=((lightColor>>8)&255)*(tint?tint[1]:1),cb=(lightColor&255)*(tint?tint[2]:1);
         const haze=this.fixed.userData.lighting?.haze;
         const color=haze??0x284759,red=color>>16,green=(color>>8)&255,blue=color&255;
-        const density=haze?.000125:.00026;
+        const density=this.fixed.userData.fogDensity??(haze?.000125:.00026);
         const perspective=this.near>0;
         const needed=p.count+2;
         if(!this.weights||this.weights.length<needed){
@@ -208,8 +208,10 @@
               const u1=s*wb*divisor,u2=k*wc*divisor,u0=1-u1-u2;
               let opacity=m.opacity;
               if(tex && coords){
-                const u=coords[2*ia]*u0+coords[2*ib]*u1+coords[2*ic]*u2;
-                const vt=coords[2*ia+1]*u0+coords[2*ib+1]*u1+coords[2*ic+1]*u2;
+                let u=coords[2*ia]*u0+coords[2*ib]*u1+coords[2*ic]*u2;
+                let vt=coords[2*ia+1]*u0+coords[2*ib+1]*u1+coords[2*ic+1]*u2;
+                if(m.map.wrapS===T.RepeatWrapping)u-=floor(u);
+                if(m.map.wrapT===T.RepeatWrapping)vt-=floor(vt);
                 const ti=(min(tex.h-1,max(0,(1-vt)*tex.h|0))*tex.w+min(tex.w-1,max(0,u*tex.w|0)))*4;
                 if(m.transparent)opacity*=tex.p[ti+3]/255;
                 else if(tex.p[ti+3]<95)continue;
@@ -261,7 +263,7 @@
       }else{
         // One static transform pass. Sort opaque pieces front to back to avoid
         // paying for fragments behind the full courtyard and skyline.
-        if(!this.opaque){
+        if(!this.opaque||this.fixed.userData.districtScale){
           this.opaque=[];this.blends=[];
           root.updateMatrixWorld(true);
           root.traverseVisible(o=>{

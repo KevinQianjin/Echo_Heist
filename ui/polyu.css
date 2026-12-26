@@ -1,0 +1,123 @@
+/* The chapter launcher and the tour use the same upstream glass surfaces. */
+.eh-destinations{grid-area:1/1;justify-self:center;display:flex;align-items:center;min-width:0;width:min(100%,710px);gap:12px;z-index:4}
+#dispatch .eh-destinations .eh-chapters{min-width:0;flex:1}
+#dispatch .eh-explore{color:#ffe3a7;gap:7px;font-size:clamp(15px,1.3vw,19px);height:clamp(46px,7.4svh,60px);background:#12334b9c;padding:0 17px}
+#dispatch .eh-explore svg{width:21px;height:21px}
+#dispatch .eh-tour-card{position:absolute;z-index:3;bottom:8px;left:9px;height:36px;padding:0 14px;color:#fff2cc;background:#061a32c4}
+@media(max-width:1100px){
+  .eh-destinations{gap:7px}
+  #dispatch .eh-destinations .eh-chapters :is(em,small){display:none}
+  #dispatch .eh-explore{height:44px;padding-inline:12px}
+}
+@media(max-width:860px){
+  #dispatch .eh-explore svg,#dispatch .eh-destinations .eh-chapters svg{display:none}
+  #dispatch .eh-destinations .eh-chapters [role=radio]{font-size:15px;gap:0}
+}
+@media(max-width:420px),(max-height:475px){#dispatch .eh-explore{font-size:14px;height:39px;padding-inline:9px}}
+#polyu-tour{
+  inset:0;padding:0;margin:0;border:0;max-height:none;max-width:none;width:100%;height:100%;
+  overflow:hidden;border-radius:0;box-shadow:none;color:#fff;background:#0a2034;--glass-tint:#072442;--p:clamp(14px,2.75vw,48px)
+}
+#polyu-tour [hidden]{display:none!important}
+#polyu-tour :where(button,[data-glass-host],[role=radio]){margin:0;border:0 solid currentColor;appearance:none;background:transparent}
+#polyu-tour button{color:inherit;cursor:pointer;font:inherit;touch-action:manipulation}
+#polyu-tour button:focus-visible{outline:3px solid #8afff2;outline-offset:3px}
+#polyu-tour svg{display:block;width:21px;height:21px}
+.poly-screen,.poly-layer,.poly-controls{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none}
+.poly-world{outline:0;cursor:grab;touch-action:none}
+.poly-world:active{cursor:grabbing}
+.poly-controls{
+  pointer-events:none;background:linear-gradient(180deg,#021126b5,transparent 37%,transparent 71%,#021326b3);
+  text-shadow:0 2px 6px #061724c2;font-weight:650
+}
+.poly-controls :is(button,a,[role=radiogroup],.poly-stick,.poly-height){pointer-events:auto}
+.poly-top,.poly-foot{position:absolute;left:var(--p);right:var(--p);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.poly-top{top:max(var(--p),env(safe-area-inset-top))}
+.poly-foot{bottom:max(var(--p),env(safe-area-inset-bottom));align-items:flex-end}
+.poly-actions,.poly-height{display:flex;gap:8px}
+#polyu-tour .poly-top button,#polyu-tour .poly-mission,#polyu-tour .poly-height button,#polyu-tour .poly-guide-title button,#polyu-tour .poly-load button{
+  padding:0 18px;min-height:48px;background-color:#062442b5;gap:8px;font-weight:650;
+}
+#polyu-tour .poly-actions button,#polyu-tour .poly-height button,#polyu-tour .poly-guide-title button{width:48px;padding:0}
+#polyu-tour .poly-mission{color:#142333;background:#ffd38a;text-shadow:none}
+#polyu-tour :is(.poly-hours,.poly-modes){display:block;padding:4px;background:#031e3baf;box-shadow:0 7px 18px #01132835,inset 0 0 0 1px #cdfcff54}
+#polyu-tour [role=radiogroup]{display:flex;gap:1px}
+#polyu-tour [role=radio]{display:flex;align-items:center;gap:6px;padding:0 clamp(12px,1.15vw,24px);height:44px;flex:1;font-size:16px;font-weight:650;white-space:nowrap;color:#d2e4f0}
+#polyu-tour [aria-checked=true]{color:#ffdf99}
+#polyu-tour [data-glass-highlight]{background:#ffd0722e;box-shadow:inset 0 0 0 1px #ffe5ac8a}
+.poly-heading,.poly-hours,.poly-modes{position:absolute!important;left:50%;transform:translateX(-50%)}
+.poly-place{position:absolute;left:var(--p);top:calc(var(--p) + clamp(75px,11vh,130px));text-shadow:0 1px 6px #001b34,0 2px 14px #00172f}
+.poly-place span,.poly-guide em{font:650 17px/1 BarlowCond,sans-serif;color:#ffe1a3;letter-spacing:.13em}
+.poly-place h1{font-size:clamp(26px,2.7vw,46px);font-weight:800;line-height:1.28;margin:8px 0 3px}
+.poly-place p{margin:0;font-size:16px;color:#e4f5fc;letter-spacing:.02em}
+.poly-keys{text-align:center;font-size:14px;margin:7px 12px 9px;color:#c9e6f9;white-space:nowrap}
+#polyu-tour .poly-map{position:relative;display:block;border-radius:50%;width:clamp(104px,11vw,154px);aspect-ratio:1;overflow:hidden;border:2px solid #c3e6eea6;box-shadow:0 5px 19px #00162760;padding:0}
+.poly-map canvas{width:100%;display:block}
+.poly-map b{position:absolute;top:5px;left:46%;font-size:12px}
+.poly-map span{position:absolute;bottom:0;left:0;right:0;height:36%;display:flex;justify-content:center;align-items:center;gap:5px;background:#042041d9;font-size:15px}
+.poly-source{position:absolute;right:var(--p);bottom:6px;font-size:12px;color:#f4f8ff}
+.poly-source a{color:inherit}
+.poly-stick,.poly-height{display:none}
+.poly-load,.poly-atlas{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#03182abb;backdrop-filter:blur(7px);z-index:4}
+.poly-load{flex-direction:column;gap:20px;color:#d2eee9;background:#061f36}
+.poly-load strong{font:italic 700 42px BarlowDisplay,sans-serif;color:#ffe0a2}
+#polyu-tour .poly-guide{display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(92vw,835px);height:min(90dvh,790px);padding:clamp(12px,2.4vw,30px);background:#082943c9;gap:14px}
+.poly-guide-title{display:flex;align-items:center;justify-content:space-between}
+.poly-guide h2{font-size:25px;margin:0}
+.poly-guide p{margin:0;font-size:14px;color:#c8e6f6}
+.poly-detail{min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.poly-locator{position:relative;background:#071c2f;border-radius:18px;display:grid;place-items:center;container-type:size;overflow:hidden}
+.poly-locator>div{position:relative;width:min(100cqw,58.39cqh);aspect-ratio:470/805}
+.poly-locator canvas{width:100%;height:100%;display:block}
+#polyu-tour .poly-locator button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:21px;height:21px;padding:0;color:#082341;font-size:12px;background:#ffdc92;font-weight:bold;border:1px solid #052441}
+#polyu-tour .poly-locator button:hover{background:#7afbe6;z-index:2}
+.poly-list{overflow:auto;overscroll-behavior:contain;padding:4px;scrollbar-color:#709cb5 transparent}
+#polyu-tour .poly-list button{width:100%;padding:12px;border-radius:13px;display:flex;gap:13px;text-align:left;align-items:center;border-bottom:1px solid #ffe6be21}
+#polyu-tour .poly-list button:is(:hover,[aria-current=true]){background:#b0ffd21f}
+.poly-list b,.poly-list small{display:block}
+.poly-list small{color:#add3e7;font-size:14px;margin-top:4px}
+.poly-list em{font-size:15px}
+#polyu-tour .poly-resume,.poly-note{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);padding:10px 19px;background:#092648c2;color:white;border-radius:32px}
+.poly-note{top:24%;bottom:auto;pointer-events:none}
+@media(pointer:coarse),(max-width:780px){
+  .poly-controls .poly-stick{display:grid;place-items:center;position:absolute;left:var(--p);bottom:116px;width:98px;height:98px;border:1px solid #d5fff6a6;border-radius:50%;background:#102a4175;touch-action:none}
+  .poly-stick i{width:42px;height:42px;border-radius:50%;background:#c1ffffd9;box-shadow:0 4px 14px #00152755}
+  .poly-height{display:flex;flex-direction:column;position:absolute;right:var(--p);bottom:116px}
+  #polyu-tour .poly-height button{touch-action:none}
+  .poly-keys{display:none}
+}
+@media(max-width:760px),(max-height:530px){
+  #polyu-tour{--p:13px}
+  .poly-foot{bottom:25px;align-items:center}
+  #polyu-tour .poly-map{height:43px;width:76px;border-radius:26px}
+  .poly-map canvas,.poly-map b{display:none}
+  .poly-map span{height:100%;background:#052342dc}
+  #polyu-tour .poly-mission{min-height:42px;padding:0 12px;font-size:14px}
+  .poly-place{top:82px}
+  .poly-place span,.poly-place p{font-size:13px}
+  #polyu-tour [role=radio]{height:39px;font-size:14px;padding-inline:11px}
+  #polyu-tour .poly-modes [role=radio] svg,.poly-keys{display:none}
+  #polyu-tour .poly-guide{width:97vw;height:96dvh;gap:6px}
+  .poly-detail{gap:7px}
+  #polyu-tour .poly-list button{font-size:15px;padding:9px;gap:6px}
+  .poly-list small{font-size:12px}
+}
+@media(max-width:585px){
+  .poly-hours{top:58px}
+  .poly-place{top:138px}
+  .poly-modes{bottom:53px}
+  #polyu-tour .poly-stick,.poly-height{bottom:147px}
+  .poly-detail{grid-template-columns:1fr}
+  .poly-locator{display:none}
+  #polyu-tour .poly-map{width:87px}
+  .poly-source{font-size:11px}
+}
+@media(max-height:450px){
+  .poly-place{top:75px}
+  .poly-place p,.poly-place span{display:none}
+  #polyu-tour .poly-stick,.poly-height{bottom:82px}
+  #polyu-tour .poly-stick{width:78px;height:78px}
+  .poly-guide p{display:none}
+  .poly-locator{display:none}
+  .poly-detail{grid-template-columns:1fr}
+}

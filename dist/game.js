@@ -54,8 +54,9 @@
     else if(route&&!route.quiz&&library.settings.enabled)library.configure({...library.settings,enabled:false});
   }
   if(!watchLink)applyRouteMode(link);
+  const directTour=!watchLink&&window.location.hash==="#polyu-360";
   const lastPreview=book.read("map/last");
-  const opening=link?.id||(validId(lastPreview)?lastPreview:saved.current);
+  const opening=directTour?11:link?.id||(validId(lastPreview)?lastPreview:saved.current);
   let campusHour=book.read("map/hour");
   await Promise.all([EchoWardrobe.ready,Promise.race([EchoCampusDetail.ready,new Promise(r=>setTimeout(r,2600))])]);
   avatar=outfitFor(opening);
@@ -1309,7 +1310,7 @@
   }
   let lastAimTime=-1;
   function loop(now){
-    if(academy){requestAnimationFrame(loop);return;}
+    if(academy||tour){requestAnimationFrame(loop);return;}
     // A frame may have been queued before loading the level finished.
     now=Math.max(last,now);
     const previous=last,delta=Math.min((now-previous)/1000,.50);last=now;
@@ -1446,7 +1447,7 @@
   }
   for(const type of ["pointerdown","touchend","click","keydown"])document.addEventListener(type,wakeSound,{capture:true,passive:true});
   document.addEventListener("keydown",e=>{
-    if(trailer.open||academy)return;
+    if(trailer.open||academy||tour)return;
     if(!modal.open&&e.code==="Escape"&&(!$("#fh-options").hidden||!$("#fh-route").hidden)){
       e.preventDefault();fold();$("#stage").focus({preventScroll:true});return;
     }
@@ -1541,6 +1542,8 @@
   });
   window.addEventListener("hashchange",()=>{
     academy?.leave();
+    if(window.location.hash==="#polyu-360"){startTour();return;}
+    exitTour?.();
     const target=linkedLevel();if(!target)return;
     port?.leave();
     if(watch)stopWatch();
@@ -1607,8 +1610,29 @@
   pad.onpointermove=e=>{if(e.pointerId===pid)setStick(e);};
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===pid)resetStick();};
   $("#touch-use").onclick=action;
+  let tour=null,exitTour=null;
+  function startTour(){
+    if(tour||sim.status!=="ready"||modal.open||academy||watch||trailer.open)return;
+    const host=$("#polyu-tour");
+    resetInput();mouse.release?.();
+    const close=()=>{
+      if(!tour)return;
+      const unmount=tour;tour=null;exitTour=null;unmount();
+      last=performance.now();accumulator=0;
+      if(window.location.hash==="#polyu-360")writeHash(previewId);
+      $("#dispatch-tour")?.focus({preventScroll:true});
+    };
+    exitTour=close;
+    host.oncancel=e=>{e.preventDefault();close();};
+    try{window.history.replaceState(null,"","#polyu-360");}catch{}
+    tour=EchoDispatch.showTour(host,{
+      open:PolyUTour.open,sites:PolyUPlan.sites,hour:DepotArt.campusLighting(11,campusHour).time,
+      avatar:outfitFor(11),outfit:EchoWardrobe.get(11),close,
+      launch(){close();changeLevel(11);}
+    });
+  }
   const renderDispatch=EchoDispatch.mount($("#dispatch"),{
-    map:EchoCityMap.draw,portrait:(canvas,id,i)=>EchoWardrobe.studio(canvas,i,{...EchoWardrobe.get(i),id}),
+    tour:startTour,map:EchoCityMap.draw,portrait:(canvas,id,i)=>EchoWardrobe.studio(canvas,i,{...EchoWardrobe.get(i),id}),
     choose,
     chapter(campus){
       const id=book.read(campus?"map/campus":"map/city");
@@ -1655,7 +1679,8 @@
   }
   const trainingLink=query?.get("training")==="1";
   const novice=!linkedAvatar&&!linkedCamera&&!book.read("academy/seen")&&!completed.size;
-  if(!modal.open&&!watchLink&&!link&&(trainingLink||novice)){
+  if(directTour)startTour();
+  else if(!modal.open&&!watchLink&&!link&&(trainingLink||novice)){
     if(trainingLink){
       query.delete("training");
       try{window.history.replaceState(null,"",location.pathname+(query.size?"?"+query:"")+location.hash);}catch{}

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="application-version" content="1.15.0">
+  <meta name="application-version" content="1.16.0">
   <meta name="theme-color" content="#101419">
   <meta name="description" content="在六十秒的迴圈裡與兩個過去的自己合作，挑戰七個香港地點及五所大學。開啟 PolyU 模式可加入自選物理、數學問答。">
   <title>迴聲劫案：香港行動 · Echo Heist</title>
@@ -38,6 +38,10 @@
   <script defer src="transfer-scene.js"></script>
   <script defer src="campus-detail.js"></script>
   <script defer src="campus-facades.js"></script>
+  <script defer src="polyu-geo.js"></script>
+  <script defer src="polyu-plan.js"></script>
+  <script defer src="polyu-world.js"></script>
+  <script defer src="polyu-tour.js"></script>
   <script defer src="campus-scene.js"></script>
   <script defer src="facilities.js"></script>
   <script defer src="warehouse.js"></script>
@@ -69,6 +73,7 @@
   <script defer src="game.js"></script>
 </head>
 <body>
+ <dialog id="polyu-tour" aria-label="PolyU 360° 香港理工大學全校漫遊"></dialog>
  <div id="game-shell" class="selecting">
   <section id="dispatch" aria-labelledby="dispatch-title"></section>
   <main id="stage" tabindex="-1" aria-label="彩虹邨立體遊戲場景">

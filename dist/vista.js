@@ -229,7 +229,14 @@
         const [a,b,d]=lighting.sky;
         gradient(c,0,H,[[0,a],[.79,b],[1,d]]);
       }
-      skyline(c,id,lighting);lower(c,id,lighting,sun);
+      skyline(c,id,lighting);
+      if(lighting.tour){
+        // From high above the campus the terrain meets a long, hazy
+        // horizon. The ground below is part of the model.
+        const hex="#"+lighting.haze.toString(16).padStart(6,"0");
+        c.save();c.beginPath();c.rect(0,H-190,W,190+below);c.clip();
+        gradient(c,H-190,H+below,[[0,hex+"00"],[.20,hex],[1,hex]]);c.restore();
+      }else lower(c,id,lighting,sun);
     }
     const low=surface(1024,512);
     low.drawImage(c.canvas,0,H,W,below,0,0,1024,512);

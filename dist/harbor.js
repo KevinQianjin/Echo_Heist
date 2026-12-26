@@ -67,7 +67,7 @@
     bakeSky(){
       const {id,lighting}=this;
       this.loaded=EchoVista.available(id);
-      const key=id+"/"+lighting.time+"/"+this.loaded;
+      const key=id+"/"+lighting.time+"/"+this.loaded+(lighting.tour?"/walk":"");
       if(cached?.key!==key)cached={key,...EchoVista.bake(id,lighting)};
       this.panorama=cached.panorama;this.water=cached.water;this.lastSky=null;
     }

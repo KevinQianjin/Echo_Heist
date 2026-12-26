@@ -28,6 +28,12 @@ Echo Heist 的[程式碼授權](LICENSE)適用於 CHEN Qianjin 的原創程式�
 - [校園篇](dist/assets/relief.webp)及[城市篇](dist/assets/districts.webp)的山脊明暗與距離資料取材自 [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) 的香港區域。Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data courtesy of the U.S. National Oceanic and Atmospheric Administration. [資料來源及署名](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。
 - 開發者可將 [Terrarium](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/3347/1787.png) 第 12 級瓦片按 `X-Y.png` 存入本機資料夾，X 範圍 3344–3350，Y 範圍 1784–1790。安裝 `@napi-rs/canvas@1.2.1` 後執行 `node tools/bake_relief.mjs 資料夾 dist/assets/relief.webp` 重建校園篇，或執行 `node tools/bake_relief.mjs 資料夾 dist/assets/districts.webp city` 重建城市篇。山線方向、高度比例、海岬和建築位置均經遊戲構圖調整。
 
+### 理大紅磡主校園
+
+- 地圖資料 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，經 [Geofabrik 香港區域資料](https://download.geofabrik.de/asia/china/hong-kong.html) 取得。擷取及簡化的[地圖資料庫 dist/polyu-geo.js](https://github.com/KevinQianjin/Echo_Heist/blob/main/dist/polyu-geo.js) 含樓宇、平台、街道和局部輪廓，依 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，與程式碼授權分開。
+- 下載香港 PBF 檔並安裝 Python 套件 `osmium` 和 `shapely`，執行 `python tools/bake_polyu.py hong-kong-latest.osm.pbf dist/polyu-geo.js` 可重建資料層。OSM 持續更新，重建時請核對建築編號與範圍。
+- 樓名與出入口參考[香港理工大學校園地圖](https://www.polyu.edu.hk/campus-map/pdf/CampusMap.pdf)。遊戲沒有收錄原圖。曲面外牆、樓高、平台和步行動線為近似重建，僅供遊戲探索。香港理工大學沒有參與或認可本項目。
+
 ## 程式庫及字型
 
 | 內容 | 作者 | 授權 |

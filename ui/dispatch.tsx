@@ -26,7 +26,7 @@ type View = {
 }
 type Actions = {
   choose(id: number): void, launch(id: number): boolean, selectMode(polyu: boolean): void,
-  hour(hour: number): void, chapter(campus: boolean): void,
+  hour(hour: number): void, chapter(campus: boolean): void, tour(): void,
   map(canvas: HTMLCanvasElement, route: SVGPathElement, dash: SVGPathElement, campus: boolean): void,
   portrait(canvas: HTMLCanvasElement, id: string,level:number): void,
   settings(): void, cast(): void, sound(): void, help(): void, screen(): void, academy(): void,
@@ -109,6 +109,7 @@ function Districts({view, actions, hover}: Props & {hover:(id:number|null)=>void
   const campus = view.selected > 7
   useLayoutEffect(() => actions.map(canvas.current!, line.current!, dash.current!, campus), [actions, campus])
   return <section className="eh-atlas" data-campus={campus} aria-label="選擇篇章與地點">
+    <div className="eh-destinations">
     <GlassCard className="eh-chapters rounded-full" tint={.36}>
       <GlassTabs aria-label="選擇篇章" size="lg" value={campus?'campus':'city'}
         onValueChange={value=>{hover(null);actions.chapter(value==='campus')}}
@@ -117,6 +118,10 @@ function Districts({view, actions, hover}: Props & {hover:(id:number|null)=>void
           {value:'campus',icon:<Icon icon={UniversityIcon}/>,label:<b>校園篇 <em>08–12</em>{!view.visited&&<small>NEW</small>}</b>}
         ]}/>
     </GlassCard>
+    <GlassButton className="eh-explore" id="dispatch-tour" aria-label="理大 360° 全校漫遊" onClick={actions.tour}>
+      <Icon icon={UniversityIcon}/>理大 360°
+    </GlassButton>
+    </div>
     <div className="eh-chart" role="group" aria-label={campus?'五校立體示意圖，選擇校園預覽關卡':'香港行動立體示意圖，選擇地點預覽關卡'}>
     <canvas ref={canvas} id="city-islands" aria-hidden />
     <svg className="eh-routes" viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden>
@@ -162,6 +167,7 @@ function MissionCard({mission: m, actions}: {mission: Mission, actions: Actions}
         <img key={cover(m)} alt="" width="680" height="396" src={cover(m)}
           fetchPriority="high" decoding="sync" ref={reveal} onLoad={e=>reveal(e.currentTarget)}
           onError={e=>{ e.currentTarget.style.display='none' }}/>
+        {m.id===11&&<GlassButton className="eh-tour-card" onClick={actions.tour}>全校漫遊 ↗</GlassButton>}
         {m.hour&&<span className="eh-hour">{number(m.hour)}:00</span>}
       </div>
       {m.hour&&<div onClickCapture={e=>{
@@ -243,3 +249,5 @@ export function mount(host: HTMLElement, actions: Actions){
 export {mountField, mountPanel} from './field'
 
 export {mountWardrobe} from './wardrobe'
+
+export {showTour} from './polyu'
